@@ -58,10 +58,10 @@ export default async function handler(req, res) {
   // Open orders → S-JEFF lines.
   const lines = [];   // { ref, kind: "rs"|"web", id, ful, pid, qty }
   for (const d of db.orders || []) { const o = d.data || {}; if (["voided", "refunded"].includes(o.payment)) continue;
-    for (const i of o.items || []) { const p = pById.get(i.productId); if (p) lines.push({ ref: o.num || d.id, kind: "rs", id: d.id, ful: o.fulfillment || "", pid: p.id, qty: Number(i.qty) || 1, cust: o.customer || "", paid: ["paid", "partial"].includes(o.payment) }); } }
+    for (const i of o.items || []) { const p = pById.get(i.productId); if (p && p.kind === "preorder") lines.push({ ref: o.num || d.id, kind: "rs", id: d.id, ful: o.fulfillment || "", pid: p.id, qty: Number(i.qty) || 1, cust: o.customer || "", paid: ["paid", "partial"].includes(o.payment) }); } }
   for (const o of web) { if (/cancel|refund|ship|complete|deliver|receiv/i.test(o.status || "")) continue; const m = meta.get(o.ref) || {};
     if (DONE_FUL.has(m.fulfillment)) continue; const ful = m.fulfillment || (o.status === "Placed" ? "to_confirm" : "");
-    for (const i of o.items || []) { const p = webProduct(i); if (p) lines.push({ ref: o.ref, kind: "web", id: o.ref, ful, pid: p.id, qty: Number(i.qty) || 1, cust: o.name || "", paid: o.paid === true || o.paid === "TRUE" || Number(o.paid) > 0, site: o.status || "" }); } }
+    for (const i of o.items || []) { const p = webProduct(i); if (p && p.kind === "preorder") lines.push({ ref: o.ref, kind: "web", id: o.ref, ful, pid: p.id, qty: Number(i.qty) || 1, cust: o.name || "", paid: o.paid === true || o.paid === "TRUE" || Number(o.paid) > 0, site: o.status || "" }); } }
 
   const prev = db.state || {}, first = !prev.placed;
   const st = { placed: { ...(prev.placed || {}) }, seen: { ...(prev.seen || {}) }, alerts: [...(prev.alerts || [])].slice(0, 200), log: [...(prev.log || [])].slice(0, 100),
