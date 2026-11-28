@@ -120,7 +120,8 @@ export default async function handler(req, res) {
 
   // 3. Listing qty from the sheet (linked listings only).
   const prodSet = [];
-  for (const p of products) { if (!p.sjeffKey || (p.status || "active") !== "active") continue;
+  // Pre-orders only: an on-hand listing's qty is our own count (the Nov 25 run zeroed Autumn Vibes / Precious Oud by mistake).
+  for (const p of products) { if (!p.sjeffKey || p.sjeffKey === null || (p.status || "active") !== "active" || p.kind !== "preorder") continue;
     const r = rowOf(p), free = r ? Math.max(0, (Number(r.avail) || 0) - (Number(r.H) || 0) - (addH.get(rowKey(r)) || 0)) : 0;
     if (Number(p.stock) !== free || (p.kind === "preorder" && !!p.soldOut !== (free === 0))) prodSet.push({ id: p.id, set: { stock: free, ...(p.kind === "preorder" ? { soldOut: free === 0 } : {}) }, from: p.stock }); }
 
