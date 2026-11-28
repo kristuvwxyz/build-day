@@ -95,6 +95,9 @@ export default async function handler(req, res) {
   const need = new Map();   // rowKey -> { row, lines: [] }
   const blocked = [];        // lines we can't place
   for (const l of lines) { if (st.placed[lk(l)]) continue; if (first) { st.placed[lk(l)] = { qty: l.qty, at: now, baseline: true }; continue; }
+    // Only new orders (To Confirm) are placed. An order already past that (arrived, ready for pickup, to ship…) was handled before
+    // its listing was linked: remember it without touching the sheet (RS10264, Nov 28, 2026).
+    if (l.ful !== "to_confirm") { st.placed[lk(l)] = { qty: l.qty, at: now, baseline: true, skipped: l.ful || "?" }; continue; }
     const p = pById.get(l.pid), r = rowOf(p);
     if (!p.sjeffKey) { blocked.push({ ...l, why: "listing isn't linked to a sheet row", name: `${p.brand || ""} ${p.name || ""}`.trim() }); continue; }
     if (!r) { blocked.push({ ...l, why: "not on S-JEFF's sheet anymore", name: `${p.brand || ""} ${p.name || ""}`.trim() }); continue; }
