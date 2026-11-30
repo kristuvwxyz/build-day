@@ -61,7 +61,8 @@ export default async function handler(req, res) {
     for (const i of o.items || []) { const p = pById.get(i.productId); if (p && p.kind === "preorder") lines.push({ ref: o.num || d.id, kind: "rs", id: d.id, ful: o.fulfillment || "", pid: p.id, qty: Number(i.qty) || 1, cust: o.customer || "", paid: ["paid", "partial"].includes(o.payment) }); } }
   for (const o of web) { if (/cancel|refund|ship|complete|deliver|receiv/i.test(o.status || "")) continue; const m = meta.get(o.ref) || {};
     if (DONE_FUL.has(m.fulfillment)) continue; const ful = m.fulfillment || (o.status === "Placed" ? "to_confirm" : "");
-    for (const i of o.items || []) { const p = webProduct(i); if (p && p.kind === "preorder") lines.push({ ref: o.ref, kind: "web", id: o.ref, ful, pid: p.id, qty: Number(i.qty) || 1, cust: o.name || "", paid: o.paid === true || o.paid === "TRUE" || Number(o.paid) > 0, site: o.status || "" }); } }
+    for (const i of o.items || []) { if (!/pre-?order/i.test(i.variant || "")) continue;   // on-hand sale with the same name as a pre-order (RS10264, RS10331)
+      const p = webProduct(i); if (p && p.kind === "preorder") lines.push({ ref: o.ref, kind: "web", id: o.ref, ful, pid: p.id, qty: Number(i.qty) || 1, cust: o.name || "", paid: o.paid === true || o.paid === "TRUE" || Number(o.paid) > 0, site: o.status || "" }); } }
 
   const prev = db.state || {}, first = !prev.placed;
   const st = { placed: { ...(prev.placed || {}) }, seen: { ...(prev.seen || {}) }, alerts: [...(prev.alerts || [])].slice(0, 200), log: [...(prev.log || [])].slice(0, 100),
@@ -95,9 +96,8 @@ export default async function handler(req, res) {
   const need = new Map();   // rowKey -> { row, lines: [] }
   const blocked = [];        // lines we can't place
   for (const l of lines) { if (st.placed[lk(l)]) continue; if (first) { st.placed[lk(l)] = { qty: l.qty, at: now, baseline: true }; continue; }
-    // Only new orders (To Confirm) are placed. An order already past that (arrived, ready for pickup, to ship…) was handled before
-    // its listing was linked: remember it without touching the sheet (RS10264, Nov 28, 2026).
-    if (l.ful !== "to_confirm") { st.placed[lk(l)] = { qty: l.qty, at: now, baseline: true, skipped: l.ful || "?" }; continue; }
+    // Only new orders (To Confirm) are placed. One already past that goes to the alert for K to check, never skipped silently.
+    if (l.ful !== "to_confirm") { const q = pById.get(l.pid); blocked.push({ ...l, why: `not placed: order is already past To Confirm (${l.ful || l.site || "no status"})`, name: `${q.brand || ""} ${q.name || ""}`.trim() }); continue; }
     const p = pById.get(l.pid), r = rowOf(p);
     if (!p.sjeffKey) { blocked.push({ ...l, why: "listing isn't linked to a sheet row", name: `${p.brand || ""} ${p.name || ""}`.trim() }); continue; }
     if (!r) { blocked.push({ ...l, why: "not on S-JEFF's sheet anymore", name: `${p.brand || ""} ${p.name || ""}`.trim() }); continue; }
@@ -121,7 +121,7 @@ export default async function handler(req, res) {
   // 3. Listing qty from the sheet (linked listings only).
   const prodSet = [];
   // Pre-orders only: an on-hand listing's qty is our own count (the Nov 25 run zeroed Autumn Vibes / Precious Oud by mistake).
-  for (const p of products) { if (!p.sjeffKey || p.sjeffKey === null || (p.status || "active") !== "active" || p.kind !== "preorder") continue;
+  for (const p of products) { if (!p.sjeffKey || (p.status || "active") !== "active" || p.kind !== "preorder") continue;
     const r = rowOf(p), free = r ? Math.max(0, (Number(r.avail) || 0) - (Number(r.H) || 0) - (addH.get(rowKey(r)) || 0)) : 0;
     if (Number(p.stock) !== free || (p.kind === "preorder" && !!p.soldOut !== (free === 0))) prodSet.push({ id: p.id, set: { stock: free, ...(p.kind === "preorder" ? { soldOut: free === 0 } : {}) }, from: p.stock }); }
 
