@@ -15,8 +15,9 @@ import brevo from "./api/brevo.js";
 import mayaCheck from "./api/maya-check.js";
 import config from "./api/config.js";
 import sjeff from "./api/sjeff.js";
+import reviewMail from "./api/review-mail.js";
 
-const API = { products, stock, reviews, live, site, "push-listings": pushListings, photo, fragrantica, shopify, brevo, "maya-check": mayaCheck, config, sjeff };
+const API = { products, stock, reviews, live, site, "push-listings": pushListings, photo, fragrantica, shopify, brevo, "maya-check": mayaCheck, config, sjeff, "review-mail": reviewMail };
 
 // Vercel-style request: method, url, headers (lowercase), query (object), body (parsed JSON or text).
 async function makeReq(request, url) {
