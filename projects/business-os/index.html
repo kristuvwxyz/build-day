@@ -1564,6 +1564,10 @@ const clean = r => { const { id, ...rest } = r; return rest; };
 async function adjustStock(productId, delta) {
   const p = S.products.find(x => x.id === productId);
   if (!p) return;
+  // S-JEFF pre-orders (linked by sjeffKey): the sync (api/sjeff.js) sets qty = AVAILABLE − H every 30 min. A cancelled order's
+  // piece is still on S-JEFF's sheet, so never give it back here (K, Dec 3, 2026). Taking off is still allowed for orders the
+  // sync hasn't placed yet (guards the last piece until the next run); placed ones are filtered out in webStockSync.
+  if (p.kind === "preorder" && p.sjeffKey && delta > 0) return;
   undoNote("products", productId); // before the local change below, so undo knows the old stock
   // Start from the newest number in the database (not this device's copy), so two sales at the same moment don't overwrite each other.
   let base = Number(p.stock) || 0;
@@ -3338,6 +3342,8 @@ function webItemProduct(i) {
   const score = x => (x.size && (v + t).includes(squash(x.size)) ? 2 : 0) + ((x.kind === "preorder") === pre ? 1 : 0) + ((x.status || "active") === "active" ? 1 : 0);
   return hits.sort((a, b) => score(b) - score(a))[0] || null;
 }
+// S-JEFF pre-order already placed on S-JEFF's sheet by the sync: its qty already counts this order (AVAILABLE − H), so don't take it again (K, Dec 3, 2026).
+const sjPlaced = (ref, p) => { if (!p || p.kind !== "preorder" || !p.sjeffKey) return false; const st = S.webmeta.find(d => d.id === "_sjeff"), v = st && st.placed && st.placed[ref + "|" + p.id]; return !!(v && !v.undone); };
 let webStockBusy = false;
 async function webStockSync() {
   if (!S.site || !S.db || S.readOnly || !canOrders() || !S.web.loaded || !S.loaded.products || !S.loaded.webmeta || webStockBusy) return;
@@ -3360,18 +3366,18 @@ async function webStockSync() {
       const cancel = /cancel|refund/i.test(o.status || ""), upd = { ...clean(m), ref: o.ref, stockClaim: null, at: Date.now() };
       let msg;
       if (!cancel && m.stock === "taken") {   // counted before pre-orders were: take its pre-order items now, once
-        const add = {}; for (const i of o.items || []) { const p = webItemProduct(i); if (p && p.kind === "preorder") add[p.id] = (add[p.id] || 0) + (Number(i.qty) || 1); }
+        const add = {}; for (const i of o.items || []) { const p = webItemProduct(i); if (p && p.kind === "preorder" && !sjPlaced(o.ref, p)) add[p.id] = (add[p.id] || 0) + (Number(i.qty) || 1); }
         await applyStockMap(add, -1); const map = { ...(m.stockMap || {}) }; for (const [k, q] of Object.entries(add)) map[k] = (map[k] || 0) + q;
         upd.stockMap = map; upd.poTaken = true; Object.assign(m, { stockMap: map });
         msg = Object.keys(add).length ? "pre-order qty taken off for " + Object.entries(add).map(([pid, q]) => q + "× " + ((S.products.find(x => x.id === pid) || {}).name || "item")).join(", ") : "";
         if (!msg) { await save("webmeta", webMetaId(o.ref), upd); continue; }
       } else if (!cancel) {
         const map = {}, miss = [];
-        for (const i of o.items || []) { const p = webItemProduct(i); if (p) map[p.id] = (map[p.id] || 0) + (Number(i.qty) || 1); else miss.push(i.title || i.name || "item"); }
+        for (const i of o.items || []) { const p = webItemProduct(i); if (p && sjPlaced(o.ref, p)) continue; if (p) map[p.id] = (map[p.id] || 0) + (Number(i.qty) || 1); else miss.push(i.title || i.name || "item"); }
         // Oversold check: a piece with less stock than ordered (or a sold-out pre-order) is flagged for the team.
         const short = [];
         for (const [pid, q] of Object.entries(map)) { const p = S.products.find(x => x.id === pid); if (p && (Number(p.stock) || 0) < q) short.push(q + "× " + (p.name || "item") + " (had " + (Number(p.stock) || 0) + ")"); }
-        for (const i of o.items || []) { const p = webItemProduct(i); if (p && p.kind === "preorder" && p.soldOut) short.push((p.name || "item") + " (pre-order sold out)"); }
+        for (const i of o.items || []) { const p = webItemProduct(i); if (p && p.kind === "preorder" && p.soldOut && !sjPlaced(o.ref, p)) short.push((p.name || "item") + " (pre-order sold out)"); }
         await applyStockMap(map, -1);
         upd.stock = "taken"; upd.stockMap = map; upd.stockMiss = miss; upd.poTaken = true;
         if (short.length) { upd.oversold = short; toast("⚠️ " + o.ref + " has sold-out items: " + short.join(", ")); }
