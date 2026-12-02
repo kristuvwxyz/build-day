@@ -32,7 +32,7 @@ language sql stable security definer set search_path = public as $$
     'products', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'data', jsonb_strip_nulls(jsonb_build_object(
         'name', d.data->'name', 'brand', d.data->'brand', 'size', d.data->'size', 'ptype', d.data->'ptype', 'kind', d.data->'kind',
         'status', d.data->'status', 'url', d.data->'url', 'webId', d.data->'webId'))))
-      from public.docs d where d.col = 'products' and coalesce(d.data->>'name', '') <> ''), '[]'::jsonb),
+      from public.docs d where d.col = 'products' and coalesce(d.data->>'name', '') <> '' and coalesce(d.data->>'status', 'active') <> 'hidden'), '[]'::jsonb),
     'lock', (select d.data from public.docs d where d.col = 'webmeta' and d.id = '_reviewmail'))
   end
 $$;

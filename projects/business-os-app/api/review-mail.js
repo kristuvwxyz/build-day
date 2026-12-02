@@ -62,6 +62,11 @@ function reviewMail(o, its) {
 }
 
 export default async function handler(req, res) {
+  try { return await run(req, res); }
+  catch (e) { return res.status(500).json({ ok: false, error: "review mail crashed: " + String((e && e.message) || e).slice(0, 200) }); }
+}
+
+async function run(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "POST only" });
   const SB = process.env.SUPABASE_URL, ANON = process.env.SUPABASE_ANON_KEY, KEY = process.env.RS_BACKEND_KEY;
