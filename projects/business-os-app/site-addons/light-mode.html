@@ -1,0 +1,17 @@
+<!--
+  Regal Spritz PH: always light (2026-12-04, K). Some Android phones in dark mode were repainting the
+  site dark. "only light" tells the browser the site is light-only, so it must not auto-darken it.
+-->
+<style>
+:root, html, body { color-scheme: only light !important; }
+</style>
+<script>
+(function () {
+  var head = document.head || document.documentElement;
+  [['color-scheme', 'only light'], ['supported-color-schemes', 'light']].forEach(function (m) {
+    var el = document.querySelector('meta[name="' + m[0] + '"]');
+    if (!el) { el = document.createElement('meta'); el.name = m[0]; head.appendChild(el); }
+    el.content = m[1];
+  });
+})();
+</script>
