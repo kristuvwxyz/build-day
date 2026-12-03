@@ -5977,6 +5977,13 @@ function custMailMsg(o, step, x) {
 }
 const mailPaused = () => { try { return localStorage.getItem("rs-mail-pause") === mToday(); } catch (e) { return false; } };
 // Sends one update email (once per order + step). Returns true when sent.
+// Order emails go through Brevo (api/_mail.js). If Brevo refuses one, it still goes out by Gmail, and the team sees why once.
+function brevoWatch(si) {
+  if (!si.email || si.email.brevoWatched) return;
+  const send = si.email;
+  si.email = async a => { const r = await send(a); if (r && r.brevoError && !S.brevoErrShown) { S.brevoErrShown = true; toast("Brevo didn't send an email, so it went by Gmail: " + r.brevoError); } return r; };
+  si.email.brevoWatched = true;
+}
 async function custMail(o, step, x) {
   if (!o || !o.email || !S.site || !S.site.email || S.viewAs || S.readOnly || mailPaused()) return false;
   if (step === "paylink" && o.web && isManualWeb(o)) return false;   // Manual Processing: never a Pay now / payment link email
@@ -10514,7 +10521,7 @@ render();
   ]);
   S.db = db; S.baseDb = db; S.dl = dl; S.user = user; S.dbChecked = true;
   if (c?.use) c.use("assets").then(a => { S.assets = a; }).catch(() => {});
-  if (c?.use) Promise.resolve().then(() => c.use("site")).then(si => { if (!si || !si.list) return; S.site = si; webLoad(true); let webTick = 0; setInterval(() => { webTick++; if (document.visibilityState === "visible" && (S.view === "orders" || S.view === "home" || webTick % 3 === 0)) webLoad(true); }, 60000); }).catch(() => {});
+  if (c?.use) Promise.resolve().then(() => c.use("site")).then(si => { if (!si || !si.list) return; S.site = si; brevoWatch(si); webLoad(true); let webTick = 0; setInterval(() => { webTick++; if (document.visibilityState === "visible" && (S.view === "orders" || S.view === "home" || webTick % 3 === 0)) webLoad(true); }, 60000); }).catch(() => {});
   if (user) {
     try { const w = await user.can("data.write"); if (w === false) S.readOnly = true; } catch (e) {}
     try { S.me = await user.me(); S.uid = S.me.id; S.isOwner = !!S.me.isOwner; S.canEdit = !!S.me.canEdit; } catch (e) {}

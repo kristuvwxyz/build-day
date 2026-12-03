@@ -123,6 +123,7 @@ async function run(req, res) {
 
   await rpc("review_mark", { p: { lock: { at: now } } });
   const marks = { orders: [], webmeta: [] }, sent = [], failed = [];
+  let brevoError = "";
   let stop = "";
   for (const b of batch) {
     const its = reviewItems(b.o, products, idx); if (!its.length) continue;
@@ -132,10 +133,10 @@ async function run(req, res) {
     if (!r || !r.ok) { const err = String((r && r.error) || "no answer"); failed.push({ order: onum(b.o), error: err.slice(0, 120) }); if (/limit|quota|too many/i.test(err)) { stop = "Gmail limit"; break; } continue; }
     const msg = `emailed the customer: ${m.title}`;
     if (b.kind === "rs") marks.orders.push({ id: b.o.id, msg }); else marks.webmeta.push({ id: String(b.o.ref).replace(/[^A-Za-z0-9_-]/g, "_"), ref: b.o.ref, msg });
-    sent.push(onum(b.o));
+    sent.push(onum(b.o)); if (r.brevoError) brevoError = r.brevoError;
     if (typeof r.remaining === "number" && r.remaining <= KEEP_FOR_ORDERS) { stop = "Gmail almost used up"; break; }
     await new Promise(z => setTimeout(z, 800));
   }
   if (marks.orders.length || marks.webmeta.length) await rpc("review_mark", { p: marks });
-  return res.status(200).json({ ok: true, sent: sent.length, orders: sent, failed, due: due.length, stop });
+  return res.status(200).json({ ok: true, sent: sent.length, orders: sent, failed, due: due.length, stop, ...(brevoError ? { brevoError } : {}) });
 }
