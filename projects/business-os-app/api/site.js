@@ -42,7 +42,7 @@ export default async function handler(req, res) {
   // 2. Build the backend request. Only these actions and these fields are allowed.
   let call;
   if (body.action === "list") {
-    call = { action: "opsOrders", key: KEY, limit: Math.min(500, Math.max(1, Number(body.limit) || 200)) };
+    call = { action: "opsOrders", key: KEY, limit: Math.min(2000, Math.max(1, Number(body.limit) || 200)) };
     if (/^\d{4}-\d{2}-\d{2}$/.test(body.since || "")) call.since = body.since;
   } else if (body.action === "update") {
     const ref = String(body.ref || "").trim();

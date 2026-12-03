@@ -3226,8 +3226,8 @@ async function webLoad(quiet) {
   if (!S.site || !canOrders()) return;
   webBusy = true; S.web.loading = true; S.web.t0 = Date.now(); if (!quiet) paintWebState();
   try {
-    let r = await S.site.list({ limit: 300 });
-    if (!r || !r.ok) { await new Promise(res => setTimeout(res, 2000)); r = await S.site.list({ limit: 300 }); }
+    let r = await S.site.list({ limit: 2000 });   // all website orders (300 hid old open ones like RS10062, Dec 4, 2026)
+    if (!r || !r.ok) { await new Promise(res => setTimeout(res, 2000)); r = await S.site.list({ limit: 2000 }); }
     if (!r || !r.ok) throw new Error((r && r.error) || "The website didn't answer.");
     const seen = S.web.loaded ? new Set(S.web.orders.map(o => o.ref)) : null, fresh = seen ? (r.orders || []).filter(o => !seen.has(o.ref)) : [];
     if (fresh.length) toast(fresh.length === 1 ? `New website order ${fresh[0].ref}${fresh[0].name ? " from " + fresh[0].name : ""}` : `${fresh.length} new website orders`);
