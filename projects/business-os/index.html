@@ -3359,14 +3359,21 @@ async function webStockSync() {
   if (!todo.length) return;
   webStockBusy = true;
   try {
-    for (const o of todo) { const m = metaOf(o); await save("webmeta", webMetaId(o.ref), { ...clean(m), ref: o.ref, stockClaim: { by: me, at: now } }); }
+    // Always work from the database copy, never this device's cache: a device with old data (asleep / long-open tab) used to
+    // overwrite poTaken with its stale copy and take pre-order qty off a second time (K, Dec 3, 2026: RS10333, RS10365 went to −1).
+    const fresh = async o => { try { const f = await wdb().collection("webmeta").doc(webMetaId(o.ref)).get(); const d = f && (f.exists === undefined || f.exists) && f.data ? f.data() : null; return d ? { id: webMetaId(o.ref), ...d } : {}; } catch (e) { return null; } };
+    const need = (o, m) => { const t = webOMs(o), cancel = /cancel|refund/i.test(o.status || ""), taken = m.stock === "taken";
+      if (cancel === !taken && !(taken && !cancel && !m.poTaken && t >= PO_STOCK_FROM && !webDone(o))) return false;
+      return !(m.stockClaim && m.stockClaim.by !== me && Date.now() - m.stockClaim.at < 60000); };
+    const mine = [];
+    for (const o of todo) { const m = await fresh(o); if (!m || !need(o, m)) continue; await save("webmeta", webMetaId(o.ref), { ...clean(m), ref: o.ref, stockClaim: { by: me, at: now } }); mine.push(o); }
     await new Promise(r => setTimeout(r, 4000));
-    for (const o of todo) {
-      const m = metaOf(o); if (!m.stockClaim || m.stockClaim.by !== me) continue;
+    for (const o of mine) {
+      const m = await fresh(o); if (!m || !m.stockClaim || m.stockClaim.by !== me) continue;
       const cancel = /cancel|refund/i.test(o.status || ""), upd = { ...clean(m), ref: o.ref, stockClaim: null, at: Date.now() };
       let msg;
       if (!cancel && m.stock === "taken") {   // counted before pre-orders were: take its pre-order items now, once
-        const add = {}; for (const i of o.items || []) { const p = webItemProduct(i); if (p && p.kind === "preorder" && !sjPlaced(o.ref, p)) add[p.id] = (add[p.id] || 0) + (Number(i.qty) || 1); }
+        const add = {}; for (const i of o.items || []) { const p = webItemProduct(i); if (p && p.kind === "preorder" && !sjPlaced(o.ref, p) && !(m.stockMap || {})[p.id]) add[p.id] = (add[p.id] || 0) + (Number(i.qty) || 1); }
         await applyStockMap(add, -1); const map = { ...(m.stockMap || {}) }; for (const [k, q] of Object.entries(add)) map[k] = (map[k] || 0) + q;
         upd.stockMap = map; upd.poTaken = true; Object.assign(m, { stockMap: map });
         msg = Object.keys(add).length ? "pre-order qty taken off for " + Object.entries(add).map(([pid, q]) => q + "× " + ((S.products.find(x => x.id === pid) || {}).name || "item")).join(", ") : "";
