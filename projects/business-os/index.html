@@ -1315,7 +1315,7 @@ const NOTE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 
 const FIN_GROUPS = [
   { id: "home", name: "Summary", subs: ["fhome"] },
-  { id: "cash", name: "Cash & bank", subs: ["dailycash", "ledger"] },
+  { id: "cash", name: "Cash & bank", subs: ["dailycash", "ledger", "bankstmt"] },
   { id: "sales", name: "Sales & profit", subs: ["salesreport", "dashboard", "costcheck"] },
   { id: "owe", name: "Bills & dues", subs: ["dues", "checks", "investors", "bir"] },
   { id: "spend", name: "Spending", subs: ["expenses", "fixed", "budget"] },
@@ -1324,12 +1324,12 @@ const FIN_GROUPS = [
 const DEPTS = [
   { id: "CEO", name: "CEO", tabs: ["overview"], blurb: "Whole-business overview" },
   { id: "ADMIN", name: "Admin", tabs: ["team", "orgchart", "disputes", "logins", "homecontent", "expenses"], blurb: "Directory, logins, Home page, expenses & cash" },
-  { id: "FINANCE", name: "Finance", tabs: ["fhome", "dailycash", "ledger", "salesreport", "dashboard", "dues", "checks", "budget", "expenses", "fixed", "payroll", "payrecords", "investors", "costcheck", "bir"], blurb: "Profit, bills, checks, payroll, BIR, investors" },
+  { id: "FINANCE", name: "Finance", tabs: ["fhome", "dailycash", "ledger", "bankstmt", "salesreport", "dashboard", "dues", "checks", "budget", "expenses", "fixed", "payroll", "payrecords", "investors", "costcheck", "bir"], blurb: "Profit, bills, checks, payroll, BIR, investors" },
   { id: "SALES", name: "Sales", tabs: ["suppliers", "customers", "requests"], blurb: "Orders, product listings, customers" },
   { id: "MARKETING", name: "Marketing", tabs: ["channels", "customers", "vouchers"], blurb: "Channels, listings, audience" },
   { id: "PACKING", name: "Packing", tabs: ["inventory"], blurb: "Packing queue, barcode scan, stock", hidden: true },   // hidden from the menu (K, Oct 15, 2026): stock is done in Listings; the role stays for access rules
 ];
-const TAB_NAMES = { requests: "Perfume requests", overview: "Overview", dtasks: "Tasks", team: "Directory", budget: "Budget requests", orgchart: "Org chart", listings: "Listings", logins: "Logins", passwords: "Passwords", homecontent: "Home page", reviews: "Reviews", dashboard: "Profit", salesreport: "Sales report", dailycash: "Daily cash", fhome: "Summary", ledger: "Money records", costcheck: "Cost & price check", vouchers: "Vouchers", investors: "Investors", payroll: "Payroll", fixed: "Fixed expenses", dues: "Due dates", checks: "Checks", payrecords: "Payroll records", bir: "BIR records", expenses: "Expenses", orders: "Orders", suppliers: "Suppliers", archived: "Cancelled orders", disputes: "Disputes", customers: "Customers", channels: "Channels", packing: "To pack", inventory: "Inventory" };
+const TAB_NAMES = { bankstmt: "Bank statements", requests: "Perfume requests", overview: "Overview", dtasks: "Tasks", team: "Directory", budget: "Budget requests", orgchart: "Org chart", listings: "Listings", logins: "Logins", passwords: "Passwords", homecontent: "Home page", reviews: "Reviews", dashboard: "Profit", salesreport: "Sales report", dailycash: "Daily cash", fhome: "Summary", ledger: "Money records", costcheck: "Cost & price check", vouchers: "Vouchers", investors: "Investors", payroll: "Payroll", fixed: "Fixed expenses", dues: "Due dates", checks: "Checks", payrecords: "Payroll records", bir: "BIR records", expenses: "Expenses", orders: "Orders", suppliers: "Suppliers", archived: "Cancelled orders", disputes: "Disputes", customers: "Customers", channels: "Channels", packing: "To pack", inventory: "Inventory" };
 const TASK_STATUS = [
   { id: "todo", name: "To do", cls: "" },
   { id: "in_progress", name: "In progress", cls: "info" },
@@ -2384,7 +2384,7 @@ function headActions() {
     team: ex("team") + (S.canEdit ? `<button class="btn primary" type="button" data-act="new-member">Add team member</button>` : ""),
     logins: S.vaultKey && can ? `<button class="btn ghost" type="button" data-act="vault-lock">${svg("lock", "btn-ico")} Lock logins</button><button class="btn primary" type="button" data-act="new-login">Add login</button>` : "",
     listings: (can ? `<button class="btn" type="button" data-act="import-listings">Import CSV</button>` : "") + (can && S.mcp ? `<button class="btn" type="button" data-act="import-committed" title="Bring in items customers already checked out in Shopify">Import reserved from Shopify</button>` : "") + ex("products") + (can ? `<button class="btn" type="button" data-act="shopee-file" title="Excel for Shopee Mass Upload: in-stock on-hand listings, photos with our logo">🛍 Shopee file</button>` : "") + (can ? `<button class="btn primary" type="button" data-act="new-product">Add listing</button>` : ""),
-    passwords: "", homecontent: "", account: "", depts: "", dailycash: "", fhome: "", ledger: "",
+    passwords: "", homecontent: "", account: "", depts: "", dailycash: "", fhome: "", ledger: "", bankstmt: "",
   };
   return lockBtn + (map[moduleKey()] || "");
 }
@@ -2504,7 +2504,7 @@ function renderInner() {
     : `<div class="tabs pills" role="tablist">${dtabs.map(t => `<button type="button" role="tab" data-tab="${t}" aria-selected="${S.tab === t}">${TAB_NAMES[t]}${t === "reviews" ? rvBadge() : ""}</button>`).join("")}${dtabs.length > 2 ? `<button type="button" class="tab-arrange" data-act="tabs-arrange" data-dept="${d.id}" title="Arrange these tabs" aria-label="Arrange tabs">⠿ Arrange</button>` : ""}</div>`;
   const body = ({
     overview: viewCEO, dtasks: () => viewTasks(d.id), team: viewTeam, orgchart: () => orgChart(true), budget: viewBudget, listings: viewListings, logins: viewLogins, passwords: viewPasswords, homecontent: viewHomeContent, reviews: viewReviews,
-    dashboard: viewDashboard, salesreport: viewSalesReport, dailycash: viewDailyCash, fhome: viewFinHome, ledger: viewLedger, costcheck: viewCostCheck, vouchers: viewVouchers, investors: viewInvestors, payroll: viewPayroll, fixed: viewFixed, dues: viewDues, checks: viewChecks, requests: viewPerfumeReq, payrecords: viewPayRecords, bir: viewBir, expenses: viewExpenses, orders: viewOrders, suppliers: viewSuppliers, archived: viewArchived, disputes: viewDisputes, customers: viewCustomers, channels: viewChannels,
+    dashboard: viewDashboard, salesreport: viewSalesReport, dailycash: viewDailyCash, fhome: viewFinHome, ledger: viewLedger, bankstmt: viewBankStmt, costcheck: viewCostCheck, vouchers: viewVouchers, investors: viewInvestors, payroll: viewPayroll, fixed: viewFixed, dues: viewDues, checks: viewChecks, requests: viewPerfumeReq, payrecords: viewPayRecords, bir: viewBir, expenses: viewExpenses, orders: viewOrders, suppliers: viewSuppliers, archived: viewArchived, disputes: viewDisputes, customers: viewCustomers, channels: viewChannels,
     packing: viewPacking, inventory: viewInventory,
   })[S.tab]();
   v.innerHTML = tabs + (S.dept === "FINANCE" && S.tab === "dues" ? duesAlert() : "") + `<div class="dc">${body}</div>`;   // K, Oct 16, 2026: the payment-due box lives under Due dates only
@@ -4773,7 +4773,7 @@ setInterval(() => { if (S.vaultKey && Date.now() - vaultIdleAt > 5 * 60e3) { S.v
 // Offline warning: saves made without internet can't reach the cloud.
 window.addEventListener("offline", () => { try { const t = document.createElement("div"); t.id = "offbar"; t.setAttribute("role", "alert"); t.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:9999;background:#B42318;color:#fff;text-align:center;padding:8px;font:600 13px system-ui"; t.textContent = "No internet. Changes you make now may NOT be saved. Reconnect before continuing."; document.body.appendChild(t); } catch (e) {} });
 window.addEventListener("online", () => { const t = document.getElementById("offbar"); if (t) t.remove(); try { toast("Back online."); } catch (e) {} });
-const BACKUP_COLS = ["colprefs", "products", "orders", "expenses", "customers", "tasks", "team", "attendance", "investments", "payroll", "scents", "logins", "fixedexp", "dues", "checks", "cashlog", "preq", "payrecords", "bir", "birtax", "reviews", "eom", "eomvotes", "accessreq", "invoices"];
+const BACKUP_COLS = ["colprefs", "products", "orders", "expenses", "customers", "tasks", "team", "attendance", "investments", "payroll", "scents", "logins", "fixedexp", "dues", "checks", "bankstmt", "cashlog", "preq", "payrecords", "bir", "birtax", "reviews", "eom", "eomvotes", "accessreq", "invoices"];
 const BACKUP_DOCS = ["config/home", "config/payroll", "config/attendance", "config/eom", "config/reviews", "config/vault", "config/security", "config/supadj", "config/backupmeta"];
 // Full copy of the shared data (not anyone's private settings), for moving to the standalone app.
 async function downloadBackup() {
@@ -8786,7 +8786,7 @@ function viewLedger() {
   const sel = (id, cur, opts, all) => `<select data-tgl="${id}"><option value="">${all}</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${cur === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
   const PG = 100, pages = Math.max(1, Math.ceil(rs.length / PG)), pg = Math.min(f.page, pages - 1), list = rs.slice(pg * PG, pg * PG + PG);
   const kpi = (l, v, s) => `<div class="kpi"><span class="label">${l}</span><span class="value">${v}</span>${s ? `<span class="sub">${s}</span>` : ""}</div>`;
-  return `<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">From the Telegram RS chats. Amounts were read from photos, so tap a row to check before using a number.</div>
+  return `<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">From the Telegram RS chats. Amounts were read from photos, so tap a row to check before using a number. For exact BPI numbers, see <button type="button" class="linklike" data-tab="bankstmt" style="background:none;border:0;padding:0;color:var(--dc, var(--brand));text-decoration:underline;cursor:pointer;font:inherit">Bank statements</button>.</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center">
       ${sel("show", f.show || "", [["in", "Money in"], ["out", "Money out"], ["bal", "Bank balances"]], "Everything")}
       ${sel("acct", f.acct, uniq("acct").map(a => [a, a]), "All accounts")}
@@ -8807,6 +8807,50 @@ document.addEventListener("change", e => { const t = e.target; if (!t || !t.data
 document.addEventListener("input", e => { const t = e.target; if (!t || !t.dataset || t.dataset.tgl !== "q") return; const f = tglState(); f.q = t.value; f.page = 0; clearTimeout(S.tglT); S.tglT = setTimeout(() => { render(); const el = document.querySelector('[data-tgl="q"]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 400); });
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-tgl-open],[data-tgl-pg],[data-tgl-cat]"); if (!b) return; const f = tglState();
   if (b.dataset.tglOpen) f.open = f.open === b.dataset.tglOpen ? "" : b.dataset.tglOpen; else if (b.dataset.tglPg) { f.page = Math.max(0, f.page + Number(b.dataset.tglPg)); window.scrollTo(0, 0); } else if ("tglCat" in b.dataset) { f.cat = b.dataset.tglCat; f.page = 0; }
+  render(); });
+
+/* Finance → Bank statements (K, Dec 4, 2026): BPI statement PDFs from iCloud Drive › Regal Spritz, read line by line.
+   Exact bank numbers (each statement's totals were checked against the bank's own summary), kept apart from the Telegram
+   screenshots so the same transfer is never counted twice. Collection "bankstmt": one doc per statement period. */
+function bstState() { return S.bst || (S.bst = { show: "", month: "", cat: "", q: "", page: 0 }); }
+function bstLoad() {
+  if (S.bstDocs || S.bstLoading) return; S.bstLoading = true;
+  S.db.collection("bankstmt").onSnapshot(sn => { S.bstDocs = sn.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.from.localeCompare(b.from)); S.bstLoading = false; if (S.tab === "bankstmt") render(); }, () => { S.bstLoading = false; S.bstDocs = []; render(); });
+}
+function viewBankStmt() {
+  bstLoad();
+  if (!S.bstDocs) return `<div class="empty">Loading bank statements…</div>`;
+  if (!S.bstDocs.length) return `<div class="empty">No bank statements imported yet.</div>`;
+  const f = bstState(), docs = S.bstDocs, q = f.q.trim().toLowerCase();
+  const fmtM = m => new Date(m + "T00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const rows = []; docs.forEach(doc => { if (f.month && doc.id !== f.month) return; (doc.rows || []).forEach(r => {
+    if (f.show && r.dir !== f.show) return; if (f.cat && r.cat !== f.cat) return; if (q && !`${r.desc} ${r.amt} ${r.cat}`.toLowerCase().includes(q)) return; rows.push(r); }); });
+  rows.sort((a, b) => b.d.localeCompare(a.d) || 0);
+  const inn = rows.filter(r => r.dir === "in").reduce((a, r) => a + r.amt, 0), out = rows.filter(r => r.dir === "out").reduce((a, r) => a + r.amt, 0);
+  const last = docs[docs.length - 1], gaps = [];
+  for (let i = 1; i < docs.length; i++) if (docs[i].from > docs[i - 1].to) gaps.push(`${fmtM(docs[i - 1].to)} – ${fmtM(docs[i].from)}`);
+  const byC = new Map(); rows.forEach(r => { const x = byC.get(r.cat) || { c: r.cat, n: 0, inn: 0, out: 0 }; x.n++; x[r.dir === "in" ? "inn" : "out"] += r.amt; byC.set(r.cat, x); });
+  const PG = 100, pages = Math.max(1, Math.ceil(rows.length / PG)), pg = Math.min(f.page, pages - 1), list = rows.slice(pg * PG, pg * PG + PG);
+  const kpi = (l, v, sub) => `<div class="kpi"><span class="label">${l}</span><span class="value">${v}</span>${sub ? `<span class="sub">${sub}</span>` : ""}</div>`;
+  const sel = (id, cur, opts, all) => `<select data-bst="${id}"><option value="">${all}</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${cur === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  return `<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">${esc(last.acct)} · from the BPI statement PDFs in iCloud Drive › Regal Spritz. These are the bank's exact numbers.${gaps.length ? ` <b style="color:var(--bad)">Missing statements: ${gaps.join(", ")}.</b>` : ""}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center">
+      ${sel("show", f.show, [["in", "Money in"], ["out", "Money out"]], "Everything")}
+      ${sel("month", f.month, docs.slice().reverse().map(d => [d.id, `${fmtM(d.from)} – ${fmtM(d.to)}`]), "All statements")}
+      ${f.cat ? `<button class="btn sm" type="button" data-bst-cat="">${esc(f.cat)} ✕</button>` : ""}
+      <input type="search" data-bst="q" value="${esc(f.q)}" placeholder="Search name or amount" style="min-width:200px"></div>
+    <div class="kpis">${kpi("Money in", peso(inn), `${rows.filter(r => r.dir === "in").length} credits`)}${kpi("Money out", peso(out), `${rows.filter(r => r.dir === "out").length} debits`)}${kpi("Latest balance", peso2(last.end), "as of " + fmtM(last.to))}${kpi("Statements", docs.length, `${fmtM(docs[0].from)} – ${fmtM(last.to)}`)}</div>
+    <div class="cols" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
+    <section class="panel"><h2>Statements</h2><div class="table-wrap"><table class="otable"><thead><tr><th>Period</th><th>Start</th><th>In</th><th>Out</th><th>End</th></tr></thead><tbody>${docs.slice().reverse().map(d => `<tr data-bst-m="${d.id}"${f.month === d.id ? ' style="font-weight:600"' : ""}><td class="nowrap">${fmtM(d.from)} – ${fmtM(d.to)}</td><td class="num nowrap">${peso(d.begin)}</td><td class="num nowrap">${peso(d.credits)}</td><td class="num nowrap">${peso(d.debits)}</td><td class="num nowrap">${peso(d.end)}</td></tr>`).join("")}</tbody></table></div></section>
+    <section class="panel"><h2>By category</h2><div class="table-wrap"><table class="otable"><thead><tr><th class="l">Category</th><th>Count</th><th>In</th><th>Out</th></tr></thead><tbody>${[...byC.values()].sort((a, b) => (b.inn + b.out) - (a.inn + a.out)).map(x => `<tr data-bst-cat="${esc(x.c)}"><td class="l">${esc(x.c)}</td><td class="num">${x.n}</td><td class="num nowrap">${x.inn ? peso(x.inn) : "–"}</td><td class="num nowrap">${x.out ? peso(x.out) : "–"}</td></tr>`).join("")}</tbody></table></div></section></div>
+    <section class="panel"><h2>Transactions${pages > 1 ? ` · page ${pg + 1} of ${pages}` : ""}</h2><div class="table-wrap"><table class="otable"><thead><tr><th>Date</th><th class="l">Details</th><th class="l">Category</th><th>In</th><th>Out</th><th>Balance</th></tr></thead><tbody>
+      ${list.map(r => `<tr style="cursor:default"><td class="nowrap">${r.d}</td><td class="l">${esc(r.desc)}</td><td class="l">${esc(r.cat)}</td><td class="num nowrap">${r.dir === "in" ? peso2(r.amt) : ""}</td><td class="num nowrap" style="color:var(--bad)">${r.dir === "out" ? peso2(r.amt) : ""}</td><td class="num nowrap" style="color:var(--muted)">${peso2(r.bal)}</td></tr>`).join("")}</tbody></table></div>
+      ${pages > 1 ? `<div style="display:flex;gap:8px;justify-content:center;margin-top:10px"><button class="btn sm" type="button" data-bst-pg="-1"${pg ? "" : " disabled"}>‹ Newer</button><button class="btn sm" type="button" data-bst-pg="1"${pg < pages - 1 ? "" : " disabled"}>Older ›</button></div>` : ""}</section>`;
+}
+document.addEventListener("change", e => { const t = e.target; if (!t || !t.dataset || !t.dataset.bst || t.dataset.bst === "q") return; const f = bstState(); f[t.dataset.bst] = t.value; f.page = 0; render(); });
+document.addEventListener("input", e => { const t = e.target; if (!t || !t.dataset || t.dataset.bst !== "q") return; const f = bstState(); f.q = t.value; f.page = 0; clearTimeout(S.bstT); S.bstT = setTimeout(() => { render(); const el = document.querySelector('[data-bst="q"]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 400); });
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-bst-pg],[data-bst-cat],[data-bst-m]"); if (!b) return; const f = bstState();
+  if (b.dataset.bstPg) { f.page = Math.max(0, f.page + Number(b.dataset.bstPg)); window.scrollTo(0, 0); } else if ("bstCat" in b.dataset) { f.cat = b.dataset.bstCat; f.page = 0; } else if (b.dataset.bstM) { f.month = f.month === b.dataset.bstM ? "" : b.dataset.bstM; f.page = 0; }
   render(); });
 
 /* Finance → Daily cash (K, Dec 3, 2026): Gigi sends each day's bank / e-wallet balance screenshots and receipts here,
