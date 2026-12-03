@@ -1,76 +1,8 @@
 {
   "buildCommand": "node build.mjs",
   "outputDirectory": "public",
-  "functions": {
-    "api/site.js": {
-      "maxDuration": 60
-    },
-    "api/push-listings.js": {
-      "maxDuration": 60
-    }
-  },
-  "rewrites": [
-    {
-      "source": "/img/:path*",
-      "destination": "/api/products?img=:path*"
-    }
-  ],
-  "headers": [
-    {
-      "source": "/soldout.js",
-      "headers": [
-        {
-          "key": "Access-Control-Allow-Origin",
-          "value": "*"
-        },
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800"
-        },
-        {
-          "key": "Content-Type",
-          "value": "application/javascript; charset=utf-8"
-        }
-      ]
-    },
-    {
-      "source": "/site-addons.js",
-      "headers": [
-        {
-          "key": "Access-Control-Allow-Origin",
-          "value": "*"
-        },
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=300, s-maxage=300"
-        },
-        {
-          "key": "Content-Type",
-          "value": "application/javascript; charset=utf-8"
-        }
-      ]
-    },
-    {
-      "source": "/sw.js",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache"
-        }
-      ]
-    },
-    {
-      "source": "/(.*)",
-      "headers": [
-        {
-          "key": "X-Content-Type-Options",
-          "value": "nosniff"
-        },
-        {
-          "key": "Referrer-Policy",
-          "value": "strict-origin-when-cross-origin"
-        }
-      ]
-    }
+  "redirects": [
+    { "source": "/", "destination": "https://os.regalspritz.com/", "permanent": false },
+    { "source": "/:path*", "destination": "https://os.regalspritz.com/:path*", "permanent": false }
   ]
 }

@@ -1,0 +1,5 @@
+# RS OS + its API run on Cloudflare Pages (os.regalspritz.com) since Oct 24, 2026.
+# Vercel (Hobby, max 12 functions) only redirects old links there, so it gets no API functions.
+api
+cloudflare
+supabase
