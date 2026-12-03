@@ -1088,6 +1088,10 @@ select.status:not([multiple]), select.lcell:not([multiple]) { background-positio
 .tabs.pills button { border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; margin: 0; background: var(--surface); color: var(--fg); font-size: 13px; }
 .tabs.pills button:hover { border-color: var(--dc, var(--brand)); }
 .tabs.pills button[aria-selected="true"] { background: var(--dc, var(--brand)); border-color: var(--dc, var(--brand)); color: #fff; }
+.subtabs { display: flex; gap: 18px; flex-wrap: wrap; margin: 2px 4px 10px; border-bottom: 1px solid var(--line); }
+.subtabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 0 7px; margin-bottom: -1px; color: var(--muted, #8a8090); font-size: 13px; cursor: pointer; }
+.subtabs button:hover { color: var(--fg); }
+.subtabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--dc, var(--brand)); font-weight: 600; }
 .tabs.pills .tab-arrange { margin-left: auto; color: var(--muted); background: none; border-style: dashed; font-weight: 500; }
 @media (max-width: 720px) { .tabs.pills { flex-wrap: nowrap; overflow-x: auto; } }
 .fixedtbl td { vertical-align: middle; padding-top: 9px; padding-bottom: 9px; } .fixedtbl td.l .ied { padding-left: 8px; } .fixedtbl select.ied { width: auto; margin: 0 auto; } .fixedtbl .fx-name { font-weight: 600; } .fixedtbl .fx-amt { font-weight: 600; }
@@ -1309,6 +1313,14 @@ const ICONS = {
 const svg = (k, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
 const NOTE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Has note"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
 
+const FIN_GROUPS = [
+  { id: "home", name: "Summary", subs: ["fhome"] },
+  { id: "cash", name: "Cash & bank", subs: ["dailycash", "ledger"] },
+  { id: "sales", name: "Sales & profit", subs: ["salesreport", "dashboard", "costcheck"] },
+  { id: "owe", name: "Bills & dues", subs: ["dues", "checks", "investors", "bir"] },
+  { id: "spend", name: "Spending", subs: ["expenses", "fixed", "budget"] },
+  { id: "pay", name: "Payroll", subs: ["payroll", "payrecords"] },
+];
 const DEPTS = [
   { id: "CEO", name: "CEO", tabs: ["overview"], blurb: "Whole-business overview" },
   { id: "ADMIN", name: "Admin", tabs: ["team", "orgchart", "disputes", "logins", "homecontent", "expenses"], blurb: "Directory, logins, Home page, expenses & cash" },
@@ -2484,7 +2496,12 @@ function renderInner() {
   if (!isUnlocked(S.dept)) { v.innerHTML = viewLock(d); const pw = $("#unlock-pw"); if (pw) pw.focus(); return; }
   const dtabs = tabOrder(d.id, d.tabs.filter(tabAllowed));
   if (!dtabs.includes(S.tab)) S.tab = dtabs[0];
-  const tabs = `<div class="tabs pills" role="tablist">${dtabs.map(t => `<button type="button" role="tab" data-tab="${t}" aria-selected="${S.tab === t}">${TAB_NAMES[t]}${t === "reviews" ? rvBadge() : ""}</button>`).join("")}${dtabs.length > 2 ? `<button type="button" class="tab-arrange" data-act="tabs-arrange" data-dept="${d.id}" title="Arrange these tabs" aria-label="Arrange tabs">⠿ Arrange</button>` : ""}</div>`;
+  // K, Dec 4, 2026: Finance had 15 tabs. Now 6 groups; each group shows its pages as small sub-buttons. S.tab is still the page id.
+  const fg = d.id === "FINANCE" ? FIN_GROUPS.map(g => ({ ...g, subs: g.subs.filter(t => dtabs.includes(t)) })).filter(g => g.subs.length) : null;
+  if (fg) { const cur = fg.find(g => g.subs.includes(S.tab)); if (cur) (S.finSub = S.finSub || {})[cur.id] = S.tab; }
+  const tabs = fg ? `<div class="tabs pills" role="tablist">${fg.map(g => { const on = g.subs.includes(S.tab), to = (S.finSub && g.subs.includes(S.finSub[g.id])) ? S.finSub[g.id] : g.subs[0];
+      return `<button type="button" role="tab" data-tab="${to}" aria-selected="${on}">${g.name}</button>`; }).join("")}</div>${(() => { const cur = fg.find(g => g.subs.includes(S.tab)); return cur && cur.subs.length > 1 ? `<div class="subtabs" role="tablist">${cur.subs.map(t => `<button type="button" role="tab" data-tab="${t}" aria-selected="${S.tab === t}">${TAB_NAMES[t]}</button>`).join("")}</div>` : ""; })()}`
+    : `<div class="tabs pills" role="tablist">${dtabs.map(t => `<button type="button" role="tab" data-tab="${t}" aria-selected="${S.tab === t}">${TAB_NAMES[t]}${t === "reviews" ? rvBadge() : ""}</button>`).join("")}${dtabs.length > 2 ? `<button type="button" class="tab-arrange" data-act="tabs-arrange" data-dept="${d.id}" title="Arrange these tabs" aria-label="Arrange tabs">⠿ Arrange</button>` : ""}</div>`;
   const body = ({
     overview: viewCEO, dtasks: () => viewTasks(d.id), team: viewTeam, orgchart: () => orgChart(true), budget: viewBudget, listings: viewListings, logins: viewLogins, passwords: viewPasswords, homecontent: viewHomeContent, reviews: viewReviews,
     dashboard: viewDashboard, salesreport: viewSalesReport, dailycash: viewDailyCash, fhome: viewFinHome, ledger: viewLedger, costcheck: viewCostCheck, vouchers: viewVouchers, investors: viewInvestors, payroll: viewPayroll, fixed: viewFixed, dues: viewDues, checks: viewChecks, requests: viewPerfumeReq, payrecords: viewPayRecords, bir: viewBir, expenses: viewExpenses, orders: viewOrders, suppliers: viewSuppliers, archived: viewArchived, disputes: viewDisputes, customers: viewCustomers, channels: viewChannels,
