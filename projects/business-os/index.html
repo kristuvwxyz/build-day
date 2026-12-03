@@ -8745,7 +8745,7 @@ function viewFinHome() {
 function tglState() { return S.tgl || (S.tgl = { chat: "", kind: "", acct: "", cat: "", dir: "", from: "", to: "", q: "", page: 0, open: "" }); }
 function tglLoad() {
   if (S.tglDocs || S.tglLoading) return; S.tglLoading = true;
-  S.db.collection("tgledger").get().then(sn => { S.tglDocs = sn.docs.map(d => ({ id: d.id, ...d.data() })); S.tglLoading = false; render(); }, () => { S.tglLoading = false; S.tglDocs = []; render(); });
+  S.db.collection("tgledger").onSnapshot(sn => { S.tglDocs = sn.docs.map(d => ({ id: d.id, ...d.data() })); S.tglLoading = false; if (S.tab === "ledger" || S.tab === "fhome") render(); }, () => { S.tglLoading = false; S.tglDocs = []; render(); });
 }
 function tglRows() {
   const f = tglState(), q = f.q.trim().toLowerCase(), out = [];
