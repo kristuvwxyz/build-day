@@ -10736,7 +10736,8 @@ render();
     db.doc("config/eom").onSnapshot(s => { S.eomSettings = s.exists ? s.data() : {}; keep(); }, () => {});
     db.doc("config/reviews").onSnapshot(s => { S.rvCfg = s.exists ? s.data() : {}; S.rvCfgLoaded = true; keep(); }, () => { S.rvCfgLoaded = true; });
     db.doc("config/vault").onSnapshot(s => { S.vault = s.exists ? s.data() : null; keep(); }, () => {});
-    db.doc("config/backupmeta").onSnapshot(s => { S.backupMeta = s.exists ? s.data() : {}; if (!S.backupNagged && S.isOwner && S.realOwner !== false) { S.backupNagged = true; const at = (S.backupMeta || {}).at || 0, days = at ? Math.floor((Date.now() - at) / 864e5) : null; if (days === null || days >= 7) setTimeout(() => toast(days === null ? "No backup yet. Download one: My Account → Developer options → Backup." : `Last backup was ${days} days ago. Download a new one: My Account → Developer options → Backup.`), 6000); } }, () => {});
+    db.doc("config/backupmeta").onSnapshot(s => { S.backupMeta = s.exists ? s.data() : {}; if (!S.backupNagged && S.isOwner && S.realOwner !== false) { S.backupNagged = true; const at = (S.backupMeta || {}).at || 0, days = at ? Math.floor((Date.now() - at) / 864e5) : null; // Weekly backup happens by itself on the owner's device (K, Dec 4, 2026): no reminder, the file just lands in Downloads.
+        if (days === null || days >= 7) { const tryBackup = (n) => { if ((S.raw.products || []).length && (S.raw.orders || []).length) return downloadBackup(); if (n < 20) setTimeout(() => tryBackup(n + 1), 15000); }; setTimeout(() => tryBackup(0), 45000); } } }, () => {});
     db.doc("config/supadj").onSnapshot(s => { S.supAdj = s.exists ? s.data() : {}; keep(); }, () => {});
     db.doc("config/security").onSnapshot(s => { S.security = s.exists ? s.data() : {}; keep(); }, () => {});
     if (S.uid) db.doc("data/users/" + S.uid + "/profile").onSnapshot(s => { S.profile = s.exists ? s.data() : {}; keep(); }, () => {});
