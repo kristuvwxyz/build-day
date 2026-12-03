@@ -1312,12 +1312,12 @@ const NOTE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const DEPTS = [
   { id: "CEO", name: "CEO", tabs: ["overview"], blurb: "Whole-business overview" },
   { id: "ADMIN", name: "Admin", tabs: ["team", "orgchart", "disputes", "logins", "homecontent", "expenses"], blurb: "Directory, logins, Home page, expenses & cash" },
-  { id: "FINANCE", name: "Finance", tabs: ["dailycash", "dues", "budget", "checks", "expenses", "dashboard", "salesreport", "costcheck", "payroll", "payrecords", "fixed", "investors", "bir"], blurb: "Profit, bills, checks, payroll, BIR, investors" },
+  { id: "FINANCE", name: "Finance", tabs: ["fhome", "dailycash", "ledger", "salesreport", "dashboard", "dues", "checks", "budget", "expenses", "fixed", "payroll", "payrecords", "investors", "costcheck", "bir"], blurb: "Profit, bills, checks, payroll, BIR, investors" },
   { id: "SALES", name: "Sales", tabs: ["suppliers", "customers", "requests"], blurb: "Orders, product listings, customers" },
   { id: "MARKETING", name: "Marketing", tabs: ["channels", "customers", "vouchers"], blurb: "Channels, listings, audience" },
   { id: "PACKING", name: "Packing", tabs: ["inventory"], blurb: "Packing queue, barcode scan, stock", hidden: true },   // hidden from the menu (K, Oct 15, 2026): stock is done in Listings; the role stays for access rules
 ];
-const TAB_NAMES = { requests: "Perfume requests", overview: "Overview", dtasks: "Tasks", team: "Directory", budget: "Budget requests", orgchart: "Org chart", listings: "Listings", logins: "Logins", passwords: "Passwords", homecontent: "Home page", reviews: "Reviews", dashboard: "Profit", salesreport: "Sales report", dailycash: "Daily cash", costcheck: "Cost & price check", vouchers: "Vouchers", investors: "Investors", payroll: "Payroll", fixed: "Fixed expenses", dues: "Due dates", checks: "Checks", payrecords: "Payroll records", bir: "BIR records", expenses: "Expenses", orders: "Orders", suppliers: "Suppliers", archived: "Cancelled orders", disputes: "Disputes", customers: "Customers", channels: "Channels", packing: "To pack", inventory: "Inventory" };
+const TAB_NAMES = { requests: "Perfume requests", overview: "Overview", dtasks: "Tasks", team: "Directory", budget: "Budget requests", orgchart: "Org chart", listings: "Listings", logins: "Logins", passwords: "Passwords", homecontent: "Home page", reviews: "Reviews", dashboard: "Profit", salesreport: "Sales report", dailycash: "Daily cash", fhome: "Summary", ledger: "Money records", costcheck: "Cost & price check", vouchers: "Vouchers", investors: "Investors", payroll: "Payroll", fixed: "Fixed expenses", dues: "Due dates", checks: "Checks", payrecords: "Payroll records", bir: "BIR records", expenses: "Expenses", orders: "Orders", suppliers: "Suppliers", archived: "Cancelled orders", disputes: "Disputes", customers: "Customers", channels: "Channels", packing: "To pack", inventory: "Inventory" };
 const TASK_STATUS = [
   { id: "todo", name: "To do", cls: "" },
   { id: "in_progress", name: "In progress", cls: "info" },
@@ -2372,7 +2372,7 @@ function headActions() {
     team: ex("team") + (S.canEdit ? `<button class="btn primary" type="button" data-act="new-member">Add team member</button>` : ""),
     logins: S.vaultKey && can ? `<button class="btn ghost" type="button" data-act="vault-lock">${svg("lock", "btn-ico")} Lock logins</button><button class="btn primary" type="button" data-act="new-login">Add login</button>` : "",
     listings: (can ? `<button class="btn" type="button" data-act="import-listings">Import CSV</button>` : "") + (can && S.mcp ? `<button class="btn" type="button" data-act="import-committed" title="Bring in items customers already checked out in Shopify">Import reserved from Shopify</button>` : "") + ex("products") + (can ? `<button class="btn" type="button" data-act="shopee-file" title="Excel for Shopee Mass Upload: in-stock on-hand listings, photos with our logo">🛍 Shopee file</button>` : "") + (can ? `<button class="btn primary" type="button" data-act="new-product">Add listing</button>` : ""),
-    passwords: "", homecontent: "", account: "", depts: "", dailycash: "",
+    passwords: "", homecontent: "", account: "", depts: "", dailycash: "", fhome: "", ledger: "",
   };
   return lockBtn + (map[moduleKey()] || "");
 }
@@ -2487,7 +2487,7 @@ function renderInner() {
   const tabs = `<div class="tabs pills" role="tablist">${dtabs.map(t => `<button type="button" role="tab" data-tab="${t}" aria-selected="${S.tab === t}">${TAB_NAMES[t]}${t === "reviews" ? rvBadge() : ""}</button>`).join("")}${dtabs.length > 2 ? `<button type="button" class="tab-arrange" data-act="tabs-arrange" data-dept="${d.id}" title="Arrange these tabs" aria-label="Arrange tabs">⠿ Arrange</button>` : ""}</div>`;
   const body = ({
     overview: viewCEO, dtasks: () => viewTasks(d.id), team: viewTeam, orgchart: () => orgChart(true), budget: viewBudget, listings: viewListings, logins: viewLogins, passwords: viewPasswords, homecontent: viewHomeContent, reviews: viewReviews,
-    dashboard: viewDashboard, salesreport: viewSalesReport, dailycash: viewDailyCash, costcheck: viewCostCheck, vouchers: viewVouchers, investors: viewInvestors, payroll: viewPayroll, fixed: viewFixed, dues: viewDues, checks: viewChecks, requests: viewPerfumeReq, payrecords: viewPayRecords, bir: viewBir, expenses: viewExpenses, orders: viewOrders, suppliers: viewSuppliers, archived: viewArchived, disputes: viewDisputes, customers: viewCustomers, channels: viewChannels,
+    dashboard: viewDashboard, salesreport: viewSalesReport, dailycash: viewDailyCash, fhome: viewFinHome, ledger: viewLedger, costcheck: viewCostCheck, vouchers: viewVouchers, investors: viewInvestors, payroll: viewPayroll, fixed: viewFixed, dues: viewDues, checks: viewChecks, requests: viewPerfumeReq, payrecords: viewPayRecords, bir: viewBir, expenses: viewExpenses, orders: viewOrders, suppliers: viewSuppliers, archived: viewArchived, disputes: viewDisputes, customers: viewCustomers, channels: viewChannels,
     packing: viewPacking, inventory: viewInventory,
   })[S.tab]();
   v.innerHTML = tabs + (S.dept === "FINANCE" && S.tab === "dues" ? duesAlert() : "") + `<div class="dc">${body}</div>`;   // K, Oct 16, 2026: the payment-due box lives under Due dates only
@@ -8708,6 +8708,90 @@ function viewChecks() {
       <td class="num nowrap">${ied("checks", c, "amount", "money", "Amount", { ro: !can })}</td><td class="l">${ied("checks", c, "purpose", "text", "Purpose", { ro: !can })}</td><td>${ied("checks", c, "status", "sel", "Status", { ro: !can, st: stMap(CHECK_STATUS), opts: Object.entries(CHECK_STATUS).map(([k, v]) => [k, v.name]) })}</td><td>${c.file ? `<button class="btn ghost sm" type="button" data-act="chk-file" data-id="${c.id}">📎 View</button>` : `<span style="color:var(--muted)">–</span>`}</td>${recHistTd("checks", c)}</tr>`; }).join("")}</tbody></table>
     ${list.length ? "" : `<div class="empty" style="padding:16px">No checks yet. Click “Add check” each time you issue one. Pending checks show on the Tasks calendar on their date.</div>`}</div>`;
 }
+/* Finance → Overview (K, Dec 4, 2026): one page with cash, what's due, sales, investors and checks, each linking to its tab. */
+function viewFinHome() {
+  const t = mToday(), ym = t.slice(0, 7), in30 = dstr(new Date(t + "T12:00:00").getTime() + 30 * 864e5);
+  const kpi = (l, v, s, c, tab) => `<div class="kpi"${tab ? ` data-tab="${tab}" style="cursor:pointer"` : ""}><span class="label">${l}</span><span class="value"${c ? ` style="color:${c}"` : ""}>${v}</span>${s ? `<span class="sub">${s}</span>` : ""}</div>`;
+  const dc = [...S.cashlog].filter(x => (x.balances || []).length).sort((a, b) => b.id.localeCompare(a.id))[0];
+  let ev = []; try { ev = moneyEvents(t, in30).filter(e => !e.paid).sort((a, b) => a.date.localeCompare(b.date)); } catch (e) {}
+  const over = (() => { try { const from = dstr(new Date(t + "T12:00:00").getTime() - 45 * 864e5), y = dstr(new Date(t + "T12:00:00").getTime() - 864e5); return moneyEvents(from, y).filter(e => !e.paid); } catch (e) { return []; } })();
+  let sm = { net: 0, profit: 0, orders: 0 }; { const keep = S.sr; S.sr = { ...srRange(), from: ym + "-01", to: t }; try { sm = srSum(srRows()); } catch (e) {} finally { S.sr = keep; } }
+  const live = S.investments.filter(v => v.kind !== "loan" && !v.closed && ["active", "upcoming", "incomplete"].includes(invStatus(v).id));
+  const owed = live.reduce((a, v) => a + (Number(v.amount) || 0), 0);
+  const intM = S.investments.flatMap(v => invSchedule(v).filter(p => p.ym === ym)).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+  const nextInv = live.filter(v => invEnd(v) >= t).sort((a, b) => invEnd(a).localeCompare(invEnd(b)))[0];
+  const chk = S.checks.filter(c => (c.status || "pending") === "pending"), chkSum = chk.reduce((a, c) => a + (Number(c.amount) || 0), 0);
+  const unpaid = (() => { try { return allOrderRows().filter(o => !o.archived && o.fulfillment !== "cancelled" && ["pending", "partial"].includes(o.payment)); } catch (e) { return []; } })();
+  const due30 = ev.reduce((a, e) => a + (Number(e.amount) || 0), 0), cash = dc ? dcSum(dc.balances) : null;
+  return `<div class="kpis">
+      ${kpi("Cash on hand (last Daily cash)", cash === null ? "–" : peso(cash), dc ? "as of " + dc.id : "no Daily cash report yet", "", "dailycash")}
+      ${kpi("Due in the next 30 days", peso(due30), `${ev.length} payment${ev.length === 1 ? "" : "s"}${cash !== null ? (cash >= due30 ? " · covered by cash" : " · short by " + peso(due30 - cash)) : ""}`, cash !== null && cash < due30 ? "var(--bad)" : "", "dues")}
+      ${kpi("Sales this month (fully paid)", peso(sm.net), `${sm.orders} orders · gross profit ${peso(sm.profit)}`, sm.profit < 0 ? "var(--bad)" : "", "salesreport")}
+      ${kpi("Owed to investors", peso(owed), `${live.length} active · interest this month ${peso(intM)}${nextInv ? " · next maturity " + invEnd(nextInv) : ""}`, "", "investors")}
+      ${kpi("Outstanding checks", peso(chkSum), `${chk.length} not yet cleared`, "", "checks")}
+      ${kpi("Unpaid customer orders", peso(unpaid.reduce((a, o) => a + (itemsTotal(o) || 0) + (Number(o.adjust) || 0), 0)), `${unpaid.length} pending or partly paid`, "", "")}
+    </div>
+    ${over.length ? `<section class="panel" style="border-left:3px solid var(--bad)"><h2>Overdue (last 45 days, not marked paid)</h2><div class="table-wrap"><table class="otable"><tbody>${over.sort((a, b) => a.date.localeCompare(b.date)).map(e => `<tr style="cursor:default"><td class="nowrap" style="color:var(--bad)">${e.date}</td><td class="l">${esc(e.title || "")}</td><td class="l" style="color:var(--muted)">${esc(e.sub || "")}</td><td class="num nowrap">${peso(e.amount)}</td></tr>`).join("")}</tbody></table></div></section>` : ""}
+    <section class="panel"><h2>Due in the next 30 days</h2>${ev.length ? `<div class="table-wrap"><table class="otable"><tbody>${ev.map(e => `<tr style="cursor:default"><td class="nowrap">${e.date}</td><td class="l" style="font-weight:600">${esc(e.title || "")}</td><td class="l" style="color:var(--muted)">${esc(e.sub || "")}</td><td class="num nowrap">${peso(e.amount)}</td></tr>`).join("")}
+      <tr style="cursor:default;font-weight:700"><td></td><td class="l">Total</td><td></td><td class="num nowrap">${peso(due30)}</td></tr></tbody></table></div>` : `<div class="empty">Nothing due in the next 30 days.</div>`}</section>
+    <section class="panel quiet"><h2>Where things are</h2><div style="display:flex;flex-wrap:wrap;gap:8px">
+      ${[["Money in & out", [["dailycash", "Daily cash"], ["ledger", "Money records"], ["salesreport", "Sales report"], ["dashboard", "Profit"]]], ["Money we pay", [["dues", "Due dates"], ["checks", "Checks"], ["budget", "Budget requests"], ["expenses", "Expenses"], ["fixed", "Fixed expenses"]]], ["People & investors", [["payroll", "Payroll"], ["payrecords", "Payroll records"], ["investors", "Investors"]]], ["Records & checks", [["costcheck", "Cost & price check"], ["bir", "BIR records"]]]]
+        .map(([g, l]) => `<div style="min-width:200px;flex:1"><div class="label" style="font-size:12px;color:var(--muted);margin-bottom:4px">${g}</div>${l.filter(([k]) => tabAllowed(k)).map(([k, n]) => `<button class="btn sm" type="button" data-tab="${k}" style="margin:0 6px 6px 0">${n}</button>`).join("")}</div>`).join("")}</div></section>`;
+}
+
+/* Finance → Money records (K, Dec 4, 2026): every money record found in the Telegram RS folder chats (bank / e-wallet screenshots read by OCR,
+   balance and fund reports, transfers, refunds, salaries, supplier payments). Imported in "tgledger", one doc per chat + month { chat, name, month, recs: [...] };
+   loaded only when this tab opens. rec: { d, from, kind (transaction | balance | note | photo), acct, amt, dir (in | out | ""), cat, label, ocr, file, ok } */
+function tglState() { return S.tgl || (S.tgl = { chat: "", kind: "", acct: "", cat: "", dir: "", from: "", to: "", q: "", page: 0, open: "" }); }
+function tglLoad() {
+  if (S.tglDocs || S.tglLoading) return; S.tglLoading = true;
+  S.db.collection("tgledger").get().then(sn => { S.tglDocs = sn.docs.map(d => ({ id: d.id, ...d.data() })); S.tglLoading = false; render(); }, () => { S.tglLoading = false; S.tglDocs = []; render(); });
+}
+function tglRows() {
+  const f = tglState(), q = f.q.trim().toLowerCase(), out = [];
+  for (const doc of S.tglDocs || []) { if (f.chat && doc.chat !== f.chat) continue; if (f.from && doc.month < f.from) continue; if (f.to && doc.month > f.to) continue;
+    (doc.recs || []).forEach((r, i) => { if (f.kind && r.kind !== f.kind) return; if (f.acct && r.acct !== f.acct) return; if (f.cat && r.cat !== f.cat) return; if (f.dir && (r.dir || "") !== (f.dir === "none" ? "" : f.dir)) return;
+      if (q && !`${r.label} ${r.ocr} ${r.from} ${r.acct} ${r.cat} ${r.amt}`.toLowerCase().includes(q)) return; out.push({ ...r, chat: doc.chat, name: doc.name || doc.chat, key: doc.id + ":" + i }); }); }
+  return out.sort((a, b) => b.d.localeCompare(a.d));
+}
+function viewLedger() {
+  tglLoad();
+  if (!S.tglDocs) return `<div class="empty">Loading money records…</div>`;
+  if (!S.tglDocs.length) return `<div class="empty">No money records imported yet.</div>`;
+  const f = tglState(), rs = tglRows(), docs = S.tglDocs;
+  const uniq = k => [...new Set(docs.flatMap(d => (d.recs || []).map(r => r[k]).filter(Boolean)))].sort();
+  const chats = [...new Map(docs.map(d => [d.chat, d.name || d.chat])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const months = [...new Set(docs.map(d => d.month))].sort();
+  const tx = rs.filter(r => r.kind !== "balance"), inn = tx.filter(r => r.dir === "in").reduce((a, r) => a + (r.amt || 0), 0), out = tx.filter(r => r.dir === "out").reduce((a, r) => a + (r.amt || 0), 0);
+  const lastBal = new Map(); rs.filter(r => r.kind === "balance" && r.acct && r.amt).forEach(r => { if (!lastBal.has(r.acct)) lastBal.set(r.acct, r); });
+  const byM = new Map(); tx.forEach(r => { const m = r.d.slice(0, 7), x = byM.get(m) || { m, n: 0, inn: 0, out: 0, other: 0 }; x.n++; if (r.dir === "in") x.inn += r.amt || 0; else if (r.dir === "out") x.out += r.amt || 0; else x.other += r.amt || 0; byM.set(m, x); });
+  const byC = new Map(); tx.forEach(r => { const x = byC.get(r.cat) || { c: r.cat, n: 0, sum: 0 }; x.n++; x.sum += r.amt || 0; byC.set(r.cat, x); });
+  const sel = (id, cur, opts, all) => `<select data-tgl="${id}"><option value="">${all}</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${cur === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  const PG = 100, pages = Math.max(1, Math.ceil(rs.length / PG)), pg = Math.min(f.page, pages - 1), list = rs.slice(pg * PG, pg * PG + PG);
+  const kpi = (l, v, s) => `<div class="kpi"><span class="label">${l}</span><span class="value">${v}</span>${s ? `<span class="sub">${s}</span>` : ""}</div>`;
+  return `<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">Imported from the Telegram RS folder chats. Amounts were read from screenshots by OCR, so check the photo text (tap a row) before using a number. ${docs.length} month files · ${docs.reduce((a, d) => a + (d.recs || []).length, 0)} records.</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center">
+      ${sel("chat", f.chat, chats, "All chats")}${sel("kind", f.kind, [["transaction", "Transactions"], ["balance", "Balance / fund reports"], ["note", "Text notes"], ["photo", "Other photos"]], "All types")}
+      ${sel("acct", f.acct, uniq("acct").map(a => [a, a]), "All accounts")}${sel("cat", f.cat, uniq("cat").map(a => [a, a]), "All categories")}
+      ${sel("dir", f.dir, [["in", "Money in"], ["out", "Money out"], ["none", "Not sure"]], "In and out")}
+      ${sel("from", f.from, months.map(m => [m, "From " + m]), "From the start")}${sel("to", f.to, months.map(m => [m, "To " + m]), "To now")}
+      <input type="search" data-tgl="q" value="${esc(f.q)}" placeholder="Search name, ref no., amount" style="min-width:200px"></div>
+    <div class="kpis">${kpi("Records", rs.length.toLocaleString(), `${tx.length} transactions · ${rs.length - tx.length} balance reports`)}${kpi("Money in", peso(inn), "transactions marked in")}${kpi("Money out", peso(out), "transactions marked out")}${kpi("Net", (inn - out >= 0 ? "" : "−") + peso(Math.abs(inn - out)), "in minus out")}</div>
+    ${lastBal.size ? `<section class="panel"><h2>Last reported balance per account</h2><div class="table-wrap"><table class="otable"><thead><tr><th class="l">Account</th><th>Balance</th><th>As of</th><th class="l">Chat</th></tr></thead><tbody>${[...lastBal.values()].sort((a, b) => b.d.localeCompare(a.d)).map(r => `<tr data-tgl-open="${r.key}"><td class="l" style="font-weight:600">${esc(r.acct)}</td><td class="num nowrap">${peso(r.amt)}</td><td class="nowrap">${r.d.slice(0, 10)}</td><td class="l">${esc(r.name)}</td></tr>`).join("")}</tbody></table></div></section>` : ""}
+    <div class="cols" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
+    <section class="panel"><h2>By month</h2><div class="table-wrap"><table class="otable"><thead><tr><th>Month</th><th>Records</th><th>In</th><th>Out</th><th>Not sure</th></tr></thead><tbody>${[...byM.values()].sort((a, b) => b.m.localeCompare(a.m)).map(x => `<tr style="cursor:default"><td>${x.m}</td><td class="num">${x.n}</td><td class="num nowrap">${peso(x.inn)}</td><td class="num nowrap">${peso(x.out)}</td><td class="num nowrap" style="color:var(--muted)">${peso(x.other)}</td></tr>`).join("")}</tbody></table></div></section>
+    <section class="panel"><h2>By category</h2><div class="table-wrap"><table class="otable"><thead><tr><th class="l">Category</th><th>Records</th><th>Total</th></tr></thead><tbody>${[...byC.values()].sort((a, b) => b.sum - a.sum).map(x => `<tr data-tgl-cat="${esc(x.c)}"><td class="l">${esc(x.c)}</td><td class="num">${x.n}</td><td class="num nowrap">${peso(x.sum)}</td></tr>`).join("")}</tbody></table></div></section></div>
+    <section class="panel"><h2>Records${pages > 1 ? ` · page ${pg + 1} of ${pages}` : ""}</h2><div class="table-wrap"><table class="otable"><thead><tr><th>Date</th><th class="l">Chat</th><th class="l">From</th><th>Type</th><th class="l">Account</th><th class="l">Category</th><th>In / out</th><th>Amount</th><th class="l">Note</th></tr></thead><tbody>
+      ${list.map(r => `<tr data-tgl-open="${r.key}"><td class="nowrap">${r.d.slice(0, 16).replace("T", " ")}</td><td class="l">${esc(r.name)}</td><td class="l">${esc(r.from || "")}</td><td>${{ transaction: "Transaction", balance: "Balance", note: "Note", photo: "Photo" }[r.kind] || r.kind}</td><td class="l">${esc(r.acct || "–")}</td><td class="l">${esc(r.cat || "")}</td><td>${r.dir === "in" ? "In" : r.dir === "out" ? `<span style="color:var(--bad)">Out</span>` : `<span style="color:var(--muted)">?</span>`}</td><td class="num nowrap">${r.amt ? peso2(r.amt) : "–"}</td><td class="l" style="max-width:280px;white-space:normal">${esc((r.label || "").slice(0, 90))}</td></tr>
+        ${f.open === r.key ? `<tr style="cursor:default"><td colspan="9" style="white-space:normal;font-size:12px;color:var(--muted);background:var(--bg2, rgba(127,127,127,.06))"><b>Photo text (OCR):</b> ${esc(r.ocr || "–")}${r.file ? `<br><b>File:</b> ${esc(r.file)} (Telegram export, ${esc(r.name)})` : ""}</td></tr>` : ""}`).join("")}</tbody></table></div>
+      ${pages > 1 ? `<div style="display:flex;gap:8px;justify-content:center;margin-top:10px"><button class="btn sm" type="button" data-tgl-pg="-1"${pg ? "" : " disabled"}>‹ Newer</button><button class="btn sm" type="button" data-tgl-pg="1"${pg < pages - 1 ? "" : " disabled"}>Older ›</button></div>` : ""}</section>`;
+}
+document.addEventListener("change", e => { const t = e.target; if (!t || !t.dataset || !t.dataset.tgl || t.dataset.tgl === "q") return; const f = tglState(); f[t.dataset.tgl] = t.value; f.page = 0; render(); });
+document.addEventListener("input", e => { const t = e.target; if (!t || !t.dataset || t.dataset.tgl !== "q") return; const f = tglState(); f.q = t.value; f.page = 0; clearTimeout(S.tglT); S.tglT = setTimeout(() => { render(); const el = document.querySelector('[data-tgl="q"]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 400); });
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-tgl-open],[data-tgl-pg],[data-tgl-cat]"); if (!b) return; const f = tglState();
+  if (b.dataset.tglOpen) f.open = f.open === b.dataset.tglOpen ? "" : b.dataset.tglOpen; else if (b.dataset.tglPg) { f.page = Math.max(0, f.page + Number(b.dataset.tglPg)); window.scrollTo(0, 0); } else if (b.dataset.tglCat) { f.cat = b.dataset.tglCat; f.page = 0; }
+  render(); });
+
 /* Finance → Daily cash (K, Dec 3, 2026): Gigi sends each day's bank / e-wallet balance screenshots and receipts here,
    and the tab builds the daily report (balances, change vs last report, receipts, that day's sales, bills due in 7 days).
    One doc per day in "cashlog", id = the date: { date, balances: [{ acct, amount, file }], receipts: [{ desc, dir, amount, file }], notes, by, updatedAt }. */
