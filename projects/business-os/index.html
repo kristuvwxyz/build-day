@@ -2917,7 +2917,7 @@ function viewTasks(forceDept) {
     : S.t.scope === "dept" && !S.t.dept ? workload(monthTasks, "dept")
     : S.t.scope === "dept" ? workload(monthTasks, "person") : "";
   const noTeam = !S.team.length ? `<div class="notice" style="background:var(--info-bg);color:var(--info)"><span>Add your team in <strong>Admin → Team</strong> so you can assign tasks to people.</span></div>` : "";
-  return `${noTeam}${forceDept && forceDept !== "FINANCE" ? "" : duesAlert()}${isToday ? taskSummary(todayTasks, `Today · ${esc(scopeName)}`) : taskSummary(monthTasks, `${monthLabel(ym)} · ${esc(scopeName)}`)}${controls}${main}
+  return `${noTeam}${isToday ? taskSummary(todayTasks, `Today · ${esc(scopeName)}`) : taskSummary(monthTasks, `${monthLabel(ym)} · ${esc(scopeName)}`)}${controls}${main}
     ${undated.length && !isToday ? `<section class="panel"><h2>No due date</h2><div class="table-wrap" style="border:0"><table><tbody>${[...undated].sort(taskCmp).map(taskRow).join("")}</tbody></table></div></section>` : ""}
     ${extra}`;
 }
