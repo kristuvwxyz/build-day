@@ -10,4 +10,6 @@
 .pdp-price .sold-tag, .ps-opt .rs-so-tag{display:none!important}
 /* 2026-12-03 (K): hide the Refresh link, keep Back */
 .rs-rf{display:none!important}
+/* 2026-12-04 (K): "In Stock Only" check mark never showed (the site's own check-mark image rule is broken) */
+.stock-tog.on::before{background:var(--purple,#3d1a6e) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 8%27%3E%3Cpath d=%27M1 4l2.6 2.6L9 1%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E") center/10px 8px no-repeat!important;border-color:var(--purple,#3d1a6e)!important}
 </style>
