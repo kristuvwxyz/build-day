@@ -2,6 +2,7 @@
 // Also hands out RS order numbers from the one shared counter (website backend with the key, or signed-in staff).
 // The website backend key (RS_BACKEND_KEY) stays here on the server, never in the browser.
 // Customer details pass straight through: nothing is saved or logged here.
+import { sendOrderMail } from "./_mail.js";
 const DEFAULT_URL = "https://script.google.com/macros/s/AKfycbz7R17lKloaq_VaFMK-nDge-9AUXNFmNgaH7WZr2gWJjxRLMn1hEa6HubmeaDbaPzdU4g/exec";
 const STATUSES = new Set(["Placed", "Confirmed", "Packed", "Shipped", "Delivered", "Cancelled", "Refunded"]);
 
@@ -68,7 +69,7 @@ export default async function handler(req, res) {
     if (!orders.length) return res.status(400).json({ ok: false, error: "Nothing to change." });
     call = { action: "opsStatuses", key: KEY, orders };
   } else if (body.action === "email") {
-    // Royal Receipt to one buyer, sent from the store Gmail by the website backend (opsEmail). Team members only (checked above).
+    // Royal Receipt / update email to one buyer: Brevo first, else the store Gmail via the website backend (opsEmail). Team members only (checked above).
     const to = String(body.to || "").trim().toLowerCase();
     if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i.test(to) || to.length > 120) return res.status(400).json({ ok: false, error: "That email address doesn't look right." });
     const subject = String(body.subject || "").replace(/[\r\n]+/g, " ").trim().slice(0, 200), html = String(body.html || ""), text = String(body.text || "").slice(0, 20000);
@@ -147,6 +148,16 @@ export default async function handler(req, res) {
     }
     call = { action: "opsMayaCheckout", key: KEY, ref, amount, name, email, phone, items: items.map(i => ({ name: i.name, qty: i.quantity, total: i.totalAmount.value })) };
   } else return res.status(400).json({ ok: false, error: "That request isn't allowed." });
+
+  // Order emails go through Brevo first (api/_mail.js), the store Gmail only as the fallback.
+  if (call.action === "opsEmail") {
+    const askGmail = () => fetch(process.env.RS_BACKEND_URL || DEFAULT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(call), redirect: "follow" })
+      .then(r => r.json()).then(j => j || { ok: false, error: "The website backend didn't answer." })
+      .then(j => !j.ok && /unknown|action/i.test(j.error || "") ? { ok: false, error: "the website backend can't send emails yet (needs the opsEmail update). Backend said: " + String(j.error || "").slice(0, 120) } : j)
+      .catch(() => ({ ok: false, error: "Couldn't reach the website backend." }));
+    const j = await sendOrderMail(call, askGmail);
+    return res.status(j.ok ? 200 : 502).json(j);
+  }
 
   // 3. Ask the website backend (Apps Script answers with a redirect, which fetch follows).
   try {

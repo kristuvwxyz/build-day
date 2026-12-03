@@ -4,10 +4,11 @@
 // Same rules and the same email as RS OS:
 //   - orders shipped from Oct 8, 2026, never cancelled / refunded, with an email, not emailed before (mailed.review);
 //   - send after 3 days (NCR / Luzon), 5 (Visayas), 7 (Mindanao / no province), or right away if the buyer tapped "Order received";
-//   - one email per order, max 15 per run, through the store Gmail (website backend opsEmail, kind "review");
+//   - one email per order, max 15 per run, through Brevo (api/_mail.js), else the store Gmail (website backend opsEmail, kind "review");
 //   - stops when Gmail has 16 or fewer emails left today (kept for order emails).
 // Shares RS OS's 2-minute lock (webmeta/_reviewmail) so an open RS OS and the server never send the same email.
 // Body { dry: true } = list who would get it, send nothing.
+import { sendOrderMail } from "./_mail.js";
 const DEFAULT_URL = "https://script.google.com/macros/s/AKfycbz7R17lKloaq_VaFMK-nDge-9AUXNFmNgaH7WZr2gWJjxRLMn1hEa6HubmeaDbaPzdU4g/exec";
 const SITE = "https://www.regalspritz.com/";
 const REVIEW_FROM = Date.parse("2026-10-08T00:00:00+08:00");
@@ -126,7 +127,8 @@ async function run(req, res) {
   for (const b of batch) {
     const its = reviewItems(b.o, products, idx); if (!its.length) continue;
     const m = reviewMail(b.o, its);
-    const r = await backend({ action: "opsEmail", to: String(b.o.email).trim().toLowerCase(), subject: m.subject, html: m.html, text: m.text, kind: "review", by: "Auto · review mail" });
+    const mail = { action: "opsEmail", to: String(b.o.email).trim().toLowerCase(), subject: m.subject, html: m.html, text: m.text, kind: "review", by: "Auto · review mail" };
+    const r = await sendOrderMail(mail, () => backend(mail));
     if (!r || !r.ok) { const err = String((r && r.error) || "no answer"); failed.push({ order: onum(b.o), error: err.slice(0, 120) }); if (/limit|quota|too many/i.test(err)) { stop = "Gmail limit"; break; } continue; }
     const msg = `emailed the customer: ${m.title}`;
     if (b.kind === "rs") marks.orders.push({ id: b.o.id, msg }); else marks.webmeta.push({ id: String(b.o.ref).replace(/[^A-Za-z0-9_-]/g, "_"), ref: b.o.ref, msg });
