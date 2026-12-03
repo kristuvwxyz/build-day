@@ -1,6 +1,6 @@
 // Order emails (receipt / update / review / test) go out through Brevo transactional email (K, Oct 11, 2026 plan:
-// move order emails off Gmail after the launch campaigns). Needs Vercel env BREVO_API_KEY (already used by /api/brevo).
-// Sender: BREVO_SENDER (a sender verified in Brevo), default the store Gmail. Replies go to the same address.
+// move order emails off Gmail after the launch campaigns). Needs env BREVO_API_KEY (Cloudflare Pages rs-os secret; also used by /api/brevo).
+// Sender: env BREVO_SENDER (a sender verified in Brevo), default the store Gmail. Replies go to the same address.
 // If Brevo is not set up or refuses the email, it goes out the old way (store Gmail via the website backend opsEmail),
 // so no buyer misses an email. "announce" (marketing) always stays on the old way: the backend skips "No Emails" buyers.
 const BREVO_KINDS = new Set(["receipt", "update", "review", "test"]);
