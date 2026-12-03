@@ -1312,12 +1312,12 @@ const NOTE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const DEPTS = [
   { id: "CEO", name: "CEO", tabs: ["overview"], blurb: "Whole-business overview" },
   { id: "ADMIN", name: "Admin", tabs: ["team", "orgchart", "disputes", "logins", "homecontent", "expenses"], blurb: "Directory, logins, Home page, expenses & cash" },
-  { id: "FINANCE", name: "Finance", tabs: ["dues", "budget", "checks", "expenses", "dashboard", "salesreport", "costcheck", "payroll", "payrecords", "fixed", "investors", "bir"], blurb: "Profit, bills, checks, payroll, BIR, investors" },
+  { id: "FINANCE", name: "Finance", tabs: ["dailycash", "dues", "budget", "checks", "expenses", "dashboard", "salesreport", "costcheck", "payroll", "payrecords", "fixed", "investors", "bir"], blurb: "Profit, bills, checks, payroll, BIR, investors" },
   { id: "SALES", name: "Sales", tabs: ["suppliers", "customers", "requests"], blurb: "Orders, product listings, customers" },
   { id: "MARKETING", name: "Marketing", tabs: ["channels", "customers", "vouchers"], blurb: "Channels, listings, audience" },
   { id: "PACKING", name: "Packing", tabs: ["inventory"], blurb: "Packing queue, barcode scan, stock", hidden: true },   // hidden from the menu (K, Oct 15, 2026): stock is done in Listings; the role stays for access rules
 ];
-const TAB_NAMES = { requests: "Perfume requests", overview: "Overview", dtasks: "Tasks", team: "Directory", budget: "Budget requests", orgchart: "Org chart", listings: "Listings", logins: "Logins", passwords: "Passwords", homecontent: "Home page", reviews: "Reviews", dashboard: "Profit", salesreport: "Sales report", costcheck: "Cost & price check", vouchers: "Vouchers", investors: "Investors", payroll: "Payroll", fixed: "Fixed expenses", dues: "Due dates", checks: "Checks", payrecords: "Payroll records", bir: "BIR records", expenses: "Expenses", orders: "Orders", suppliers: "Suppliers", archived: "Cancelled orders", disputes: "Disputes", customers: "Customers", channels: "Channels", packing: "To pack", inventory: "Inventory" };
+const TAB_NAMES = { requests: "Perfume requests", overview: "Overview", dtasks: "Tasks", team: "Directory", budget: "Budget requests", orgchart: "Org chart", listings: "Listings", logins: "Logins", passwords: "Passwords", homecontent: "Home page", reviews: "Reviews", dashboard: "Profit", salesreport: "Sales report", dailycash: "Daily cash", costcheck: "Cost & price check", vouchers: "Vouchers", investors: "Investors", payroll: "Payroll", fixed: "Fixed expenses", dues: "Due dates", checks: "Checks", payrecords: "Payroll records", bir: "BIR records", expenses: "Expenses", orders: "Orders", suppliers: "Suppliers", archived: "Cancelled orders", disputes: "Disputes", customers: "Customers", channels: "Channels", packing: "To pack", inventory: "Inventory" };
 const TASK_STATUS = [
   { id: "todo", name: "To do", cls: "" },
   { id: "in_progress", name: "In progress", cls: "info" },
@@ -1330,12 +1330,12 @@ const tstat = id => TASK_STATUS.find(s => s.id === id) || TASK_STATUS[0];
 
 const S = {
   web: { orders: [], at: "", err: "", loading: false, loaded: false }, oSrc: "all", wf: { f: "all", q: "" }, site: null, cx: { show: false, f: "pending" },
-  webmeta: [], products: [], orders: [], expenses: [], customers: [], tasks: [], team: [], attendance: [], investments: [], payroll: [], scents: [], logins: [], archived: [], colprefs: [], fixedexp: [], dues: [], checks: [], preq: [], payrecords: [], bir: [], birtax: [], reviews: [], eom: [], eomvotes: [], invoices: [], gallery: [], rv: { stars: "", status: "", sort: "new", source: "" }, rvq: "", eomMonth: "",
+  webmeta: [], products: [], orders: [], expenses: [], customers: [], tasks: [], team: [], attendance: [], investments: [], payroll: [], scents: [], logins: [], archived: [], colprefs: [], fixedexp: [], dues: [], checks: [], cashlog: [], preq: [], payrecords: [], bir: [], birtax: [], reviews: [], eom: [], eomvotes: [], invoices: [], gallery: [], rv: { stars: "", status: "", sort: "new", source: "" }, rvq: "", eomMonth: "",
   birMonth: "", prPerson: "",
   vault: null, vaultKey: null, pwShown: {}, lq: "",
   home: {}, security: {}, profile: {}, attSettings: {},
   att: { mode: "day", date: "", month: "", dept: "" },
-  loaded: { colprefs: false, products: false, orders: false, expenses: false, customers: false, tasks: false, team: false, attendance: false, investments: false, payroll: false, scents: false, logins: false, fixedexp: false, dues: false, checks: false, preq: false, payrecords: false, bir: false, birtax: false, reviews: false, eom: false, eomvotes: false },
+  loaded: { colprefs: false, products: false, orders: false, expenses: false, customers: false, tasks: false, team: false, attendance: false, investments: false, payroll: false, scents: false, logins: false, fixedexp: false, dues: false, checks: false, cashlog: false, preq: false, payrecords: false, bir: false, birtax: false, reviews: false, eom: false, eomvotes: false },
   pay: { month: "", half: 1 }, paySettings: {},
   view: "home", dept: "SALES", tab: "overview", period: "month",
   of: { view: "all", platform: "all", q: "", range: "today", ful: "all", pay: "all", sort: "date", dir: "desc" },
@@ -1472,7 +1472,7 @@ document.addEventListener("keydown", e => { if ((e.metaKey || e.ctrlKey) && /^y$
 /* ---------- Records: history log + edit right in the table (K, Oct 16, 2026) ----------
    Every Admin / Finance record keeps a small history like orders do: who changed what and when, plus notes and pasted photos.
    Table cells are editable in place (class "ied"); a change is saved at once and written to the record's history. */
-const LOGGED = { dues: "due date", checks: "check", preq: "perfume request", expenses: "expense", fixedexp: "fixed expense", investments: "investment", invoices: "invoice", payrecords: "pay record", bir: "BIR record", team: "team member", logins: "login" };
+const LOGGED = { dues: "due date", checks: "check", cashlog: "daily cash report", preq: "perfume request", expenses: "expense", fixedexp: "fixed expense", investments: "investment", invoices: "invoice", payrecords: "pay record", bir: "BIR record", team: "team member", logins: "login" };
 const LOG_ONLY = { team: ["nickname", "name", "phone", "email", "address", "role", "department", "status", "birthday", "started", "sched", "ended", "payPosition", "dailyRate"] };
 const LOG_SKIP = new Set(["log", "updatedAt", "at", "id", "editedBy", "createdAt", "order", "rows", "by"]);
 const LOG_LAB = { items: "breakdown", itemsAuto: "total as amount", checkNo: "check no.", checkDate: "check date", paidWith: "paid with", dueDate: "due date", invDate: "invoice date", method: "paid via", day: "due day", desc: "description", fb: "FB account", rate: "% per month", accountName: "account name", payPosition: "position", orderNum: "order ID", mop: "payment", item: "description", idNumber: "ID number" };
@@ -2372,7 +2372,7 @@ function headActions() {
     team: ex("team") + (S.canEdit ? `<button class="btn primary" type="button" data-act="new-member">Add team member</button>` : ""),
     logins: S.vaultKey && can ? `<button class="btn ghost" type="button" data-act="vault-lock">${svg("lock", "btn-ico")} Lock logins</button><button class="btn primary" type="button" data-act="new-login">Add login</button>` : "",
     listings: (can ? `<button class="btn" type="button" data-act="import-listings">Import CSV</button>` : "") + (can && S.mcp ? `<button class="btn" type="button" data-act="import-committed" title="Bring in items customers already checked out in Shopify">Import reserved from Shopify</button>` : "") + ex("products") + (can ? `<button class="btn" type="button" data-act="shopee-file" title="Excel for Shopee Mass Upload: in-stock on-hand listings, photos with our logo">🛍 Shopee file</button>` : "") + (can ? `<button class="btn primary" type="button" data-act="new-product">Add listing</button>` : ""),
-    passwords: "", homecontent: "", account: "", depts: "",
+    passwords: "", homecontent: "", account: "", depts: "", dailycash: "",
   };
   return lockBtn + (map[moduleKey()] || "");
 }
@@ -2487,7 +2487,7 @@ function renderInner() {
   const tabs = `<div class="tabs pills" role="tablist">${dtabs.map(t => `<button type="button" role="tab" data-tab="${t}" aria-selected="${S.tab === t}">${TAB_NAMES[t]}${t === "reviews" ? rvBadge() : ""}</button>`).join("")}${dtabs.length > 2 ? `<button type="button" class="tab-arrange" data-act="tabs-arrange" data-dept="${d.id}" title="Arrange these tabs" aria-label="Arrange tabs">⠿ Arrange</button>` : ""}</div>`;
   const body = ({
     overview: viewCEO, dtasks: () => viewTasks(d.id), team: viewTeam, orgchart: () => orgChart(true), budget: viewBudget, listings: viewListings, logins: viewLogins, passwords: viewPasswords, homecontent: viewHomeContent, reviews: viewReviews,
-    dashboard: viewDashboard, salesreport: viewSalesReport, costcheck: viewCostCheck, vouchers: viewVouchers, investors: viewInvestors, payroll: viewPayroll, fixed: viewFixed, dues: viewDues, checks: viewChecks, requests: viewPerfumeReq, payrecords: viewPayRecords, bir: viewBir, expenses: viewExpenses, orders: viewOrders, suppliers: viewSuppliers, archived: viewArchived, disputes: viewDisputes, customers: viewCustomers, channels: viewChannels,
+    dashboard: viewDashboard, salesreport: viewSalesReport, dailycash: viewDailyCash, costcheck: viewCostCheck, vouchers: viewVouchers, investors: viewInvestors, payroll: viewPayroll, fixed: viewFixed, dues: viewDues, checks: viewChecks, requests: viewPerfumeReq, payrecords: viewPayRecords, bir: viewBir, expenses: viewExpenses, orders: viewOrders, suppliers: viewSuppliers, archived: viewArchived, disputes: viewDisputes, customers: viewCustomers, channels: viewChannels,
     packing: viewPacking, inventory: viewInventory,
   })[S.tab]();
   v.innerHTML = tabs + (S.dept === "FINANCE" && S.tab === "dues" ? duesAlert() : "") + `<div class="dc">${body}</div>`;   // K, Oct 16, 2026: the payment-due box lives under Due dates only
@@ -4756,7 +4756,7 @@ setInterval(() => { if (S.vaultKey && Date.now() - vaultIdleAt > 5 * 60e3) { S.v
 // Offline warning: saves made without internet can't reach the cloud.
 window.addEventListener("offline", () => { try { const t = document.createElement("div"); t.id = "offbar"; t.setAttribute("role", "alert"); t.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:9999;background:#B42318;color:#fff;text-align:center;padding:8px;font:600 13px system-ui"; t.textContent = "No internet. Changes you make now may NOT be saved. Reconnect before continuing."; document.body.appendChild(t); } catch (e) {} });
 window.addEventListener("online", () => { const t = document.getElementById("offbar"); if (t) t.remove(); try { toast("Back online."); } catch (e) {} });
-const BACKUP_COLS = ["colprefs", "products", "orders", "expenses", "customers", "tasks", "team", "attendance", "investments", "payroll", "scents", "logins", "fixedexp", "dues", "checks", "preq", "payrecords", "bir", "birtax", "reviews", "eom", "eomvotes", "accessreq", "invoices"];
+const BACKUP_COLS = ["colprefs", "products", "orders", "expenses", "customers", "tasks", "team", "attendance", "investments", "payroll", "scents", "logins", "fixedexp", "dues", "checks", "cashlog", "preq", "payrecords", "bir", "birtax", "reviews", "eom", "eomvotes", "accessreq", "invoices"];
 const BACKUP_DOCS = ["config/home", "config/payroll", "config/attendance", "config/eom", "config/reviews", "config/vault", "config/security", "config/supadj", "config/backupmeta"];
 // Full copy of the shared data (not anyone's private settings), for moving to the standalone app.
 async function downloadBackup() {
@@ -8708,6 +8708,121 @@ function viewChecks() {
       <td class="num nowrap">${ied("checks", c, "amount", "money", "Amount", { ro: !can })}</td><td class="l">${ied("checks", c, "purpose", "text", "Purpose", { ro: !can })}</td><td>${ied("checks", c, "status", "sel", "Status", { ro: !can, st: stMap(CHECK_STATUS), opts: Object.entries(CHECK_STATUS).map(([k, v]) => [k, v.name]) })}</td><td>${c.file ? `<button class="btn ghost sm" type="button" data-act="chk-file" data-id="${c.id}">📎 View</button>` : `<span style="color:var(--muted)">–</span>`}</td>${recHistTd("checks", c)}</tr>`; }).join("")}</tbody></table>
     ${list.length ? "" : `<div class="empty" style="padding:16px">No checks yet. Click “Add check” each time you issue one. Pending checks show on the Tasks calendar on their date.</div>`}</div>`;
 }
+/* Finance → Daily cash (K, Dec 3, 2026): Gigi sends each day's bank / e-wallet balance screenshots and receipts here,
+   and the tab builds the daily report (balances, change vs last report, receipts, that day's sales, bills due in 7 days).
+   One doc per day in "cashlog", id = the date: { date, balances: [{ acct, amount, file }], receipts: [{ desc, dir, amount, file }], notes, by, updatedAt }. */
+const DC_ACCTS = ["China Bank ••1230", "BDO", "BPI", "GCash", "Maya", "Cash on hand"];
+const dcDate = () => S.dc || (S.dc = mToday());
+const dcSum = l => (l || []).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+const dcSigned = n => (n >= 0 ? "+" : "−") + peso(Math.abs(n));
+const dcPrev = d => [...S.cashlog].filter(x => x.id < d && (x.balances || []).length).sort((a, b) => b.id.localeCompare(a.id))[0] || null;
+function dcAccts(d) { const seen = new Set(), x = S.cashlog.find(r => r.id === d), p = dcPrev(d); [x, p].forEach(r => r && (r.balances || []).forEach(b => b.acct && seen.add(b.acct))); DC_ACCTS.forEach(a => seen.add(a)); return [...seen]; }
+function dcDaySales(d) { const keep = S.sr; S.sr = { ...srRange(), from: d, to: d }; try { return srSum(srRows()); } catch (e) { return { orders: 0, net: 0, profit: 0 }; } finally { S.sr = keep; } }
+function dcReport(d) {
+  const x = S.cashlog.find(r => r.id === d) || {}, p = dcPrev(d), bal = x.balances || [], rc = x.receipts || [];
+  const pb = new Map(((p && p.balances) || []).map(b => [b.acct, Number(b.amount) || 0]));
+  let ev = []; try { ev = moneyEvents(d, dstr(new Date(d + "T12:00:00").getTime() + 7 * 864e5)).filter(e => !e.paid).sort((a, b) => a.date.localeCompare(b.date)); } catch (e) {}
+  return { x, p, pb, bal, rc, tot: dcSum(bal), ptot: p ? dcSum(p.balances) : null, inn: dcSum(rc.filter(r => r.dir !== "out")), out: dcSum(rc.filter(r => r.dir === "out")), s: dcDaySales(d), ev };
+}
+function dcText(d) {
+  const R = dcReport(d), L = [`Regal Spritz · Daily cash report · ${d}`, ""];
+  if (!R.x.id) L.push("No balances or receipts sent yet for this day.", "");
+  else {
+    L.push(`Total balance: ${peso(R.tot)}` + (R.ptot !== null ? ` (${dcSigned(R.tot - R.ptot)} vs ${R.p.id})` : ""));
+    R.bal.forEach(b => L.push(`• ${b.acct}: ${peso(b.amount)}${b.file ? "" : " (no screenshot)"}`));
+    L.push("", `Receipts: ${R.rc.length} · money in ${peso(R.inn)} · money out ${peso(R.out)}`);
+    R.rc.forEach(r => L.push(`• ${r.dir === "out" ? "OUT" : "IN"} ${peso(r.amount)} · ${r.desc || "–"}${r.file ? "" : " (no photo)"}`));
+    L.push("");
+  }
+  L.push(`Sales (fully paid): ${R.s.orders} order${R.s.orders === 1 ? "" : "s"} · net ${peso(R.s.net)} · gross profit ${peso(R.s.profit)}`);
+  if (R.ev.length) { L.push("", "Due in the next 7 days:"); R.ev.forEach(e => L.push(`• ${e.date} · ${e.title} · ${peso(e.amount)}`)); L.push(`Total due: ${peso(dcSum(R.ev))}`); }
+  if (R.x.notes) L.push("", "Notes: " + R.x.notes);
+  if (R.x.by) L.push("", "Sent by " + R.x.by);
+  return L.join("\n");
+}
+const dcFile = (d, k, i, f, miss) => f ? `<button class="btn ghost sm" type="button" data-dc="file" data-d="${d}" data-k="${k}" data-i="${i}">📎 View</button>` : `<span style="color:var(--bad);font-size:12px">${miss}</span>`;
+function viewDailyCash() {
+  const d = dcDate(), can = !S.readOnly, R = dcReport(d), diff = R.ptot === null ? null : R.tot - R.ptot;
+  const miss = R.bal.filter(b => !b.file).length + R.rc.filter(r => !r.file).length;
+  const kpi = (l, v, s, c) => `<div class="kpi"><span class="label">${l}</span><span class="value"${c ? ` style="color:${c}"` : ""}>${v}</span>${s ? `<span class="sub">${s}</span>` : ""}</div>`;
+  const hist = [...S.cashlog].filter(x => /^\d{4}-\d\d-\d\d$/.test(x.id)).sort((a, b) => b.id.localeCompare(a.id)).slice(0, 31);
+  return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+      <button class="btn sm" type="button" data-dc="day" data-n="-1">‹ Prev</button><input type="date" id="dc-date" value="${d}"><button class="btn sm" type="button" data-dc="day" data-n="1">Next ›</button>
+      ${d !== mToday() ? `<button class="btn sm" type="button" data-dc="day" data-n="0">Today</button>` : ""}
+      <span style="flex:1"></span>
+      <button class="btn sm" type="button" data-dc="copy">Copy daily report</button>
+      ${can ? `<button class="btn primary" type="button" data-dc="edit">${R.x.id ? "Edit this day" : "Send balances & receipts"}</button>` : ""}</div>
+    ${R.x.id ? "" : `<div class="empty" style="margin-bottom:12px">Nothing sent for ${d} yet.${can ? " Tap “Send balances & receipts”, type each balance and attach its screenshot." : ""}</div>`}
+    <div class="kpis">
+      ${kpi("Total balance", peso(R.tot), `${R.bal.length} account${R.bal.length === 1 ? "" : "s"}`)}
+      ${kpi("Change vs last report", diff === null ? "–" : dcSigned(diff), R.p ? "since " + R.p.id : "no earlier report", diff !== null && diff < 0 ? "var(--bad)" : "")}
+      ${kpi("Receipts", `${peso(R.inn)} in`, `${peso(R.out)} out · ${R.rc.length} receipt${R.rc.length === 1 ? "" : "s"}`)}
+      ${kpi("Sales (fully paid)", peso(R.s.net), `${R.s.orders} order${R.s.orders === 1 ? "" : "s"} · profit ${peso(R.s.profit)}`)}
+      ${kpi("Missing screenshots", String(miss), miss ? "attach a photo for each" : "all attached", miss ? "var(--bad)" : "")}
+    </div>
+    <section class="panel"><h2>Balances</h2>${R.bal.length ? `<div class="table-wrap"><table class="otable"><thead><tr><th class="l">Account</th><th>Balance</th><th>vs last report</th><th>Screenshot</th></tr></thead><tbody>
+      ${R.bal.map((b, i) => { const pv = R.pb.has(b.acct) ? (Number(b.amount) || 0) - R.pb.get(b.acct) : null; return `<tr style="cursor:default"><td class="l" style="font-weight:600">${esc(b.acct)}</td><td class="num nowrap">${peso(b.amount)}</td><td class="num nowrap" style="color:${pv !== null && pv < 0 ? "var(--bad)" : "inherit"}">${pv === null ? "–" : dcSigned(pv)}</td><td>${dcFile(d, "b", i, b.file, "no screenshot")}</td></tr>`; }).join("")}
+      <tr style="cursor:default;font-weight:700"><td class="l">Total</td><td class="num nowrap">${peso(R.tot)}</td><td class="num nowrap">${diff === null ? "–" : dcSigned(diff)}</td><td></td></tr></tbody></table></div>` : `<div class="empty">No balances yet.</div>`}</section>
+    <section class="panel"><h2>Receipts</h2>${R.rc.length ? `<div class="table-wrap"><table class="otable"><thead><tr><th class="l">What for</th><th>In / out</th><th>Amount</th><th>Photo</th></tr></thead><tbody>
+      ${R.rc.map((r, i) => `<tr style="cursor:default"><td class="l">${esc(r.desc || "–")}</td><td>${r.dir === "out" ? `<span style="color:var(--bad)">Money out</span>` : "Money in"}</td><td class="num nowrap">${peso(r.amount)}</td><td>${dcFile(d, "r", i, r.file, "no photo")}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">No receipts yet.</div>`}</section>
+    <section class="panel"><h2>Daily report</h2><pre style="white-space:pre-wrap;font:inherit;font-size:13px;line-height:1.55;margin:0">${esc(dcText(d))}</pre></section>
+    <section class="panel quiet"><h2>Past days</h2>${hist.length ? `<div class="table-wrap"><table class="otable"><thead><tr><th>Date</th><th>Total balance</th><th>Change</th><th>Receipts in / out</th><th class="l">Sent by</th></tr></thead><tbody>
+      ${hist.map(x => { const p = dcPrev(x.id), t = dcSum(x.balances), ch = p ? t - dcSum(p.balances) : null, rc = x.receipts || []; return `<tr data-dc="go" data-d="${x.id}"><td class="nowrap">${x.id}</td><td class="num nowrap">${peso(t)}</td><td class="num nowrap" style="color:${ch !== null && ch < 0 ? "var(--bad)" : "inherit"}">${ch === null ? "–" : dcSigned(ch)}</td><td class="num nowrap">${peso(dcSum(rc.filter(r => r.dir !== "out")))} / ${peso(dcSum(rc.filter(r => r.dir === "out")))}</td><td class="l">${esc(x.by || "")}</td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">No daily reports yet.</div>`}</section>`;
+}
+const dcRcRow = (r, i) => `<div class="row dc-rc" data-old="${i == null ? "" : i}" style="align-items:flex-end;border-top:1px solid var(--line, #eee);padding-top:8px">
+  <div class="field"><label>What for</label><input class="dcr-desc" value="${esc((r && r.desc) || "")}" placeholder="e.g. GCash payment #RS10012, Lalamove, supplier"></div>
+  <div class="field" style="max-width:130px"><label>In / out</label><select class="dcr-dir"><option value="in"${r && r.dir === "out" ? "" : " selected"}>Money in</option><option value="out"${r && r.dir === "out" ? " selected" : ""}>Money out</option></select></div>
+  <div class="field" style="max-width:140px"><label>Amount (₱)</label><input inputmode="decimal" class="money dcr-amt" value="${r ? moneyFmt(r.amount ?? "") : ""}"></div>
+  <div class="field"><label>Photo${r && r.file ? " (attached ✓)" : ""}</label><input type="file" class="dcr-file" accept="image/*,application/pdf"></div></div>`;
+function openDailyCashForm() {
+  const d = dcDate(), x = S.cashlog.find(r => r.id === d) || {}, old = x.balances || [];
+  const balRow = a => { const b = old.find(z => z.acct === a) || {}; return `<div class="row dc-bal" style="align-items:flex-end">
+    <div class="field"><label>Account</label><input class="dcb-acct" value="${esc(a)}" placeholder="e.g. UnionBank"></div>
+    <div class="field" style="max-width:160px"><label>Balance (₱)</label><input inputmode="decimal" class="money dcb-amt" value="${b.amount == null ? "" : moneyFmt(b.amount)}"></div>
+    <div class="field"><label>Screenshot${b.file ? " (attached ✓)" : ""}</label><input type="file" class="dcb-file" accept="image/*,application/pdf"></div></div>`; };
+  openSheet(`<h3>Daily cash · ${d}</h3>
+    <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">Type each balance as it shows today and attach its screenshot. Leave an account blank to skip it.</div>
+    <h4 style="margin:6px 0">Bank &amp; e-wallet balances</h4><div id="dc-bals">${dcAccts(d).map(balRow).join("")}${balRow("")}</div>
+    <h4 style="margin:14px 0 6px">Receipts</h4><div id="dc-rcs">${(x.receipts || []).map((r, i) => dcRcRow(r, i)).join("")}${dcRcRow(null)}</div>
+    <button class="btn sm" type="button" data-dc="add-rc" style="margin-top:8px">+ Add another receipt</button>
+    <div class="field" style="margin-top:12px"><label for="dc-notes">Notes</label><textarea id="dc-notes" rows="2" placeholder="Anything the owner should know">${esc(x.notes || "")}</textarea></div>
+    ${x.id ? recLogHtml("cashlog", d) : ""}
+    <div id="sheet-err" class="confirm" hidden></div>
+    <div class="sheet-foot"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn primary" type="submit">Save</button></div>`,
+  async () => {
+    const all = [...document.querySelectorAll("#sheet .dc-bal, #sheet .dc-rc")], up = async (f, prev) => { const nf = await storeFile(f); if (prev) await removeFile(prev); return nf; };
+    const bal = [], rc = [];
+    try {
+      for (const r of all.filter(e => e.classList.contains("dc-bal"))) {
+        const acct = r.querySelector(".dcb-acct").value.trim(), raw = r.querySelector(".dcb-amt").value.replace(/,/g, "").trim(), f = r.querySelector(".dcb-file").files[0], prev = old.find(z => z.acct === acct);
+        if (!acct || (raw === "" && !f)) continue;
+        bal.push({ acct, amount: Number(raw) || 0, file: f ? await up(f, prev && prev.file) : (prev && prev.file) || null });
+      }
+      for (const r of all.filter(e => e.classList.contains("dc-rc"))) {
+        const oi = r.dataset.old, prev = oi === "" ? null : (x.receipts || [])[Number(oi)], desc = r.querySelector(".dcr-desc").value.trim(), raw = r.querySelector(".dcr-amt").value.replace(/,/g, "").trim(), f = r.querySelector(".dcr-file").files[0];
+        if (!desc && raw === "" && !f) { if (prev && prev.file) await removeFile(prev.file); continue; }
+        rc.push({ desc, dir: r.querySelector(".dcr-dir").value, amount: Number(raw) || 0, file: f ? await up(f, prev && prev.file) : (prev && prev.file) || null });
+      }
+    } catch (err) { return sheetError((err && err.message) || "Couldn't save a file. Try again."); }
+    if (!bal.length && !rc.length) return sheetError("Type at least one balance or receipt.");
+    const me = member(myMemberId()) || {};
+    await save("cashlog", d, { ...(x.id ? clean(x) : {}), date: d, balances: bal, receipts: rc, notes: val("dc-notes"), by: me.nickname || me.name || x.by || "", updatedAt: Date.now() });
+    closeSheet(); toast("Daily cash saved.");
+  });
+}
+document.addEventListener("click", guard(async e => {
+  const b = e.target.closest && e.target.closest("[data-dc]"); if (!b) return;
+  const k = b.dataset.dc;
+  if (k === "day") { const n = Number(b.dataset.n); S.dc = n === 0 ? mToday() : dstr(new Date(dcDate() + "T12:00:00").getTime() + n * 864e5); render(); return; }
+  if (k === "go") { S.dc = b.dataset.d; render(); window.scrollTo(0, 0); return; }
+  if (k === "edit") return openDailyCashForm();
+  if (k === "add-rc") { const w = $("#dc-rcs"); if (w) w.insertAdjacentHTML("beforeend", dcRcRow(null)); return; }
+  if (k === "copy") { try { await navigator.clipboard.writeText(dcText(dcDate())); toast("Daily report copied. Paste it in Viber or Messenger."); } catch (err) { toast("Couldn't copy. Select the report text and copy it."); } return; }
+  if (k === "file") { const x = S.cashlog.find(r => r.id === b.dataset.d), l = x && (b.dataset.k === "b" ? x.balances : x.receipts), f = l && l[Number(b.dataset.i)] && l[Number(b.dataset.i)].file; if (!f) return;
+    const w = window.open("", "_blank"); try { const u = await fileBlobUrl(f); if (w) w.location.href = u; else location.href = u; } catch (err) { if (w) w.close(); toast("Couldn't open the file."); } return; }
+}));
+document.addEventListener("change", e => { if (e.target && e.target.id === "dc-date" && e.target.value) { S.dc = e.target.value; render(); } });
+
 function openCheckForm(id, date) {
   const c = id ? S.checks.find(r => r.id === id) : { status: "pending", checkDate: date || "", bank: "China Bank Checking ••1230", issued: mToday() };
   openSheet(`<h3>${id ? "Edit check" : "Add check"}</h3>
@@ -10541,7 +10656,7 @@ render();
     db.doc("config/supadj").onSnapshot(s => { S.supAdj = s.exists ? s.data() : {}; keep(); }, () => {});
     db.doc("config/security").onSnapshot(s => { S.security = s.exists ? s.data() : {}; keep(); }, () => {});
     if (S.uid) db.doc("data/users/" + S.uid + "/profile").onSnapshot(s => { S.profile = s.exists ? s.data() : {}; keep(); }, () => {});
-    for (const col of ["colprefs", "products", "orders", "expenses", "customers", "tasks", "team", "attendance", "investments", "payroll", "scents", "logins", "fixedexp", "dues", "checks", "preq", "payrecords", "bir", "birtax", "reviews", "eom", "eomvotes", "accessreq", "invoices", "gallery", "webmeta"]) {
+    for (const col of ["colprefs", "products", "orders", "expenses", "customers", "tasks", "team", "attendance", "investments", "payroll", "scents", "logins", "fixedexp", "dues", "checks", "cashlog", "preq", "payrecords", "bir", "birtax", "reviews", "eom", "eomvotes", "accessreq", "invoices", "gallery", "webmeta"]) {
       db.collection(col).onSnapshot(snap => {
         const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         S.raw[col] = snap.docs;
