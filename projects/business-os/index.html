@@ -3299,15 +3299,19 @@ function webAsOrders() {
   const meta = new Map(S.webmeta.map(d => [d.ref, d]));
   const rows = S.web.orders.map(o => {
     const t = webOMs(o), cancel = /cancel/i.test(o.status || ""), m = meta.get(o.ref) || {};
-    const dpOnly = o.paid && Number(o.due) > 0 && Number(o.total) > 0 && Number(o.due) < Number(o.total) - 1;
-    const sitePay = cancel ? "voided" : o.paid ? (dpOnly ? "partial" : "paid") : "pending", siteFul = WEB_FUL[String(o.status || "placed").toLowerCase()] || "unfulfilled";
+    const siteFul = WEB_FUL[String(o.status || "placed").toLowerCase()] || "unfulfilled";
+    // "Pre-order, 50% down" lines: the website's total is only the down payment (+ shipping), so "paid" there = DP paid.
+    // dpBal = the other half, owed when it arrives (Dec 5, 2026). Shipped orders were settled, so they stay Fully paid.
+    const dpBal = (o.items || []).filter(i => /50%\s*down/i.test(i.variant || "")).reduce((a, i) => a + (Number(i.qty) || 1) * (Number(i.price) || 0), 0) / 2;
+    const dpOnly = o.paid && ((Number(o.due) > 0 && Number(o.total) > 0 && Number(o.due) < Number(o.total) - 1) || (dpBal > 0 && !["fulfilled", "delivered"].includes(siteFul)));
+    const sitePay = cancel ? "voided" : o.paid ? (dpOnly ? "partial" : "paid") : "pending";
     // The website decides paid / unpaid and shipped / delivered / cancelled; the team's finer choices show when they agree with it.
     const payment = m.payment && paidish(m.payment) === paidish(sitePay) && !cancel ? m.payment : sitePay;
     const fulfillment = ["fulfilled", "delivered", "cancelled"].includes(siteFul) || !m.fulfillment ? siteFul : m.fulfillment;
     return { receivedAt: o.receivedAt ? webMs(o.receivedAt) : 0, shippedAt: m.shippedAt || (o.shippedAt ? webMs(o.shippedAt) : 0) || (((m.log || []).find(l => /Fulfillment Status → Shipped/.test(l.msg || "")) || {}).at || 0), id: "web:" + o.ref, web: true, ref: o.ref, num: String(o.ref || "").replace(/^#/, ""), createdAt: t, date: t ? dstr(t) : "", customer: o.name || "",
       phone: o.mobile || "", email: o.email || "", ship: { address1: o.address || "", city: o.city || "", province: o.province || "", phone: o.mobile || "", name: o.name || "" },
       supOrdered: m.supOrdered, itemFul: m.itemFul || null, items: (o.items || []).map(i => ({ productId: (webItemProduct(i) || {}).id || "", name: [i.title, i.variant].filter(Boolean).join(" | "), qty: Number(i.qty) || 1, price: Number(i.price) || 0, kind: i.kind === "preorder" || i.preorder === true ? "preorder" : i.kind === "onhand" ? "onhand" : "" })),
-      shipFee: Number(o.shipping) || 0, dueRaw: Number(o.due) || 0, bill: m.bill || null, paidAmt: m.paidAmt, toBill: !!m.toBill, adjust: (Number(o.total) || 0) - (Number(o.shipping) || 0) - (o.items || []).reduce((a, i) => a + (Number(i.qty) || 1) * (Number(i.price) || 0), 0),
+      shipFee: Number(o.shipping) || 0, dueRaw: Number(o.due) || 0, dpBal, bill: m.bill || null, paidAmt: m.paidAmt, toBill: !!m.toBill, adjust: (Number(o.total) || 0) - (Number(o.shipping) || 0) - (o.items || []).reduce((a, i) => a + (Number(i.qty) || 1) * (Number(i.price) || 0), 0),
       payment, fulfillment, tracking: o.tracking || "", courier: m.courier || "J&T", assignee: m.assignee || (cancel || webDone(o) ? "" : ownerOf({ phone: o.mobile, email: o.email, customer: o.name })),
       tags: m.tags || [], note: m.note || "", siteNote: o.note || "", platform: "website", payMethod: o.payment || "", payVia: m.payVia || (/manual/i.test(o.payment || "") ? "" : undefined), payLink: m.payLink || "", mayaId: m.mayaId || "", receipt: m.receipt || null, cancel: o.cancel || null, shipPref: o.shipPref || "",
       log: [{ at: t, by: "Website", msg: "order placed on the website" + (o.mayaPaid ? " · paid via Maya" : "") }, ...(m.log || [])] };
@@ -3578,7 +3582,8 @@ function openWebOrder(ref) {
       ${Number(o.voucherOff) ? `<tr><td>Voucher ${esc(o.voucher || "")}</td><td class="r num">−${peso(o.voucherOff)}</td></tr>` : ""}
       ${Number(o.pointsUsed) ? `<tr><td>Royal Points used</td><td class="r num">${esc(String(o.pointsUsed))}</td></tr>` : ""}
       <tr><td><b>Total</b></td><td class="r num"><b>${peso(o.total)}</b></td></tr>
-      ${Number(o.due) && Number(o.due) !== Number(o.total) ? `<tr><td>Due now</td><td class="r num">${peso(o.due)}</td></tr>` : ""}</tbody></table></div>
+      ${Number(o.due) && Number(o.due) !== Number(o.total) ? `<tr><td>Due now</td><td class="r num">${peso(o.due)}</td></tr>` : ""}
+      ${(w => w && w.dpBal ? `<tr><td>Balance on arrival (50% down)${w.payment === "paid" ? " · settled" : ""}</td><td class="r num">${peso(w.dpBal)}</td></tr>` : "")(webAsOrders().find(x => x.ref === o.ref))}</tbody></table></div>
     ${o.note ? `<div class="notice" style="white-space:pre-wrap">${esc(o.note)}</div>` : ""}
     ${bdoBox(o)}
     <p style="margin:0;font-size:12.5px;color:var(--muted)">Before shipping, check the amount paid matches <b>${peso(Number(o.due) || o.total)}</b>.</p>
@@ -5905,8 +5910,10 @@ const billArrived = () => [...S.orders, ...(S.web.loaded ? webAsOrders() : [])].
 const billRows = () => billArrived().filter(o => o.toBill || o.fulfillment === "to_bill");
 const billBadge = () => { const n = billRows().length; return n ? `<span class="badge red cx-n" title="${n} arrived order${n > 1 ? "s" : ""} to bill">${n}</span>` : ""; };
 // Already paid: what staff typed in the bill sheet, else the website's down payment, else half the items for a Partially paid order.
-const billPaid = o => o.paidAmt !== undefined && o.paidAmt !== "" && o.paidAmt !== null ? Number(o.paidAmt) || 0 : o.payment === "partial" ? (o.web && o.dueRaw ? Math.min(o.dueRaw, total(o)) : Math.round(itemsTotal(o) / 2)) : 0;
-const billShip = o => o.pickup || o.shipFree ? 0 : Number(o.shipFee) || Number(o.bill && o.bill.sf) || sfAuto((o.ship || shipOf(o)).province) || 0;
+const billPaid = o => o.paidAmt !== undefined && o.paidAmt !== "" && o.paidAmt !== null ? Number(o.paidAmt) || 0 : o.payment === "partial" ? (o.web && o.dpBal ? total(o) - (Number(o.shipFee) || 0) : o.web && o.dueRaw ? Math.min(o.dueRaw, total(o)) : Math.round(itemsTotal(o) / 2)) : 0;
+// 50%-down website orders paid the shipping fee at checkout with the DP, so the balance bill has none by default.
+const billSfPaid = o => !!(o.web && o.dpBal && Number(o.shipFee) > 0);
+const billShip = o => o.pickup || o.shipFree || billSfPaid(o) ? 0 : Number(o.shipFee) || Number(o.bill && o.bill.sf) || sfAuto((o.ship || shipOf(o)).province) || 0;
 // Pay-by (K, Dec 4 2026): the buyer has 2 days after the bill is sent. Internal: 7 days after billing with no payment,
 // the down payment is forfeited and the order is cancelled (staff tap "Forfeit DP & cancel"; nothing happens by itself).
 const BILL_DUE_DAYS = 2, BILL_FORFEIT_DAYS = 7;
@@ -5930,7 +5937,7 @@ async function billForfeit(id) {
   if (!$("#scrim").hidden) closeSheet(); toast(`${onum(o)} cancelled · DP ${peso2(dp)} forfeited.`); render();
 }
 function billCalc(o, paid, sf) {
-  const goods = itemsTotal(o) + (Number(o.adjust) || 0) - (Number(o.discount) || 0), tot = goods + sf, amt = Math.max(0, Math.round((tot - paid) * 100) / 100);
+  const goods = itemsTotal(o) + (Number(o.adjust) || 0) - (Number(o.discount) || 0) + (o.web ? Number(o.dpBal) || 0 : 0), tot = goods + sf, amt = Math.max(0, Math.round((tot - paid) * 100) / 100);
   return { goods, sf, tot, paid, bal: Math.max(0, goods - paid), amt };
 }
 function billHTML(o, c, link, via) {
@@ -5947,7 +5954,7 @@ function billHTML(o, c, link, via) {
 ${(o.items || []).map(i => `<tr><td style="padding:8px 8px 8px 0;font-size:14px;border-top:1px solid ${k.line}">${e(i.name)}</td><td align="right" style="padding:8px 0;font-size:14px;border-top:1px solid ${k.line};white-space:nowrap">${e(i.qty)} × ${e(peso2(i.price))}</td></tr>`).join("")}
 </table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:2px solid ${k.ink};margin-top:4px">
-${row("Order total", e(peso2(c.goods)))}${c.paid ? row("Already paid", "−" + e(peso2(c.paid))) : ""}${row("Balance", e(peso2(c.bal)))}${row("Shipping fee", c.sf ? e(peso2(c.sf)) : "Free")}${row("Amount to pay", e(peso2(c.amt)), true)}
+${row("Order total", e(peso2(c.goods)))}${c.paid ? row("Already paid", "−" + e(peso2(c.paid))) : ""}${row("Balance", e(peso2(c.bal)))}${row("Shipping fee", c.sf ? e(peso2(c.sf)) : billSfPaid(o) ? "Paid at checkout" : "Free")}${row("Amount to pay", e(peso2(c.amt)), true)}
 </table></td></tr>
 ${pay}
 <tr><td style="padding:14px 28px 0;font-size:13px;line-height:1.5;color:${k.muted}">${c.due ? `Please pay by <b style="color:${k.ink}">${e(billDay(c.due))}</b>. ` : ""}We ship right after your payment is confirmed.</td></tr>
@@ -5956,7 +5963,7 @@ ${pay}
 }
 function billText(o, c, link, via) {
   return [`👑 REGAL SPRITZ PH · YOUR ORDER HAS ARRIVED`, `Order ${onum(o)}`, "", `Hi ${(o.customer || "").split(" ")[0] || "there"}, your pre-order is here! To ship it, please settle the balance${c.sf ? " and shipping fee" : ""}:`, "",
-    ...(o.items || []).map(i => `• ${i.qty}× ${i.name}`), "", `Order total: ${peso2(c.goods)}`, ...(c.paid ? [`Already paid: −${peso2(c.paid)}`] : []), `Balance: ${peso2(c.bal)}`, `Shipping fee: ${c.sf ? peso2(c.sf) : "Free"}`, `AMOUNT TO PAY: ${peso2(c.amt)}`, ...(c.due ? [`PAY BY: ${billDay(c.due)}`] : []), "",
+    ...(o.items || []).map(i => `• ${i.qty}× ${i.name}`), "", `Order total: ${peso2(c.goods)}`, ...(c.paid ? [`Already paid: −${peso2(c.paid)}`] : []), `Balance: ${peso2(c.bal)}`, `Shipping fee: ${c.sf ? peso2(c.sf) : billSfPaid(o) ? "Paid at checkout" : "Free"}`, `AMOUNT TO PAY: ${peso2(c.amt)}`, ...(c.due ? [`PAY BY: ${billDay(c.due)}`] : []), "",
     ...(link ? [`💳 Pay here: ${link}`] : via === "manual" ? ["💳 Pay by e-wallet or bank transfer:", ...payMethods().map(m => `• ${m.title} · ${m.name} · ${m.num}`), "After paying, reply with a screenshot of your payment receipt."] : []), "", "We ship right after your payment is confirmed. Thank you! · regalspritz.com"].join("\n");
 }
 function openBill(id) {
