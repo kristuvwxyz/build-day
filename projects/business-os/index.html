@@ -3130,7 +3130,7 @@ function viewHome() {
   const web = S.site && S.web.loaded && canOrders();
   const side = (isCEO() ? eomHomeCard() : "") + (goals.length ? `<section class="panel quiet goals-card"><h2>Our goals</h2><ul>${goals.map(g => `<li>${esc(g)}</li>`).join("")}</ul></section>` : "");
   const att = st ? `<div class="hero-att"><b>${onBreak(r) ? "On break" : astat(st).name}</b><span>${r && r.in ? `In ${mTime(r.in)}${r.out ? " · out " + mTime(r.out) : ""}` : "Attendance"}</span><div class="actions">${clockButtons(mid, mToday())}</div></div>` : "";
-  const alerts = [birthdayBanner(), manualAlert(), retAlert(), rvApproveAlert(), announceCard()].filter(Boolean).join("");
+  const alerts = [birthdayBanner(), manualAlert(), forfeitAlert(), retAlert(), rvApproveAlert(), announceCard()].filter(Boolean).join("");
   // Home (K, Oct 14, 2026): greeting widget always on top, then today's numbers, then what needs attention, then tasks and goals.
   return `<section class="hero hero-w" aria-label="Welcome">
     <div class="hero-l"><span class="hero-date">${new Date(mToday() + "T12:00:00+08:00").toLocaleDateString("en-PH", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</span><h2 class="hero-greet">${greeting()}${fn ? ", " + esc(fn) : ""}!</h2>
@@ -3582,7 +3582,7 @@ function openWebOrder(ref) {
     ${o.note ? `<div class="notice" style="white-space:pre-wrap">${esc(o.note)}</div>` : ""}
     ${bdoBox(o)}
     <p style="margin:0;font-size:12.5px;color:var(--muted)">Before shipping, check the amount paid matches <b>${peso(Number(o.due) || o.total)}</b>.</p>
-    ${canPay() ? `<div class="btns" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ${o.paid ? "" : "primary"}" type="button" data-act="web-paid" data-ref="${esc(o.ref)}" data-paid="${o.paid ? "0" : "1"}">${o.paid ? "Mark unpaid" : "Mark paid"}</button></div>` : ""}
+    ${canPay() ? `<div class="btns" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn ${o.paid ? "" : "primary"}" type="button" data-act="web-paid" data-ref="${esc(o.ref)}" data-paid="${o.paid ? "0" : "1"}">${o.paid ? "Mark unpaid" : "Mark paid"}</button>${(w => w && rrPayable(w) && w.payment === "partial" ? `<button class="btn${ARRIVED_FUL.includes(w.fulfillment) || w.fulfillment === "to_bill" ? " primary" : ""}" type="button" data-act="bill" data-id="${esc(w.id)}">🧾 ${w.bill && w.bill.at ? "Bill again" : "Bill balance + SF"}</button>${w.bill && w.bill.at ? `<span class="badge green">Billed ${esc(relTime(w.bill.at))} · ${peso2(w.bill.amt)}</span>${billDueChip(w)}` : ""}${billState(w) === "forfeit" ? `<button class="btn danger" type="button" data-act="bill-forfeit" data-id="${esc(w.id)}">Forfeit DP & cancel</button>` : ""}` : "")(webAsOrders().find(x => x.ref === o.ref))}</div>` : ""}
     ${canFul() ? `<div class="field"><label for="web-ful">Fulfillment status</label><select id="web-ful">${fulPick((webAsOrders().find(w => w.ref === o.ref) || {}).fulfillment).map(x => `<option value="${x.id}" ${x.id === ((webAsOrders().find(w => w.ref === o.ref) || {}).fulfillment) ? "selected" : ""}>${esc(x.name)}${WEB_STATUS_OF[x.id] ? " · customer sees " + WEB_STATUS_OF[x.id] : ""}</option>`).join("")}</select></div>
       <div class="field"><label for="web-track">Tracking number</label><input id="web-track" value="${esc(o.tracking || "")}" autocomplete="off" placeholder="e.g. JT0012345678"></div>
       <div style="display:flex;gap:8px"><button class="btn primary" type="button" data-act="web-save" data-ref="${esc(o.ref)}">Save status</button><button class="btn ghost" type="button" data-act="close">Close</button></div>` : `<button class="btn ghost" type="button" data-act="close">Close</button>`}
@@ -5746,7 +5746,7 @@ const rrFind = id => S.orders.find(x => x.id === id) || S.archived.find(x => x.i
 async function rrPatch(o, data) {
   if (!o.web) return patch("orders", o.id, data);
   const m = S.webmeta.find(d => d.ref === o.ref) || {}, keep = {};
-  for (const k of ["payVia", "payLink", "mop", "mayaId", "receipt", "bill", "paidAmt", "toBill"]) if (k in data) keep[k] = data[k];
+  for (const k of ["payVia", "payLink", "mop", "mayaId", "receipt", "bill", "paidAmt", "toBill", "dpForfeit"]) if (k in data) keep[k] = data[k];
   if (data.log) keep.log = data.log.filter(l => l.by !== "Website").slice(-80);
   if (data.payLink && /bdo\.com\.ph/i.test(data.payLink) && S.site) await S.site.update(o.ref, { bdoLink: data.payLink }).catch(() => null);
   const row = { ...clean(m), ref: o.ref, ...keep }; await save("webmeta", webMetaId(o.ref), row);
@@ -5907,6 +5907,28 @@ const billBadge = () => { const n = billRows().length; return n ? `<span class="
 // Already paid: what staff typed in the bill sheet, else the website's down payment, else half the items for a Partially paid order.
 const billPaid = o => o.paidAmt !== undefined && o.paidAmt !== "" && o.paidAmt !== null ? Number(o.paidAmt) || 0 : o.payment === "partial" ? (o.web && o.dueRaw ? Math.min(o.dueRaw, total(o)) : Math.round(itemsTotal(o) / 2)) : 0;
 const billShip = o => o.pickup || o.shipFree ? 0 : Number(o.shipFee) || Number(o.bill && o.bill.sf) || sfAuto((o.ship || shipOf(o)).province) || 0;
+// Pay-by (K, Dec 4 2026): the buyer has 2 days after the bill is sent. Internal: 7 days after billing with no payment,
+// the down payment is forfeited and the order is cancelled (staff tap "Forfeit DP & cancel"; nothing happens by itself).
+const BILL_DUE_DAYS = 2, BILL_FORFEIT_DAYS = 7;
+const billDueAt = o => o.bill && o.bill.at ? (o.bill.due || o.bill.at + BILL_DUE_DAYS * 864e5) : 0;
+const billForfeitAt = o => o.bill && o.bill.at ? o.bill.at + BILL_FORFEIT_DAYS * 864e5 : 0;
+const billDay = t => new Date(t).toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric" });
+const billState = o => !o.bill || !o.bill.at || o.payment === "paid" ? "" : Date.now() > billForfeitAt(o) ? "forfeit" : Date.now() > billDueAt(o) ? "late" : "sent";
+const billDueChip = o => { const st = billState(o); return st === "forfeit" ? `<span class="badge red" title="Billed over ${BILL_FORFEIT_DAYS} days ago, still unpaid">Over 1 week · forfeit DP</span>` : st === "late" ? `<span class="badge amber">Past due ${esc(billDay(billDueAt(o)))}</span>` : st === "sent" ? `<span class="badge grey">Pay by ${esc(billDay(billDueAt(o)))}</span>` : ""; };
+const forfeitRows = () => billArrived().filter(o => billState(o) === "forfeit");
+function forfeitAlert() {
+  const n = forfeitRows().length; if (!n || !canPay() || S.viewAs) return "";
+  return `<section class="panel" style="padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-left:4px solid var(--bad)"><b>⏰ ${n} billed order${n > 1 ? "s" : ""} unpaid for over 1 week</b><span style="font-size:13px;color:var(--muted);flex:1">Forfeit the down payment and cancel, or mark paid if the money came in.</span><button class="btn sm primary" type="button" data-act="go-bill">Open To bill</button></section>`;
+}
+async function billForfeit(id) {
+  const o = rrFind(id); if (!o) return;
+  const dp = billPaid(o);
+  if (!confirm(`Forfeit the ${peso2(dp)} down payment and cancel ${onum(o)}?\n\nBilled ${o.bill && o.bill.at ? billDay(o.bill.at) : "–"}, still unpaid. The buyer gets the cancelled email and the items go back to stock.`)) return;
+  await rrPatch(o, { dpForfeit: { at: Date.now(), amt: dp, by: actor() }, toBill: false, log: logAdd(o, [`forfeited the ${peso2(dp)} down payment (balance unpaid ${BILL_FORFEIT_DAYS} days after billing)`]) });
+  const cur = rrFind(id) || o;
+  await updateOrder(cur, { fulfillment: "cancelled" });
+  if (!$("#scrim").hidden) closeSheet(); toast(`${onum(o)} cancelled · DP ${peso2(dp)} forfeited.`); render();
+}
 function billCalc(o, paid, sf) {
   const goods = itemsTotal(o) + (Number(o.adjust) || 0) - (Number(o.discount) || 0), tot = goods + sf, amt = Math.max(0, Math.round((tot - paid) * 100) / 100);
   return { goods, sf, tot, paid, bal: Math.max(0, goods - paid), amt };
@@ -5928,19 +5950,19 @@ ${(o.items || []).map(i => `<tr><td style="padding:8px 8px 8px 0;font-size:14px;
 ${row("Order total", e(peso2(c.goods)))}${c.paid ? row("Already paid", "−" + e(peso2(c.paid))) : ""}${row("Balance", e(peso2(c.bal)))}${row("Shipping fee", c.sf ? e(peso2(c.sf)) : "Free")}${row("Amount to pay", e(peso2(c.amt)), true)}
 </table></td></tr>
 ${pay}
-<tr><td style="padding:14px 28px 0;font-size:13px;line-height:1.5;color:${k.muted}">We ship right after your payment is confirmed.</td></tr>
+<tr><td style="padding:14px 28px 0;font-size:13px;line-height:1.5;color:${k.muted}">${c.due ? `Please pay by <b style="color:${k.ink}">${e(billDay(c.due))}</b>. ` : ""}We ship right after your payment is confirmed.</td></tr>
 <tr><td style="padding:6px 28px 26px;text-align:center;font-size:12px;color:${k.muted};line-height:1.6">Questions? Just reply to this email.<br><a href="https://regalspritz.com" style="color:${k.brand};text-decoration:none;font-weight:700">regalspritz.com</a> · Fragrance, fit for royalty.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 function billText(o, c, link, via) {
   return [`👑 REGAL SPRITZ PH · YOUR ORDER HAS ARRIVED`, `Order ${onum(o)}`, "", `Hi ${(o.customer || "").split(" ")[0] || "there"}, your pre-order is here! To ship it, please settle the balance${c.sf ? " and shipping fee" : ""}:`, "",
-    ...(o.items || []).map(i => `• ${i.qty}× ${i.name}`), "", `Order total: ${peso2(c.goods)}`, ...(c.paid ? [`Already paid: −${peso2(c.paid)}`] : []), `Balance: ${peso2(c.bal)}`, `Shipping fee: ${c.sf ? peso2(c.sf) : "Free"}`, `AMOUNT TO PAY: ${peso2(c.amt)}`, "",
+    ...(o.items || []).map(i => `• ${i.qty}× ${i.name}`), "", `Order total: ${peso2(c.goods)}`, ...(c.paid ? [`Already paid: −${peso2(c.paid)}`] : []), `Balance: ${peso2(c.bal)}`, `Shipping fee: ${c.sf ? peso2(c.sf) : "Free"}`, `AMOUNT TO PAY: ${peso2(c.amt)}`, ...(c.due ? [`PAY BY: ${billDay(c.due)}`] : []), "",
     ...(link ? [`💳 Pay here: ${link}`] : via === "manual" ? ["💳 Pay by e-wallet or bank transfer:", ...payMethods().map(m => `• ${m.title} · ${m.name} · ${m.num}`), "After paying, reply with a screenshot of your payment receipt."] : []), "", "We ship right after your payment is confirmed. Thank you! · regalspritz.com"].join("\n");
 }
 function openBill(id) {
   const o = rrFind(id); if (!o) return;
   S.sheetReopen = () => openBill(id); S.sheetBill = id;
-  const paid = billPaid(o), sf = billShip(o), b = o.bill && o.bill.at ? `<span class="badge green">Billed ${esc(relTime(o.bill.at))} · ${peso2(o.bill.amt)}${o.bill.to ? " · " + esc(o.bill.to) : ""}</span>` : `<span class="badge grey">Not billed yet</span>`;
+  const paid = billPaid(o), sf = billShip(o), b = o.bill && o.bill.at ? `<span class="badge green">Billed ${esc(relTime(o.bill.at))} · ${peso2(o.bill.amt)}${o.bill.to ? " · " + esc(o.bill.to) : ""}</span>${billDueChip(o)}` : `<span class="badge grey">Not billed yet</span>`;
   openSheet(`<h3>Bill · ${esc(onum(o))} · ${esc(o.customer || "")}</h3>
     <div class="rr-bar">${b}${o.email ? "" : `<span style="font-size:12.5px;color:var(--muted)">No email on this order. Use Copy text and send it in chat.</span>`}</div>
     <div style="font-size:13px;color:var(--muted);margin:4px 0 8px">${(o.items || []).map(i => `${esc(i.qty)}× ${esc(i.name)}`).join("<br>")}</div>
@@ -5952,8 +5974,9 @@ function openBill(id) {
       ${o.email ? `<button class="btn ${o.web && isManualWeb(o) ? "primary " : ""}sm" type="button" data-act="bill-send" data-via="manual" data-id="${o.id}">Email with e-wallet / bank QR</button>` : ""}
       <button class="btn sm" type="button" data-act="bill-copy" data-id="${o.id}">Copy text (for chat)</button>
       <button class="btn sm" type="button" data-act="bill-paid" data-id="${o.id}">✓ Mark fully paid</button>
+      ${billState(o) === "forfeit" ? `<button class="btn sm danger" type="button" data-act="bill-forfeit" data-id="${o.id}">Forfeit DP & cancel</button>` : ""}
     </div>
-    <div style="font-size:12px;color:var(--muted)">Check the amount first, then send. The buyer is emailed a balance bill with a Pay button (Maya) or our QR codes. When the money comes in, tap Mark fully paid.</div>`);
+    <div style="font-size:12px;color:var(--muted)">Check the amount first, then send. The buyer is emailed a balance bill with a Pay button (Maya) or our QR codes, due in ${BILL_DUE_DAYS} days. When the money comes in, tap Mark fully paid. Still unpaid ${BILL_FORFEIT_DAYS} days after billing (internal): Forfeit DP & cancel.</div>`);
   billSum(o);
 }
 function billSum(o) {
@@ -5967,6 +5990,7 @@ async function billSend(id, via, copyOnly) {
   const free = !!($("#bl-free") && $("#bl-free").checked), paid = numv("bl-paid"), c = billCalc(o, paid, free ? 0 : numv("bl-sf"));
   if (!(c.amt > 0)) return sheetError("Nothing to bill: the amount is ₱0.");
   const mode = via === "maya" ? "maya" : "manual";
+  c.due = Date.now() + BILL_DUE_DAYS * 864e5;
   if (copyOnly) { try { await navigator.clipboard.writeText(billText(o, c, "", "manual")); toast("Bill copied. Paste it in Messenger or Viber."); } catch (e) { toast("Could not copy. Try again."); } return; }
   if (!S.site || !S.site.email) return sheetError("Emailing works in the RS App. Use Copy text instead.");
   let link = "";
@@ -5979,7 +6003,7 @@ async function billSend(id, via, copyOnly) {
   const cur = rrFind(id) || o;
   const r = await S.site.email({ to: o.email, subject: `Your order ${onum(o)} has arrived · balance due ${peso2(c.amt)}`, html: billHTML(o, c, link, mode), text: billText(o, c, link, mode), kind: "update" }).catch(e => ({ ok: false, error: e && e.message }));
   if (!r || !r.ok) { if (r && MAIL_LIMIT_RE.test(r.error || "")) { mailLimitHit(); return sheetError("Gmail's daily email limit is reached. Use Copy text for chat, or send tomorrow."); } return sheetError(`Bill not sent: ${(r && r.error) || "the website didn't answer"}.`); }
-  const data = { paidAmt: paid, bill: { at: Date.now(), amt: c.amt, sf: c.sf, to: o.email, via: mode, link, by: actor() }, log: logAdd(cur, [`emailed a balance bill of ${peso2(c.amt)} (balance ${peso2(c.bal)} + shipping ${peso2(c.sf)}) to ${o.email}`]) };
+  const data = { paidAmt: paid, bill: { at: Date.now(), due: c.due, amt: c.amt, sf: c.sf, to: o.email, via: mode, link, by: actor() }, log: logAdd(cur, [`emailed a balance bill of ${peso2(c.amt)} (balance ${peso2(c.bal)} + shipping ${peso2(c.sf)}) to ${o.email}, pay by ${billDay(c.due)}`]) };
   if (link) Object.assign(data, { payLink: link, payVia: "maya", mop: "Maya" }); else Object.assign(data, { payVia: "manual" });
   if (!o.web) Object.assign(data, { shipFee: c.sf, ...(free ? { shipFree: true } : {}) });
   await rrPatch(cur, data);
@@ -5987,17 +6011,17 @@ async function billSend(id, via, copyOnly) {
 }
 function billPanel() {
   if (!S.web.loaded && S.site) return `<div class="panel"><div class="empty">Loading website orders…</div></div>`;
-  const by = (a, b) => (a.createdAt || 0) - (b.createdAt || 0), rows = billRows().sort(by), rest = billArrived().filter(o => !(o.toBill || o.fulfillment === "to_bill")).sort(by);
+  const by = (a, b) => (a.createdAt || 0) - (b.createdAt || 0), rk = o => ({ forfeit: 0, late: 1 })[billState(o)] ?? 2, rows = billRows().sort((a, b) => rk(a) - rk(b) || by(a, b)), rest = billArrived().filter(o => !(o.toBill || o.fulfillment === "to_bill")).sort(by);
   const open = o => o.web ? `data-webopen="${esc(o.ref)}"` : `data-open="${esc(o.id)}"`, num = o => o.web ? "#" + esc(o.num) : esc(onum(o));
   const line = o => { const c = billCalc(o, billPaid(o), billShip(o)); return { c, txt: `Paid ${peso(c.paid)} · balance ${peso(c.bal)} + shipping ${peso(c.sf)} = <b>${peso(c.amt)}</b>` }; };
   const ready = rows.length ? rows.map(o => { const { txt } = line(o), sent = o.bill && o.bill.at;
     return `<div class="panel cx-card${sent ? "" : " pend"}"><div class="cx-top"><button type="button" class="onum linkish" ${open(o)}>${num(o)}</button><span>${esc(o.customer || "")}</span><span class="cx-when">${(o.items || []).length} item${(o.items || []).length === 1 ? "" : "s"} · ${o.web ? "Website" : "RS OS"}</span></div>
-      <div class="cx-foot"><span style="font-size:13px">${txt}</span>${sent ? `<span class="badge green">Billed ${esc(relTime(o.bill.at))}</span>` : `<span class="badge amber">Not billed</span>`}${o.email ? "" : ` <span class="badge red">No email</span>`}
-      <span style="flex:1"></span><button class="btn ghost sm" type="button" data-act="bill-remove" data-id="${esc(o.id)}">Remove</button><button class="btn sm" type="button" data-act="bill-paid" data-id="${esc(o.id)}">✓ Mark fully paid</button><button class="btn ${sent ? "" : "primary "}sm" type="button" data-act="bill" data-id="${esc(o.id)}">🧾 ${sent ? "Bill again" : "Bill"}</button></div></div>`; }).join("") : `<div class="panel"><div class="empty">Nothing on the bill list yet. Check the arrived orders below and tap <b>+ Add to bill list</b>.</div></div>`;
+      <div class="cx-foot"><span style="font-size:13px">${txt}</span>${sent ? `<span class="badge green">Billed ${esc(relTime(o.bill.at))}</span>${billDueChip(o)}` : `<span class="badge amber">Not billed</span>`}${o.email ? "" : ` <span class="badge red">No email</span>`}
+      <span style="flex:1"></span>${billState(o) === "forfeit" ? `<button class="btn sm danger" type="button" data-act="bill-forfeit" data-id="${esc(o.id)}">Forfeit DP & cancel</button>` : ""}<button class="btn ghost sm" type="button" data-act="bill-remove" data-id="${esc(o.id)}">Remove</button><button class="btn sm" type="button" data-act="bill-paid" data-id="${esc(o.id)}">✓ Mark fully paid</button><button class="btn ${sent ? "" : "primary "}sm" type="button" data-act="bill" data-id="${esc(o.id)}">🧾 ${sent ? "Bill again" : "Bill"}</button></div></div>`; }).join("") : `<div class="panel"><div class="empty">Nothing on the bill list yet. Check the arrived orders below and tap <b>+ Add to bill list</b>.</div></div>`;
   const check = rest.length ? rest.map(o => { const { txt } = line(o);
     return `<div class="panel cx-card"><div class="cx-top"><button type="button" class="onum linkish" ${open(o)}>${num(o)}</button><span>${esc(o.customer || "")}</span><span class="cx-when">${(o.items || []).length} item${(o.items || []).length === 1 ? "" : "s"} · ${o.web ? "Website" : "RS OS"} · ${esc(pay(o.payment).name)}</span></div>
       <div class="cx-foot"><span style="font-size:13px">${txt}</span><span style="flex:1"></span><button class="btn sm" type="button" data-act="bill-add" data-id="${esc(o.id)}">+ Add to bill list</button></div></div>`; }).join("") : `<div class="panel"><div class="empty">No other arrived orders. 🎉</div></div>`;
-  return `<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">Step 1: check each <b>arrived</b> order below (is it really unpaid? is the paid amount right?) and tap <b>+ Add to bill list</b>. Step 2: tap <b>🧾 Bill</b> to email the balance + shipping fee with a Pay button. Step 3: when the money is in, tap <b>Mark fully paid</b>. Nothing is sent by itself.</div>
+  return `<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">Step 1: check each <b>arrived</b> order below (is it really unpaid? is the paid amount right?) and tap <b>+ Add to bill list</b>. Step 2: tap <b>🧾 Bill</b> to email the balance + shipping fee with a Pay button. Step 3: when the money is in, tap <b>Mark fully paid</b>. The buyer has <b>${BILL_DUE_DAYS} days</b> to pay; still unpaid after <b>1 week</b> (internal): <b>Forfeit DP & cancel</b>. Nothing is sent by itself.</div>
   <h3 style="margin:8px 0">Bill list (${rows.length})</h3><div class="cx-list">${ready}</div>
   <h3 style="margin:18px 0 8px">Arrived orders to check (${rest.length})</h3><div class="cx-list">${check}</div>`;
 }
@@ -9944,6 +9968,8 @@ document.addEventListener("click", guard(async ev => {
     case "bill-add": case "bill-remove": { const o = rrFind(b.dataset.id); if (!o) return; const on = b.dataset.act === "bill-add"; await rrPatch(o, { toBill: on, log: logAdd(o, [on ? "added to the bill list (arrived, balance + shipping to collect)" : "removed from the bill list"]) }); render(); return; }
     case "bill-send": return billSend(b.dataset.id, b.dataset.via);
     case "bill-copy": return billSend(b.dataset.id, "manual", true);
+    case "bill-forfeit": return billForfeit(b.dataset.id);
+    case "go-bill": if (!$("#scrim").hidden) closeSheet(); S.view = "orders"; S.cx.show = "bill"; S.sel.clear(); saveNav(); if (!S.web.loaded) webLoad(); render(); window.scrollTo(0, 0); return;
     case "bill-paid": { const o = rrFind(b.dataset.id); if (!o) return; if (!confirm(`Mark ${onum(o)} fully paid?`)) return; await updateOrder(o, { payment: "paid" }); if (!$("#scrim").hidden) closeSheet(); toast("Marked fully paid."); render(); return; }
     case "ann-preview": { if (S.photos && !S.webmeta.some(d => d.id === "_annpicks" && d.v === ANN_PICKS_V)) { b.disabled = true; await annPrepare(); b.disabled = false; } const x = annList()[0] || { name: "Maria" }; openSheet(`<h3>New website email</h3><div style="font-size:13px;color:var(--muted)">Subject: <b>${esc(ANN_SUBJECT)}</b> · to ${annList().length} past buyers</div><iframe class="rr-frame" title="Email preview" sandbox="allow-popups" style="height:min(1500px,75vh)" srcdoc="${esc(annHTML(x.name))}"></iframe><div class="sheet-foot"><button class="btn" type="button" data-act="close">Close</button></div>`, null); return; }
     case "ann-test": { if (!S.site || !S.site.email) { toast("Emails send from the RS App."); return; } b.disabled = true; await annPrepare(); const r = await S.site.email({ kind: "test", to: S.me.email, subject: "[Test] " + ANN_SUBJECT, html: annHTML(firstName() || "there"), text: annText(firstName() || "there") }).catch(e => ({ ok: false, error: e && e.message })); toast(r && r.ok ? `Test sent to ${S.me.email}.` : `Test not sent: ${(r && r.error) || "no answer"}`); b.disabled = false; return; }
