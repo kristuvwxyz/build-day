@@ -8897,7 +8897,7 @@ function viewDailyCash() {
       <span style="flex:1"></span>
       <button class="btn sm" type="button" data-dc="copy">Copy daily report</button>
       ${can ? `<button class="btn primary" type="button" data-dc="edit">${R.x.id ? "Edit this day" : "Send balances & receipts"}</button>` : ""}</div>
-    ${R.x.id ? "" : `<div class="empty" style="margin-bottom:12px">Nothing sent for ${d} yet.${can ? " Tap “Send balances & receipts”, type each balance and attach its screenshot." : ""}</div>`}
+    ${R.x.id ? "" : `<div class="empty" style="margin-bottom:12px">Nothing sent for ${d} yet.${can ? " Tap “Send balances & receipts” and drop today's screenshots." : ""}</div>`}
     <div class="kpis">
       ${kpi("Total balance", peso(R.tot), `${R.bal.length} account${R.bal.length === 1 ? "" : "s"}`)}
       ${kpi("Change vs last report", diff === null ? "–" : dcSigned(diff), R.p ? "since " + R.p.id : "no earlier report", diff !== null && diff < 0 ? "var(--bad)" : "")}
@@ -8914,54 +8914,119 @@ function viewDailyCash() {
     <section class="panel quiet"><h2>Past days</h2>${hist.length ? `<div class="table-wrap"><table class="otable"><thead><tr><th>Date</th><th>Total balance</th><th>Change</th><th>Receipts in / out</th><th class="l">Sent by</th></tr></thead><tbody>
       ${hist.map(x => { const p = dcPrev(x.id), t = dcSum(x.balances), ch = p ? t - dcSum(p.balances) : null, rc = x.receipts || []; return `<tr data-dc="go" data-d="${x.id}"><td class="nowrap">${x.id}</td><td class="num nowrap">${peso(t)}</td><td class="num nowrap" style="color:${ch !== null && ch < 0 ? "var(--bad)" : "inherit"}">${ch === null ? "–" : dcSigned(ch)}</td><td class="num nowrap">${peso(dcSum(rc.filter(r => r.dir !== "out")))} / ${peso(dcSum(rc.filter(r => r.dir === "out")))}</td><td class="l">${esc(x.by || "")}</td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">No daily reports yet.</div>`}</section>`;
 }
-const dcRcRow = (r, i) => `<div class="row dc-rc" data-old="${i == null ? "" : i}" style="align-items:flex-end;border-top:1px solid var(--line, #eee);padding-top:8px">
-  <div class="field"><label>What for</label><input class="dcr-desc" value="${esc((r && r.desc) || "")}" placeholder="e.g. GCash payment #RS10012, Lalamove, supplier"></div>
-  <div class="field" style="max-width:130px"><label>In / out</label><select class="dcr-dir"><option value="in"${r && r.dir === "out" ? "" : " selected"}>Money in</option><option value="out"${r && r.dir === "out" ? " selected" : ""}>Money out</option></select></div>
-  <div class="field" style="max-width:140px"><label>Amount (₱)</label><input inputmode="decimal" class="money dcr-amt" value="${r ? moneyFmt(r.amount ?? "") : ""}"></div>
-  <div class="field"><label>Photo${r && r.file ? " (attached ✓)" : ""}</label><input type="file" class="dcr-file" accept="image/*,application/pdf"></div></div>`;
+// Daily cash chat (K, Dec 4, 2026): "make it simpler — drop many pics like Messenger / Telegram and you read which bank receipt it is".
+// Drop, paste or choose many screenshots at once; each becomes a chat bubble. The photo is read in the browser with free OCR
+// (Tesseract.js from jsDelivr, nothing sent anywhere else) to guess: balance or receipt, which account, the amount, money in or out.
+// The sender checks the guess, fixes anything wrong, then Save. Same cashlog record as before.
+const DC_BANKS = [["China Bank ••1230", /china\s*bank|chinabank|\bcbc\b/i], ["BDO", /\bbdo\b|banco de oro/i], ["BPI", /\bbpi\b|bank of the philippine/i],
+  ["GCash", /g\s?cash/i], ["Maya", /\bmaya\b|paymaya/i], ["UnionBank", /union\s*bank/i], ["Security Bank", /security\s*bank/i], ["Metrobank", /metro\s*bank/i],
+  ["RCBC", /\brcbc\b/i], ["Landbank", /land\s*bank/i], ["SeaBank", /sea\s*bank/i], ["GoTyme", /go\s*tyme/i], ["ShopeePay", /shopee\s*pay/i]];
+let dcOcrLib = null;
+const dcOcrLoad = () => dcOcrLib || (dcOcrLib = new Promise((ok, bad) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+  sc.onload = () => ok(window.Tesseract); sc.onerror = () => { dcOcrLib = null; bad(new Error("Couldn't load the photo reader.")); }; document.head.appendChild(sc); }));
+function dcGuess(text) {
+  const t = String(text || ""), lines = t.split(/\n+/).map(s => s.trim()).filter(Boolean);
+  const bank = (DC_BANKS.find(([, re]) => re.test(t)) || [""])[0];
+  const amtsIn = s => [...s.matchAll(/(?:₱|php|p)?\s?(\d{1,3}(?:[,\s]\d{3})+(?:\.\d{1,2})?|\d+\.\d{2})/gi)].map(m => Number(m[1].replace(/[,\s]/g, ""))).filter(n => n > 0 && n < 1e9);
+  const near = re => { for (let i = 0; i < lines.length; i++) if (re.test(lines[i])) { const a = amtsIn(lines[i]).concat(amtsIn(lines[i + 1] || "")); if (a.length) return a[0]; } return null; };
+  const all = amtsIn(t), big = all.length ? Math.max(...all) : null;
+  const balW = (t.match(/available balance|current balance|account balance|wallet balance|total balance|ledger balance|\bbalance\b/gi) || []).length;
+  const rcW = (t.match(/ref(erence)?\s*(no|number|#)?|transaction (id|no)|successful|sent (via|to)|you (sent|paid|received)|transfer(red)?\s+(to|from)|amount|receipt|confirmation|cash\s*in|payment/gi) || []).length;
+  const kind = balW && balW >= rcW ? "b" : rcW ? "r" : "b";
+  const dir = /received|credited|cash\s*in\b|incoming|deposit|transfer(red)?\s+from|from:/i.test(t) && !/you (sent|paid)|sent (via|to)|transfer(red)?\s+to|debited|bills? pay|payment to|withdraw/i.test(t) ? "in"
+    : /you (sent|paid)|sent (via|to)|transfer(red)?\s+to|debited|bills? pay|payment to|withdraw|send money|pay qr/i.test(t) ? "out" : "in";
+  const amount = kind === "b" ? (near(/balance/i) ?? big) : (near(/total amount|amount|you (sent|paid|received)/i) ?? big);
+  const ref = (t.match(/ref(?:erence)?\.?\s*(?:no\.?|number|#)?\s*[:.]?\s*([A-Z0-9][A-Z0-9 -]{5,24})/i) || [])[1];
+  const desc = kind === "r" ? [bank, dir === "out" ? "payment out" : "money received", ref ? "ref " + ref.trim() : ""].filter(Boolean).join(" · ") : "";
+  return { kind, acct: bank, amount, dir, desc, ok: !!(bank && amount) };
+}
+const dcFiles = new Map();   // bubble key → File (new photos in the open form)
+function dcBubble(o) {
+  const key = o.key || uid("dc"), kind = o.kind || "b", r = kind === "r";
+  const pic = o.url ? `<img src="${o.url}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none">` : o.file ? `<button class="btn ghost sm" type="button" data-dc="file" data-d="${o.d}" data-k="${kind}" data-i="${o.old}" style="flex:none">📎 View</button>` : `<span style="width:64px;flex:none;font-size:12px;color:var(--muted)">no photo</span>`;
+  return `<div class="dc-item" data-key="${key}" data-old="${o.old == null ? "" : o.old}" data-okind="${o.old == null ? "" : kind}" style="display:flex;gap:10px;align-items:flex-start;padding:10px;margin:8px 0;border-radius:14px;background:var(--bg2, rgba(127,127,127,.07))">
+    ${pic}<div style="flex:1;min-width:0">
+      <div class="dc-st" style="font-size:12px;color:var(--muted);margin-bottom:6px">${o.status || ""}</div>
+      <div class="row" style="gap:6px;align-items:flex-end;flex-wrap:wrap">
+        <div class="field" style="max-width:120px"><label>Type</label><select class="dci-kind"><option value="b"${r ? "" : " selected"}>Balance</option><option value="r"${r ? " selected" : ""}>Receipt</option></select></div>
+        <div class="field" style="min-width:140px"><label>Account</label><input class="dci-acct" list="dc-acct-list" value="${esc(o.acct || "")}" placeholder="e.g. BDO"></div>
+        <div class="field" style="max-width:140px"><label>Amount (₱)</label><input inputmode="decimal" class="money dci-amt" value="${o.amount == null ? "" : moneyFmt(o.amount)}"></div>
+        <div class="field dci-rconly" style="max-width:120px${r ? "" : ";display:none"}"><label>In / out</label><select class="dci-dir"><option value="in"${o.dir === "out" ? "" : " selected"}>Money in</option><option value="out"${o.dir === "out" ? " selected" : ""}>Money out</option></select></div>
+      </div>
+      <div class="field dci-rconly" style="margin-top:6px${r ? "" : ";display:none"}"><label>What for</label><input class="dci-desc" value="${esc(o.desc || "")}" placeholder="e.g. payment #RS10012, Lalamove, supplier"></div>
+    </div><button class="btn ghost sm" type="button" data-dc="rm" aria-label="Remove" style="flex:none">✕</button></div>`;
+}
+async function dcAddFiles(files) {
+  const box = $("#dc-chat"); if (!box) return;
+  const list = [...files].filter(f => /^image\/|pdf$/.test(f.type) || /\.(heic|heif)$/i.test(f.name)); if (!list.length) return;
+  const keys = list.map(f => { const key = uid("dc"); dcFiles.set(key, f); box.insertAdjacentHTML("beforeend", dcBubble({ key, url: /^image\/(png|jpe?g|webp|gif)/.test(f.type) ? URL.createObjectURL(f) : "", status: "Reading the photo…", kind: "b" })); return key; });
+  box.scrollTop = box.scrollHeight;
+  let T = null; try { T = await dcOcrLoad(); } catch (e) {}
+  for (const key of keys) {
+    const el = box.querySelector(`.dc-item[data-key="${key}"]`); if (!el) continue;
+    const f = dcFiles.get(key), st = el.querySelector(".dc-st");
+    if (!T || !/^image\/(png|jpe?g|webp|gif|bmp)/.test(f.type)) { st.textContent = "Couldn't read this one. Type the details."; continue; }
+    try {
+      const { data } = await T.recognize(f, "eng"); const g = dcGuess(data && data.text);
+      el.querySelector(".dci-kind").value = g.kind; el.querySelectorAll(".dci-rconly").forEach(x => x.style.display = g.kind === "r" ? "" : "none");
+      if (g.acct) el.querySelector(".dci-acct").value = g.acct;
+      if (g.amount != null) el.querySelector(".dci-amt").value = moneyFmt(g.amount);
+      el.querySelector(".dci-dir").value = g.dir; if (g.desc) el.querySelector(".dci-desc").value = g.desc;
+      st.innerHTML = g.ok ? `Read: <b>${esc(g.acct)}</b> ${g.kind === "r" ? (g.dir === "out" ? "receipt · money out" : "receipt · money in") : "balance"} · ${peso(g.amount)}. Check it, fix if wrong.` : `Read it, but couldn't tell ${g.acct ? "the amount" : "the bank"}. Please fill it in.`;
+    } catch (e) { st.textContent = "Couldn't read this one. Type the details."; }
+  }
+}
 function openDailyCashForm() {
-  const d = dcDate(), x = S.cashlog.find(r => r.id === d) || {}, old = x.balances || [];
-  const balRow = a => { const b = old.find(z => z.acct === a) || {}; return `<div class="row dc-bal" style="align-items:flex-end">
-    <div class="field"><label>Account</label><input class="dcb-acct" value="${esc(a)}" placeholder="e.g. UnionBank"></div>
-    <div class="field" style="max-width:160px"><label>Balance (₱)</label><input inputmode="decimal" class="money dcb-amt" value="${b.amount == null ? "" : moneyFmt(b.amount)}"></div>
-    <div class="field"><label>Screenshot${b.file ? " (attached ✓)" : ""}</label><input type="file" class="dcb-file" accept="image/*,application/pdf"></div></div>`; };
+  const d = dcDate(), x = S.cashlog.find(r => r.id === d) || {}, oldB = x.balances || [], oldR = x.receipts || [];
+  dcFiles.clear();
+  const saved = [...oldB.map((b, i) => dcBubble({ kind: "b", old: i, d, acct: b.acct, amount: b.amount, file: b.file })), ...oldR.map((r, i) => dcBubble({ kind: "r", old: i, d, acct: r.acct || "", amount: r.amount, dir: r.dir, desc: r.desc, file: r.file }))].join("");
   openSheet(`<h3>Daily cash · ${d}</h3>
-    <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">Type each balance as it shows today and attach its screenshot. Leave an account blank to skip it.</div>
-    <h4 style="margin:6px 0">Bank &amp; e-wallet balances</h4><div id="dc-bals">${dcAccts(d).map(balRow).join("")}${balRow("")}</div>
-    <h4 style="margin:14px 0 6px">Receipts</h4><div id="dc-rcs">${(x.receipts || []).map((r, i) => dcRcRow(r, i)).join("")}${dcRcRow(null)}</div>
-    <button class="btn sm" type="button" data-dc="add-rc" style="margin-top:8px">+ Add another receipt</button>
-    <div class="field" style="margin-top:12px"><label for="dc-notes">Notes</label><textarea id="dc-notes" rows="2" placeholder="Anything the owner should know">${esc(x.notes || "")}</textarea></div>
+    <div id="dc-drop" style="border:2px dashed var(--line, #ccc);border-radius:14px;padding:18px;text-align:center;margin:6px 0 4px">
+      <div style="font-size:15px;font-weight:600">Drop or paste all of today's screenshots here</div>
+      <div style="font-size:12.5px;color:var(--muted);margin:4px 0 10px">Balances and receipts, many at once. I'll read each one; you just check.</div>
+      <label class="btn primary" style="cursor:pointer">📷 Choose photos<input id="dc-pics" type="file" accept="image/*,application/pdf" multiple style="display:none"></label></div>
+    <datalist id="dc-acct-list">${dcAccts(d).map(a => `<option value="${esc(a)}">`).join("")}</datalist>
+    <div id="dc-chat" style="max-height:52vh;overflow:auto">${saved}</div>
+    <button class="btn ghost sm" type="button" data-dc="add-rc" style="margin-top:4px">+ Type one without a photo</button>
+    <div class="field" style="margin-top:12px"><label for="dc-notes">Message (optional)</label><textarea id="dc-notes" rows="2" placeholder="Anything the owner should know">${esc(x.notes || "")}</textarea></div>
     ${x.id ? recLogHtml("cashlog", d) : ""}
     <div id="sheet-err" class="confirm" hidden></div>
     <div class="sheet-foot"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn primary" type="submit">Save</button></div>`,
   async () => {
-    const all = [...document.querySelectorAll("#sheet .dc-bal, #sheet .dc-rc")], up = async (f, prev) => { const nf = await storeFile(f); if (prev) await removeFile(prev); return nf; };
-    const bal = [], rc = [];
+    const items = [...document.querySelectorAll("#sheet .dc-item")], bal = [], rc = [], keep = new Set();
+    if (items.some(el => /Reading the photo/.test(el.querySelector(".dc-st").textContent))) return sheetError("Still reading some photos. Wait a few seconds, then Save.");
     try {
-      for (const r of all.filter(e => e.classList.contains("dc-bal"))) {
-        const acct = r.querySelector(".dcb-acct").value.trim(), raw = r.querySelector(".dcb-amt").value.replace(/,/g, "").trim(), f = r.querySelector(".dcb-file").files[0], prev = old.find(z => z.acct === acct);
-        if (!acct || (raw === "" && !f)) continue;
-        bal.push({ acct, amount: Number(raw) || 0, file: f ? await up(f, prev && prev.file) : (prev && prev.file) || null });
+      for (const el of items) {
+        const kind = el.querySelector(".dci-kind").value, acct = el.querySelector(".dci-acct").value.trim(), raw = el.querySelector(".dci-amt").value.replace(/,/g, "").trim();
+        const f = dcFiles.get(el.dataset.key), oi = el.dataset.old, prev = oi === "" ? null : (el.dataset.okind === "r" ? oldR : oldB)[Number(oi)];
+        if (!acct && raw === "" && !f && !prev) continue;
+        const file = f ? await storeFile(f) : (prev && prev.file) || null; if (prev && prev.file && !f) keep.add(prev.file);
+        if (kind === "b") { if (!acct) return sheetError("Pick the account for each balance."); bal.push({ acct, amount: Number(raw) || 0, file }); }
+        else rc.push({ desc: el.querySelector(".dci-desc").value.trim(), acct, dir: el.querySelector(".dci-dir").value, amount: Number(raw) || 0, file });
       }
-      for (const r of all.filter(e => e.classList.contains("dc-rc"))) {
-        const oi = r.dataset.old, prev = oi === "" ? null : (x.receipts || [])[Number(oi)], desc = r.querySelector(".dcr-desc").value.trim(), raw = r.querySelector(".dcr-amt").value.replace(/,/g, "").trim(), f = r.querySelector(".dcr-file").files[0];
-        if (!desc && raw === "" && !f) { if (prev && prev.file) await removeFile(prev.file); continue; }
-        rc.push({ desc, dir: r.querySelector(".dcr-dir").value, amount: Number(raw) || 0, file: f ? await up(f, prev && prev.file) : (prev && prev.file) || null });
-      }
-    } catch (err) { return sheetError((err && err.message) || "Couldn't save a file. Try again."); }
-    if (!bal.length && !rc.length) return sheetError("Type at least one balance or receipt.");
+      const dup = bal.map(b => b.acct).find((a, i, l) => l.indexOf(a) !== i); if (dup) return sheetError(`Two balances for ${dup}. Remove one, or change one to Receipt.`);
+      for (const o of [...oldB, ...oldR]) if (o.file && !keep.has(o.file)) await removeFile(o.file);
+    } catch (err) { return sheetError((err && err.message) || "Couldn't save a photo. Try again."); }
+    if (!bal.length && !rc.length) return sheetError("Add at least one screenshot or balance.");
     const me = member(myMemberId()) || {};
     await save("cashlog", d, { ...(x.id ? clean(x) : {}), date: d, balances: bal, receipts: rc, notes: val("dc-notes"), by: me.nickname || me.name || x.by || "", updatedAt: Date.now() });
-    closeSheet(); toast("Daily cash saved.");
+    dcFiles.clear(); closeSheet(); toast("Daily cash saved.");
   });
+  dcOcrLoad().catch(() => {});
 }
+document.addEventListener("change", e => { if (e.target && e.target.id === "dc-pics") { dcAddFiles(e.target.files); e.target.value = ""; }
+  if (e.target && e.target.classList && e.target.classList.contains("dci-kind")) e.target.closest(".dc-item").querySelectorAll(".dci-rconly").forEach(x => x.style.display = e.target.value === "r" ? "" : "none"); });
+document.addEventListener("dragover", e => { if (e.target.closest && e.target.closest("#sheet") && $("#dc-chat")) e.preventDefault(); });
+document.addEventListener("drop", e => { if (!(e.target.closest && e.target.closest("#sheet")) || !$("#dc-chat")) return; const fs = (e.dataTransfer && e.dataTransfer.files) || []; if (fs.length) { e.preventDefault(); dcAddFiles(fs); } });
+document.addEventListener("paste", e => { if (!$("#dc-chat") || (e.target && e.target.matches && e.target.matches("input,textarea"))) return; const fs = [...((e.clipboardData && e.clipboardData.files) || [])]; if (fs.length) { e.preventDefault(); dcAddFiles(fs); } });
 document.addEventListener("click", guard(async e => {
   const b = e.target.closest && e.target.closest("[data-dc]"); if (!b) return;
   const k = b.dataset.dc;
   if (k === "day") { const n = Number(b.dataset.n); S.dc = n === 0 ? mToday() : dstr(new Date(dcDate() + "T12:00:00").getTime() + n * 864e5); render(); return; }
   if (k === "go") { S.dc = b.dataset.d; render(); window.scrollTo(0, 0); return; }
   if (k === "edit") return openDailyCashForm();
-  if (k === "add-rc") { const w = $("#dc-rcs"); if (w) w.insertAdjacentHTML("beforeend", dcRcRow(null)); return; }
+  if (k === "add-rc") { const w = $("#dc-chat"); if (w) { w.insertAdjacentHTML("beforeend", dcBubble({ kind: "b", status: "Type the account and amount." })); w.scrollTop = w.scrollHeight; } return; }
+  if (k === "rm") { const it = b.closest(".dc-item"); if (it) { dcFiles.delete(it.dataset.key); it.remove(); } return; }
   if (k === "copy") { try { await navigator.clipboard.writeText(dcText(dcDate())); toast("Daily report copied. Paste it in Viber or Messenger."); } catch (err) { toast("Couldn't copy. Select the report text and copy it."); } return; }
   if (k === "file") { const x = S.cashlog.find(r => r.id === b.dataset.d), l = x && (b.dataset.k === "b" ? x.balances : x.receipts), f = l && l[Number(b.dataset.i)] && l[Number(b.dataset.i)].file; if (!f) return;
     const w = window.open("", "_blank"); try { const u = await fileBlobUrl(f); if (w) w.location.href = u; else location.href = u; } catch (err) { if (w) w.close(); toast("Couldn't open the file."); } return; }
