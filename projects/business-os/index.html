@@ -978,6 +978,12 @@ tr.lgrp td { background: var(--surface-2); border-top: 2px solid var(--line); }
 .var-table input, .var-table select { padding: 5px 6px; font-size: 13px; }
 .var-table select { min-width: 96px; } .var-table select[data-vf="eta"] { min-width: 110px; } .var-table select[data-vf="kind"] { min-width: 112px; }
 .sheet:has(.var-table) { width: min(1200px, 100%); }
+/* K, Dec 4, 2026: badges per variation, duplicate a variation, drop many photos */
+.var-bdg { position: relative; } .var-bdg summary { list-style: none; cursor: pointer; font-size: 12px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; min-width: 84px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; } .var-bdg summary::-webkit-details-marker { display: none; }
+.var-bdg[open] .var-bdg-pop { display: grid; } .var-bdg-pop { display: none; position: absolute; z-index: 30; right: 0; top: calc(100% + 4px); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; gap: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.14); text-align: left; }
+.var-bdg-pop label { display: flex; gap: 8px; align-items: center; font-size: 13px; white-space: nowrap; cursor: pointer; } .var-bdg-pop input { width: 15px; height: 15px; margin: 0; }
+.var-dup { border: 0; background: none; cursor: pointer; font-size: 15px; color: var(--muted); } .var-dup:hover { color: var(--gold); }
+.pgal.drop-on, .var-ph.drop-on { outline: 2px dashed var(--gold); outline-offset: 3px; }
 .var-del { border: 0; background: none; color: var(--muted); font-size: 15px; padding: 4px 8px; border-radius: 6px; cursor: pointer; } .var-del:hover { color: var(--bad, #b42318); background: var(--surface-2); }
 .var-cmt b { cursor: help; text-decoration: underline dotted; }
 .dc table th, .dc table td { text-align: center; vertical-align: middle; }
@@ -7006,7 +7012,7 @@ async function fragGet(btn) {
 }
 // Listing photos in the editor: see all, remove, reorder (first = main photo, the one the website and Gallery show first).
 function pgalHtml(list) {
-  const add = `<label class="pgal-add" for="p-photo-file" title="Add photos"><span>+</span><small>Add photo</small></label>`;
+  const add = `<label class="pgal-add" for="p-photo-file" title="Add photos"><span>+</span><small>Add photos</small><small style="font-weight:400">or drop</small></label>`;
   if (!list.length) return add;
   return list.map((u, i) => `<div class="pgal-it${i ? "" : " main"}" data-i="${i}" title="Drag to change the order · click to see it large"><img src="${esc(u)}" alt="" referrerpolicy="no-referrer" loading="lazy" draggable="false">${i ? "" : `<span class="pgal-main">Main</span>`}
     <div class="pgal-bar">${i ? `<button type="button" data-act="pg" data-op="main" data-i="${i}" title="Make main photo" aria-label="Make main photo">★</button>` : ""}<button type="button" data-act="pg" data-op="del" data-i="${i}" aria-label="Remove photo" class="pgal-del">×</button></div></div>`).join("") + add;
@@ -7134,6 +7140,10 @@ document.addEventListener("keydown", e => { if (e.target.id === "olog-text" && e
 const shortConc = n => String(n || "").replace(/\beau\s+de\s+parfum\b/gi, "EDP").replace(/\beau\s+de\s+toilette\b/gi, "EDT").replace(/\b(men|women)\b/gi, m => m[0].toUpperCase() + m.slice(1).toLowerCase());   // "Men" / "Women", always capitalised
 /* Variations inside Edit listing (K, Oct 14, 2026): every option of the scent in one table, each with its own photo.
    "Main" picks whose photo is the listing's main photo (Sealed first when nobody picked). New photos go on the marble template by themselves. */
+function varBadgeCell(on) {
+  const sum = on.length ? on.join(", ") : "None";
+  return `<details class="var-bdg"><summary title="${esc(sum)}">${esc(sum)}</summary><div class="var-bdg-pop">${BADGES.map(b => `<label><input type="checkbox" class="vb" value="${esc(b)}" ${on.includes(b) ? "checked" : ""}> ${esc(b)}</label>`).join("")}</div></details>`;
+}
 function varRowHtml(v, main, isNew) {
   const opt = (list, cur) => list.map(([k, l]) => `<option value="${esc(k)}" ${cur === k ? "selected" : ""}>${esc(l)}</option>`).join("");
   return `<tr data-var="${esc(v.id)}"${isNew ? ' data-new="1"' : ""}>
@@ -7149,13 +7159,14 @@ function varRowHtml(v, main, isNew) {
     <td class="num var-cmt">${(() => { const rows = isNew ? [] : committedOrders(v), n = rows.reduce((a, r) => a + r.q, 0);
       return n ? `<button type="button" class="linkish num" data-commitpop="${esc(v.id)}" title="See the orders holding these" style="font-weight:700">${n}</button>` : `<span style="color:var(--muted)">0</span>`; })()}</td>
     <td>${supSelect('data-vf="supplier" aria-label="Supplier" style="min-width:96px"', v.supplier)}</td>
+    <td>${varBadgeCell(badgesOf(v))}</td>
     <td style="text-align:center"><input type="radio" name="v-main" value="${esc(v.id)}" ${main ? "checked" : ""} aria-label="Main photo"></td>
-    <td style="text-align:center"><button type="button" class="var-del" data-act="var-del" title="Delete this variation" aria-label="Delete this variation">✕</button></td></tr>`;
+    <td style="text-align:center;white-space:nowrap"><button type="button" class="var-dup" data-act="var-dup" title="Duplicate this variation" aria-label="Duplicate this variation">⧉</button> <button type="button" class="var-del" data-act="var-del" title="Delete this variation" aria-label="Delete this variation">✕</button></td></tr>`;
 }
 function varsHtml(p) {
   const vars = scentVars(p).filter(v => v.id === p.id || !v.varDeleted).sort(varSort), m = scentMainOf(vars) || p;   // deleted (archived) options stay out of the table
   return `<div class="field"><label>Variations <span style="font-weight:400;color:var(--muted)">· one listing per scent. Each option has its own photo (tap it to change); “Main” is the listing’s main photo.</span></label>
-    <div class="table-wrap var-wrap"><table class="otable var-table"><thead><tr><th>Photo</th><th>Size</th><th>Type</th><th>On hand / Pre-order</th><th>ETA</th><th>SRP</th><th>Compare at</th><th>Cost</th><th>Stock</th><th title="Units held by open orders that aren't shipped yet">Committed</th><th>Supplier</th><th>Main</th><th></th></tr></thead>
+    <div class="table-wrap var-wrap"><table class="otable var-table"><thead><tr><th>Photo</th><th>Size</th><th>Type</th><th>On hand / Pre-order</th><th>ETA</th><th>SRP</th><th>Compare at</th><th>Cost</th><th>Stock</th><th title="Units held by open orders that aren't shipped yet">Committed</th><th>Supplier</th><th>Badges</th><th>Main</th><th></th></tr></thead>
     <tbody id="var-rows">${vars.map(v => varRowHtml(v, v.id === m.id)).join("")}</tbody></table></div>
     <datalist id="p-size-list">${listOptions("size", COMMON_SIZES).sort((a, b) => sizeKey(a) - sizeKey(b) || a.localeCompare(b)).map(z => `<option value="${esc(z)}"></option>`).join("")}</datalist>
     <div><button class="btn sm" type="button" data-act="var-add" data-id="${esc(p.id)}">+ Add variation</button></div></div>`;
@@ -7170,6 +7181,23 @@ function varDel(btn) {
   tr.dataset.del = "1"; tr.hidden = true;
   const r = tr.querySelector('input[name="v-main"]'); if (r && r.checked) { r.checked = false; const n = document.querySelector('#var-rows tr[data-var]:not([data-del]) input[name="v-main"]'); if (n) n.checked = true; }
   toast("Variation removed. Click Save listing to keep the change.");
+}
+// Duplicate variation (K, Dec 4, 2026): a copy of the row with the same details and photo, stock 0, saved as a new option.
+function varDup(btn) {
+  const tr = btn.closest("tr[data-var]"); if (!tr) return;
+  const g = k => (tr.querySelector(`[data-vf="${k}"]`) || {}).value || "", ph = g("img") || ((tr.querySelector(".var-ph img") || {}).getAttribute ? tr.querySelector(".var-ph img").getAttribute("src") : "") || "";
+  const v = { id: "new" + Date.now(), size: g("size"), ptype: g("ptype"), kind: g("kind"), eta: g("eta"), price: varNum(g("price")), compareAt: varNum(g("compareAt")), cost: varNum(g("cost")), stock: 0, supplier: g("supplier"), photo: ph, badges: [...tr.querySelectorAll(".vb:checked")].map(x => x.value) };
+  tr.insertAdjacentHTML("afterend", varRowHtml(v, false, true));
+  const nt = tr.nextElementSibling; if (ph && nt) nt.querySelector('[data-vf="img"]').value = ph;
+  toast("Copy added below. Change what's different (e.g. Type), then Save listing.");
+}
+// Many photos at once (K, Dec 4, 2026): choose several, or drop them on the photo row; one dropped on a variation's photo becomes that option's photo.
+async function pgalAddFiles(files) {
+  const list = [...files].filter(f => /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name)); if (!list.length) return;
+  const box = $("#p-photos"); if (box) box.classList.add("busy");
+  try { const l = pgalGet(); for (const f of list) { const d = await resizeImage(f, 1600, false); const r = S.photos ? await S.photos.save({ data: d }).catch(() => null) : null; l.push(r && r.ok && r.url ? r.url : await resizeImage(f, 600, false)); pgalSet(l); }
+    toast(`${list.length} photo${list.length === 1 ? "" : "s"} added.`);
+  } catch (e) { sheetError(e.message); } finally { if (box) box.classList.remove("busy"); }
 }
 function varAdd(id) {
   const p = S.products.find(x => x.id === id), tb = $("#var-rows"); if (!p || !tb) return;
@@ -7186,18 +7214,23 @@ async function varPhoto(inp) {
     toast("Photo ready. It goes on the marble template after you save.");
   } catch (e) { toast("Couldn't save the photo: " + e.message); } finally { lab.classList.remove("busy"); }
 }
+document.addEventListener("dragover", e => { const z = e.target.closest && e.target.closest("#p-photos, .var-ph"); if (!z || !e.dataTransfer || ![...e.dataTransfer.types].includes("Files")) return; e.preventDefault(); z.classList.add("drop-on"); });
+document.addEventListener("dragleave", e => { const z = e.target.closest && e.target.closest("#p-photos, .var-ph"); if (z) z.classList.remove("drop-on"); });
+document.addEventListener("drop", e => { const z = e.target.closest && e.target.closest("#p-photos, .var-ph"); const fs = (e.dataTransfer && e.dataTransfer.files) || []; if (!z || !fs.length) return; e.preventDefault(); z.classList.remove("drop-on");
+  if (z.id === "p-photos") return pgalAddFiles(fs);
+  const inp = z.querySelector('input[type="file"]'); try { const dt = new DataTransfer(); dt.items.add(fs[0]); inp.files = dt.files; varPhoto(inp); } catch (err) { toast("Couldn't use that photo. Tap the photo to choose it instead."); } });
 const varPhotoReset = url => ({ imgs: [url], photo: url, tplOk: null, tplFrom: null, tplFail: null, card: null });
 const varNum = v => { const n = String(v || "").replace(/[^\d.]/g, ""); return n ? Number(n) : 0; };
 function varRowsRead() {
   return [...document.querySelectorAll("#var-rows tr[data-var]")].map(tr => { const g = k => (tr.querySelector(`[data-vf="${k}"]`) || {}).value || "";
     const kind = g("kind") === "preorder" ? "preorder" : "onhand";
-    return { id: tr.dataset.var, isNew: !!tr.dataset.new, del: !!tr.dataset.del, img: g("img"), f: { size: g("size").trim(), ptype: g("ptype"), kind, eta: kind === "preorder" ? g("eta") : "", price: varNum(g("price")), compareAt: varNum(g("compareAt")), cost: varNum(g("cost")), stock: Math.round(Number(g("stock")) || 0), supplier: g("supplier").toUpperCase().replace(/\s+/g, "") }, so: tr.querySelector('[data-vf="stock"]') }; })
+    return { id: tr.dataset.var, isNew: !!tr.dataset.new, del: !!tr.dataset.del, img: g("img"), f: { size: g("size").trim(), ptype: g("ptype"), kind, eta: kind === "preorder" ? g("eta") : "", price: varNum(g("price")), compareAt: varNum(g("compareAt")), cost: varNum(g("cost")), stock: Math.round(Number(g("stock")) || 0), supplier: g("supplier").toUpperCase().replace(/\s+/g, ""), badges: [...tr.querySelectorAll(".vb:checked")].map(x => x.value), isNew: !!tr.querySelector('.vb[value="New arrival"]:checked') }, so: tr.querySelector('[data-vf="stock"]') }; })
     .map(r => { const so = r.so; delete r.so; if (so && so.dataset.orig !== undefined && !r.isNew && Number(so.dataset.orig) === r.f.stock) delete r.f.stock; return r; });   // stock untouched: leave it alone, so a sale made meanwhile isn't undone
 }
 // Saves the other options of the scent: the listing's shared details (name, notes, badges…) plus each row; adds new variations.
 async function varsSave(p, data, vrows, main) {
   const by = data.editedBy, now = Date.now(), base = scentBase(data.name), oldBase = scentBase(p.name), out = [];
-  const shared = { brand: data.brand, category: data.category, badges: data.badges, isNew: data.isNew, notes: data.notes, accords: data.accords, fragrantica: data.fragrantica, description: data.description };
+  const shared = { brand: data.brand, category: data.category, notes: data.notes, accords: data.accords, fragrantica: data.fragrantica, description: data.description };
   for (const r of vrows) {
     if (r.id === p.id) continue;
     if (r.del) { const v = S.products.find(x => x.id === r.id); if (!v || v.status === "hidden") continue;
@@ -7249,7 +7282,7 @@ function openProductForm(id, preset = {}) {
       <div class="field"><label for="p-kind">Availability</label><select id="p-kind"><option value="onhand" ${p.kind !== "preorder" ? "selected" : ""}>On hand (ships in 24h)</option><option value="preorder" ${p.kind === "preorder" ? "selected" : ""}>Pre-order</option></select></div>
       <div class="field"><label for="p-eta">ETA</label><select id="p-eta"><option value="">–</option>${[...new Set([...MONTHS, p.eta].filter(Boolean))].map(m => `<option ${p.eta === m ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></div>
     </div>`}
-    <fieldset class="field" style="border:0;padding:0;margin:0"><legend style="font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:6px">Badges</legend>
+    <fieldset class="field" style="border:0;padding:0;margin:0"${id ? " hidden" : ""}><legend style="font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:6px">Badges</legend>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:8px 14px">${BADGES.map((b, k) => `<label style="display:flex;gap:8px;align-items:center;font-size:13.5px;cursor:pointer;white-space:nowrap"><input type="checkbox" style="width:16px;height:16px;margin:0;flex:none" class="p-badge" id="p-badge-${k}" value="${esc(b)}" ${badgesOf(p).includes(b) ? "checked" : ""}> ${esc(b)}</label>`).join("")}</div></fieldset>
     <div class="field"><label for="p-frag">Fragrantica link <span style="font-weight:400">(fills the notes and accords)</span></label><div style="display:flex;gap:6px"><input id="p-frag" type="url" value="${esc(p.fragrantica || "")}" placeholder="https://www.fragrantica.com/perfume/…" style="flex:1;min-width:0" autocomplete="off"><button class="btn sm" type="button" data-act="p-frag-get">Get notes</button></div>
       <div id="p-frag-msg" style="font-size:12.5px;color:var(--muted)" hidden></div>
@@ -9940,6 +9973,7 @@ document.addEventListener("click", guard(async ev => {
       pgalSet(l); return; }
     case "olog-post": return ologPost(b);
     case "var-add": return varAdd(b.dataset.id);
+    case "var-dup": return varDup(b);
     case "var-del": return varDel(b);
     case "olog-unpend": { const f = ologPend.splice(Number(b.dataset.i), 1)[0]; if (f && f._url) URL.revokeObjectURL(f._url); ologPendShow(); return; }
     case "m-photo-clear": $("#m-photo").value = ""; $("#m-photo-prev").innerHTML = "<span>?</span>"; b.remove(); return;
@@ -10239,7 +10273,7 @@ document.addEventListener("change", guard(async ev => {
   if (t.id === "l-brand" || t.id === "l-cat") { S[t.id === "l-brand" ? "lbrand" : "lcat"] = t.value; S.lpage = 0; render(); return; }
   if (t.id === "sel-all") { const ids = filteredOrders().slice(S.page * PAGE, S.page * PAGE + PAGE).map(o => o.id); ids.forEach(id => t.checked ? S.sel.add(id) : S.sel.delete(id)); render(); return; }
   if (t.id === "imp-file" && t.files[0]) return readImportFile(t.files[0]);
-  if (t.id === "p-photo-file" && t.files[0]) { try { const l = pgalGet(); for (const f of [...t.files]) { const d = await resizeImage(f, 1600, false); const r = S.photos ? await S.photos.save({ data: d }).catch(() => null) : null; l.push(r && r.ok && r.url ? r.url : await resizeImage(f, 600, false)); } pgalSet(l); t.value = ""; } catch (e) { sheetError(e.message); } return; }
+  if (t.id === "p-photo-file" && t.files[0]) { const fs = [...t.files]; t.value = ""; return pgalAddFiles(fs); }
   if (t.id === "olog-file" && t.files[0]) { ologAddFiles(t.files); t.value = ""; return; }
   if (t.dataset && t.dataset.varph && t.files && t.files[0]) { varPhoto(t); return; }
   if (t.id === "scan-cam" && t.files[0]) { const f = t.files[0]; t.value = ""; return scanPhoto(f, "scan"); }
