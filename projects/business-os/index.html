@@ -7157,14 +7157,14 @@ function varRowHtml(v, main, isNew) {
     <td><input data-vf="size" list="p-size-list" value="${esc(v.size || "")}" aria-label="Size" style="width:74px"></td>
     <td><select data-vf="ptype" aria-label="Type"><option value="">–</option>${opt([...new Set([...LIST_TYPES, v.ptype].filter(Boolean))].map(t => [t, t]), v.ptype || "")}</select></td>
     <td><select data-vf="kind" aria-label="On hand or pre-order">${opt([["onhand", "On hand"], ["preorder", "Pre-order"]], v.kind === "preorder" ? "preorder" : "onhand")}</select></td>
-    <td><select data-vf="eta" aria-label="ETA"><option value="">–</option>${opt([...new Set([...MONTHS, v.eta].filter(Boolean))].map(m => [m, m]), v.eta || "")}</select></td>
+    <td><select data-vf="eta" aria-label="ETA"${v.kind === "preorder" ? "" : " disabled"}><option value="">–</option>${opt([...new Set([...MONTHS, v.eta].filter(Boolean))].map(m => [m, m]), v.eta || "")}</select></td>
     <td><input data-vf="price" class="money" inputmode="decimal" value="${moneyFmt(v.price)}" aria-label="SRP" style="width:82px"></td>
     <td><input data-vf="compareAt" class="money" inputmode="decimal" value="${Number(v.compareAt) ? moneyFmt(v.compareAt) : ""}" aria-label="Compare-at price" style="width:82px"></td>
     <td><input data-vf="cost" class="money" inputmode="decimal" value="${Number(v.cost) ? moneyFmt(v.cost) : ""}" aria-label="Cost" style="width:82px"></td>
     <td><input data-vf="stock" data-orig="${Number(v.stock) || 0}" type="number" step="1" value="${Number(v.stock) || 0}" aria-label="Stock" style="width:58px"></td>
     <td class="num var-cmt">${(() => { const rows = isNew ? [] : committedOrders(v), n = rows.reduce((a, r) => a + r.q, 0);
       return n ? `<button type="button" class="linkish num" data-commitpop="${esc(v.id)}" title="See the orders holding these" style="font-weight:700">${n}</button>` : `<span style="color:var(--muted)">0</span>`; })()}</td>
-    <td>${supSelect('data-vf="supplier" aria-label="Supplier" style="min-width:96px"', v.supplier)}</td>
+    <td>${supSelect(`data-vf="supplier" aria-label="Supplier" style="min-width:96px"${v.kind === "preorder" ? "" : " disabled title=\"On hand: no supplier\""}`, v.kind === "preorder" ? v.supplier : "")}</td>
     <td>${varBadgeCell(badgesOf(v))}</td>
     <td style="text-align:center"><input type="radio" name="v-main" value="${esc(v.id)}" ${main ? "checked" : ""} aria-label="Main photo"></td>
     <td style="text-align:center;white-space:nowrap"><button type="button" class="var-dup" data-act="var-dup" title="Duplicate this variation" aria-label="Duplicate this variation">⧉</button> <button type="button" class="var-del" data-act="var-del" title="Delete this variation" aria-label="Delete this variation">✕</button></td></tr>`;
@@ -7220,6 +7220,9 @@ async function varPhoto(inp) {
     toast("Photo ready. It goes on the marble template after you save.");
   } catch (e) { toast("Couldn't save the photo: " + e.message); } finally { lab.classList.remove("busy"); }
 }
+// On hand → Supplier and ETA switch off by themselves (K, Dec 4, 2026); Pre-order switches them back on.
+document.addEventListener("change", e => { const t = e.target; if (!t || !t.matches || !t.matches('#var-rows [data-vf="kind"]')) return; const tr = t.closest("tr"), pre = t.value === "preorder";
+  for (const k of ["supplier", "eta"]) { const f = tr.querySelector(`[data-vf="${k}"]`); if (!f) continue; f.disabled = !pre; if (!pre) f.value = ""; } });
 document.addEventListener("dragover", e => { const z = e.target.closest && e.target.closest("#p-photos, .var-ph"); if (!z || !e.dataTransfer || ![...e.dataTransfer.types].includes("Files")) return; e.preventDefault(); z.classList.add("drop-on"); });
 document.addEventListener("dragleave", e => { const z = e.target.closest && e.target.closest("#p-photos, .var-ph"); if (z) z.classList.remove("drop-on"); });
 document.addEventListener("drop", e => { const z = e.target.closest && e.target.closest("#p-photos, .var-ph"); const fs = (e.dataTransfer && e.dataTransfer.files) || []; if (!z || !fs.length) return; e.preventDefault(); z.classList.remove("drop-on");
@@ -7230,7 +7233,7 @@ const varNum = v => { const n = String(v || "").replace(/[^\d.]/g, ""); return n
 function varRowsRead() {
   return [...document.querySelectorAll("#var-rows tr[data-var]")].map(tr => { const g = k => (tr.querySelector(`[data-vf="${k}"]`) || {}).value || "";
     const kind = g("kind") === "preorder" ? "preorder" : "onhand";
-    return { id: tr.dataset.var, isNew: !!tr.dataset.new, del: !!tr.dataset.del, img: g("img"), f: { size: g("size").trim(), ptype: g("ptype"), kind, eta: kind === "preorder" ? g("eta") : "", price: varNum(g("price")), compareAt: varNum(g("compareAt")), cost: varNum(g("cost")), stock: Math.round(Number(g("stock")) || 0), supplier: g("supplier").toUpperCase().replace(/\s+/g, ""), badges: [...tr.querySelectorAll(".vb:checked")].map(x => x.value), isNew: !!tr.querySelector('.vb[value="New arrival"]:checked') }, so: tr.querySelector('[data-vf="stock"]') }; })
+    return { id: tr.dataset.var, isNew: !!tr.dataset.new, del: !!tr.dataset.del, img: g("img"), f: { size: g("size").trim(), ptype: g("ptype"), kind, eta: kind === "preorder" ? g("eta") : "", price: varNum(g("price")), compareAt: varNum(g("compareAt")), cost: varNum(g("cost")), stock: Math.round(Number(g("stock")) || 0), supplier: kind === "preorder" ? g("supplier").toUpperCase().replace(/\s+/g, "") : "", badges: [...tr.querySelectorAll(".vb:checked")].map(x => x.value), isNew: !!tr.querySelector('.vb[value="New arrival"]:checked') }, so: tr.querySelector('[data-vf="stock"]') }; })
     .map(r => { const so = r.so; delete r.so; if (so && so.dataset.orig !== undefined && !r.isNew && Number(so.dataset.orig) === r.f.stock) delete r.f.stock; return r; });   // stock untouched: leave it alone, so a sale made meanwhile isn't undone
 }
 // Saves the other options of the scent: the listing's shared details (name, notes, badges…) plus each row; adds new variations.
