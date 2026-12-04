@@ -4472,11 +4472,17 @@ function pendingOnhandText() {
   const days = o => o.createdAt ? Math.max(0, Math.floor((Date.now() - o.createdAt) / 864e5)) : null;
   const line = o => { const d = days(o), oh = (o.items || []).filter(i => itemKind(i, o) === "onhand").map(i => `${Number(i.qty) || 1}× ${String(i.name || "").split(" | ")[0]}`).join(", "), pre = kindCounts(o).preorder;
     return `• #${String(o.num || o.id).replace(/^#/, "")} · ${String(o.customer || "–").trim().split(/\s+/)[0]} · ${oh}${pre ? ` (+${pre} pre-order)` : ""} · ${ful(o.fulfillment).name}${o.courier ? " · " + o.courier : ""}${d !== null ? ` · ${d} day${d === 1 ? "" : "s"}` : ""}`; };
-  const paid = rows.filter(o => o.payment === "paid"), part = rows.filter(o => o.payment === "partial"), unpaid = rows.filter(o => o.payment !== "paid" && o.payment !== "partial");
-  const L = [`📦 Pending on-hand orders · ${longDate(mToday())}`, `${rows.length} order${rows.length === 1 ? "" : "s"} not shipped yet. Please check and update the status in RS OS.`];
-  if (paid.length) L.push("", `✅ Fully paid, ready to ship (${paid.length})`, ...paid.map(line));
-  if (part.length) L.push("", `🟡 Partially paid (${part.length})`, ...part.map(line));
-  if (unpaid.length) L.push("", `⏳ Unpaid (${unpaid.length})`, ...unpaid.map(line));
+  const paid = rows.filter(o => o.payment === "paid"), sec = [
+    ["🚚 Paid · To ship", paid.filter(o => o.fulfillment === "unfulfilled")],
+    ["🛍️ Paid · Ready for pickup", paid.filter(o => o.fulfillment === "ready_pickup")],
+    ["📦 Paid · waiting for pre-order", paid.filter(o => o.fulfillment && !["unfulfilled", "ready_pickup", "on_hold"].includes(o.fulfillment))],
+    ["⏸️ Paid · On hold", paid.filter(o => o.fulfillment === "on_hold")],
+    ["🗂️ Paid · old orders with no status", paid.filter(o => !o.fulfillment)],
+    ["🟡 Partially paid", rows.filter(o => o.payment === "partial")]];
+  const unpaid = rows.filter(o => o.payment !== "paid" && o.payment !== "partial");
+  const L = [`📦 Pending on-hand orders · ${longDate(mToday())}`, `${rows.length} order${rows.length === 1 ? "" : "s"} with on-hand items not shipped yet. Please check and update the status in RS OS.`];
+  for (const [h, l] of sec) if (l.length) L.push("", `${h} (${l.length})`, ...l.map(line));
+  if (unpaid.length) L.push("", `⏳ Unpaid (${unpaid.length}) — follow up payment or cancel:`, unpaid.map(o => String(o.num || o.id).replace(/^#/, "")).join(", "));
   if (!rows.length) L.push("", "Nothing pending. 🎉");
   return L.join("\n");
 }
