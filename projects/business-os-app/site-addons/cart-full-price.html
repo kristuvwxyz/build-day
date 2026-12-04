@@ -1,0 +1,32 @@
+<!--
+  Regal Spritz PH: when "Full" is picked on a pre-order line in the cart, show the full payment price (K).
+  Display only: the old price is struck through and the full payment price is shown big. No amounts are changed.
+-->
+<style>
+.line .price s.rs-was{display:block;font-size:.8em;font-weight:400;opacity:.55}
+.line .price b.rs-full{display:block;font:inherit}
+</style>
+<script>
+(function () {
+  var queued = false;
+  function run() {
+    queued = false;
+    document.querySelectorAll('.line').forEach(function (line) {
+      var price = line.querySelector('.price');
+      if (!price || !line.querySelector('.ln-terms button.on[data-tv="full"]') || price.querySelector('.rs-full')) return;
+      var small = price.querySelector('small'), first = price.firstChild;
+      if (!small || !first || first.nodeType !== 3) return;
+      var was = first.textContent.trim(), now = (/₱[\d,]+(\.\d+)?/.exec(small.textContent) || [])[0];
+      if (!was || !now || was === now) return;
+      var s = document.createElement('s'); s.className = 'rs-was'; s.textContent = was;
+      var b = document.createElement('b'); b.className = 'rs-full'; b.textContent = now;
+      price.replaceChild(s, first);
+      price.insertBefore(b, small);
+      small.textContent = 'Full payment';
+    });
+  }
+  function soon() { if (!queued) { queued = true; requestAnimationFrame(run); } }
+  function start() { run(); new MutationObserver(soon).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+</script>
