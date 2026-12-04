@@ -835,6 +835,8 @@ th[aria-sort="ascending"] .sarr, th[aria-sort="descending"] .sarr { opacity: 1; 
 .ipop { position: fixed; z-index: 40; width: min(380px, calc(100vw - 16px)); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.18); padding: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .ipop-h { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); } .ipop-h b { color: var(--fg); }
 .ipop-i { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); }
+.ipop-i .ifs { grid-column: 2 / 4; justify-self: start; font-size: 11.5px; padding: 2px 6px; max-width: 100%; }
+.if-sum { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 3px; } .if-sum .badge { font-size: 10.5px; padding: 0 5px; }
 .ipop-t { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 6px; }
 .from { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 5px; background: var(--info-bg); color: var(--info); }
 .olog { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 11px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
@@ -3304,7 +3306,7 @@ function webAsOrders() {
     const fulfillment = ["fulfilled", "delivered", "cancelled"].includes(siteFul) || !m.fulfillment ? siteFul : m.fulfillment;
     return { receivedAt: o.receivedAt ? webMs(o.receivedAt) : 0, shippedAt: m.shippedAt || (o.shippedAt ? webMs(o.shippedAt) : 0) || (((m.log || []).find(l => /Fulfillment Status → Shipped/.test(l.msg || "")) || {}).at || 0), id: "web:" + o.ref, web: true, ref: o.ref, num: String(o.ref || "").replace(/^#/, ""), createdAt: t, date: t ? dstr(t) : "", customer: o.name || "",
       phone: o.mobile || "", email: o.email || "", ship: { address1: o.address || "", city: o.city || "", province: o.province || "", phone: o.mobile || "", name: o.name || "" },
-      supOrdered: m.supOrdered, items: (o.items || []).map(i => ({ productId: (webItemProduct(i) || {}).id || "", name: [i.title, i.variant].filter(Boolean).join(" | "), qty: Number(i.qty) || 1, price: Number(i.price) || 0, kind: i.kind === "preorder" || i.preorder === true ? "preorder" : i.kind === "onhand" ? "onhand" : "" })),
+      supOrdered: m.supOrdered, itemFul: m.itemFul || null, items: (o.items || []).map(i => ({ productId: (webItemProduct(i) || {}).id || "", name: [i.title, i.variant].filter(Boolean).join(" | "), qty: Number(i.qty) || 1, price: Number(i.price) || 0, kind: i.kind === "preorder" || i.preorder === true ? "preorder" : i.kind === "onhand" ? "onhand" : "" })),
       shipFee: Number(o.shipping) || 0, dueRaw: Number(o.due) || 0, bill: m.bill || null, paidAmt: m.paidAmt, toBill: !!m.toBill, adjust: (Number(o.total) || 0) - (Number(o.shipping) || 0) - (o.items || []).reduce((a, i) => a + (Number(i.qty) || 1) * (Number(i.price) || 0), 0),
       payment, fulfillment, tracking: o.tracking || "", courier: m.courier || "J&T", assignee: m.assignee || (cancel || webDone(o) ? "" : ownerOf({ phone: o.mobile, email: o.email, customer: o.name })),
       tags: m.tags || [], note: m.note || "", siteNote: o.note || "", platform: "website", payMethod: o.payment || "", payVia: m.payVia || (/manual/i.test(o.payment || "") ? "" : undefined), payLink: m.payLink || "", mayaId: m.mayaId || "", receipt: m.receipt || null, cancel: o.cancel || null, shipPref: o.shipPref || "",
@@ -3570,7 +3572,7 @@ function openWebOrder(ref) {
     <div class="panel" style="padding:12px 14px;display:flex;flex-direction:column;gap:4px;font-size:14px">
       <b>${esc(o.name || "")}</b><span>${esc(o.mobile || "")}${o.email ? " · " + esc(o.email) : ""}</span><span>${esc(addr)}</span>${o.delivery ? `<span style="color:var(--muted)">${esc(o.delivery)}</span>` : ""}
     </div>
-    <div class="table-wrap" style="flex-shrink:0"><table class="otable"><tbody>${(o.items || []).map(i => `<tr><td>${(pr => pr ? `<button type="button" class="linkish item-link" data-act="item-inv" data-pid="${pr.id}" data-name="${esc(pr.name)}" title="Open the listing">${esc(i.title || "")}</button>` : esc(i.title || ""))(webItemProduct(i))}${i.variant ? `<br><small style="color:var(--muted)">${esc(i.variant)}</small>` : ""}</td><td class="r num">${Number(i.qty) || 1} × ${peso(i.price)}</td></tr>`).join("")}
+    <div class="table-wrap" style="flex-shrink:0"><table class="otable"><tbody>${(o.items || []).map((i, n) => `<tr><td>${(wr => itemFulOf(wr, n) ? badge(ful(itemFulOf(wr, n))) + " " : "")(webAsOrders().find(w => w.ref === o.ref) || {})}${(pr => pr ? `<button type="button" class="linkish item-link" data-act="item-inv" data-pid="${pr.id}" data-name="${esc(pr.name)}" title="Open the listing">${esc(i.title || "")}</button>` : esc(i.title || ""))(webItemProduct(i))}${i.variant ? `<br><small style="color:var(--muted)">${esc(i.variant)}</small>` : ""}</td><td class="r num">${Number(i.qty) || 1} × ${peso(i.price)}</td></tr>`).join("")}
       ${Number(o.shipping) ? `<tr><td>Shipping</td><td class="r num">${peso(o.shipping)}</td></tr>` : ""}
       ${(() => { const w = (Number(o.discount) || 0) - (Number(o.voucherOff) || 0), c = o.discountCode && o.discountCode !== o.voucher ? o.discountCode : ""; return c && w > 0 ? `<tr><td>Welcome code ${esc(c)}</td><td class="r num">−${peso(w)}</td></tr>` : ""; })()}
       ${Number(o.voucherOff) ? `<tr><td>Voucher ${esc(o.voucher || "")}</td><td class="r num">−${peso(o.voucherOff)}</td></tr>` : ""}
@@ -4468,9 +4470,10 @@ const kindCounts = o => { const c = { onhand: 0, preorder: 0 }; for (const i of 
 // Pending on-hand orders for the staff (K, Dec 4, 2026): "check all pending onhand orders, list, send sa TG > General every other day".
 // window.rsPendingOnhand() waits for the website orders, then returns the list as plain text (first names only).
 function pendingOnhandText() {
-  const rows = allOrderRows().filter(isPendingOrder).filter(o => kindCounts(o).onhand > 0).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  const ohOpen = o => (o.items || []).filter((i, n) => itemKind(i, o) === "onhand" && !SHIPPED_FUL.has(itemFulOf(o, n)));
+  const rows = allOrderRows().filter(isPendingOrder).filter(o => ohOpen(o).length > 0).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   const days = o => o.createdAt ? Math.max(0, Math.floor((Date.now() - o.createdAt) / 864e5)) : null;
-  const line = o => { const d = days(o), oh = (o.items || []).filter(i => itemKind(i, o) === "onhand").map(i => `${Number(i.qty) || 1}× ${String(i.name || "").split(" | ")[0]}`).join(", "), pre = kindCounts(o).preorder;
+  const line = o => { const d = days(o), oh = ohOpen(o).map(i => `${Number(i.qty) || 1}× ${String(i.name || "").split(" | ")[0]}`).join(", "), pre = kindCounts(o).preorder;
     return `• #${String(o.num || o.id).replace(/^#/, "")} · ${String(o.customer || "–").trim().split(/\s+/)[0]} · ${oh}${pre ? ` (+${pre} pre-order)` : ""} · ${ful(o.fulfillment).name}${o.courier ? " · " + o.courier : ""}${d !== null ? ` · ${d} day${d === 1 ? "" : "s"}` : ""}`; };
   const paid = rows.filter(o => o.payment === "paid"), sec = [
     ["🚚 Paid · To ship", paid.filter(o => o.fulfillment === "unfulfilled")],
@@ -4515,7 +4518,7 @@ function orderCell(k, o, table) {
     case "num": return `<td class="strike nowrap"><span class="onum">${esc(onum(o))}</span></td>`;
     case "source": return `<td class="nowrap src-td"><div class="src-cell">${o.web ? `<span class="chip" title="${esc(o.payMethod || "")}">Website</span>` : `<span class="chip">${esc(orderSource(o))}</span>`}</div></td>`;
     case "date": return `<td class="strike nowrap">${relTime(o.createdAt)}</td>`;
-    case "items": return `<td class="nowrap"><button type="button" class="items-btn" data-items="${o.id}">${itemsLabel(o)} ▾</button></td>`;
+    case "items": return `<td class="nowrap"><button type="button" class="items-btn" data-items="${o.id}">${itemsLabel(o)} ▾</button>${itemFulSum(o)}</td>`;
     case "ikind": return `<td class="nowrap">${kindCell(o)}</td>`;
     case "customer": return `<td class="strike cust-td">${o.customer ? `<button type="button" class="cust-link" data-custof="${o.id}">${esc(o.customer)}</button>` : "No customer"}</td>`;
     case "assigned": { const team = salesTeam(); const cur = o.assignee && !team.some(m => m.id === o.assignee) ? [member(o.assignee)].filter(Boolean) : [];
@@ -5018,11 +5021,39 @@ async function traceItems(o) {
   await patch("orders", o.id, { items, log: logAdd(o, ["matched each item to its order # from Shopify"]) });
   closeSheet(); openOrderDetails(o.id); toast("Done. Each item now shows its order #.");
 }
+/* Per-item status (K, Dec 4 2026, e.g. #RS9833): in a multi-item order each item can have its own Fulfillment status
+   (one perfume shipped, the pre-order one still In Transit). Empty = same as the order. Kept as itemFul {index: status}
+   on the RS OS order, or in webmeta for website orders. Set it in the items popover (the "N items ▾" button). */
+const itemFulOf = (o, n) => ((o.itemFul || {})[n]) || "";
+const itemFulOn = o => (o.items || []).length > 1 && Object.values(o.itemFul || {}).some(Boolean);
+const SHIPPED_FUL = new Set(["fulfilled", "delivered", "not_required", "cancelled"]);
+function itemFulSum(o) {
+  if (!itemFulOn(o)) return "";
+  const cnt = new Map(); (o.items || []).forEach((i, n) => { const s = itemFulOf(o, n) || o.fulfillment || ""; cnt.set(s, (cnt.get(s) || 0) + (Number(i.qty) || 1)); });
+  return `<div class="if-sum">${[...cnt].map(([s, q]) => `<span class="badge ${ful(s).cls || ""}">${q} ${esc(ful(s).name)}</span>`).join("")}</div>`;
+}
+const itemFulSel = (o, n) => `<select class="status ifs st-${clsKey(ful(itemFulOf(o, n) || o.fulfillment))}" data-ifs="${esc(o.id)}" data-n="${n}" aria-label="Status of this item"><option value="">Same as order · ${esc(ful(o.fulfillment).name)}</option>${fulPick(itemFulOf(o, n)).filter(f => f.id !== "cancelled").map(f => `<option value="${f.id}" ${f.id === itemFulOf(o, n) ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select>`;
+async function setItemFul(o, n, v) {
+  const it = (o.items || [])[n]; if (!it) return;
+  const map = { ...(o.itemFul || {}) }; if (v) map[n] = v; else delete map[n];
+  const msg = `changed item status: ${Number(it.qty) || 1}× ${String(it.name || "").split(" | ")[0].slice(0, 50)} → ${v ? ful(v).name : "same as order"}`;
+  if (o.web) {
+    const id = webMetaId(o.ref), cur = S.webmeta.find(d => d.id === id) || {};
+    await save("webmeta", id, { ...clean(cur), itemFul: map, ref: o.ref, log: [...(cur.log || []), { at: Date.now(), by: actor(), msg }].slice(-50), at: Date.now() });
+    S.web.dirty = true;
+  } else await patch("orders", o.id, { itemFul: map, log: logAdd(o, [msg]) });
+  o.itemFul = map; bgRender();
+  const all = (o.items || []).map((_, k) => map[k] || "");
+  toast(all.every(s => s && s === all[0]) && all[0] !== o.fulfillment ? `All items are ${ful(all[0]).name} now. Change the order's status too if it's done.` : "Item status saved.");
+}
+document.addEventListener("change", e => { const t = e.target; if (!t.matches || !t.matches("select[data-ifs]")) return; const o = findOrder(t.dataset.ifs); if (!o || S.readOnly) return;
+  t.className = `status ifs st-${clsKey(ful(t.value || o.fulfillment))}`; setItemFul(o, Number(t.dataset.n), t.value).catch(writeErr); });
 function itemsPop(btn) {
   closePop(); const o = findOrder(btn.dataset.items); if (!o) return;
+  const ifEd = (o.items || []).length > 1 && canFul() && !o.archived && !S.readOnly && !VOIDPAY.has(o.payment);
   const r = btn.getBoundingClientRect();
   const el = document.createElement("div"); el.className = "ipop"; el.id = "ipop"; el.setAttribute("role", "dialog");
-  el.innerHTML = `<div class="ipop-h"><b>${esc(onum(o))}</b><span>${custLink(o)}</span></div>${(o.items || []).map(i => `<div class="ipop-i"><span class="num">${esc(i.qty)}×</span><span>${(pr => pr ? `<button type="button" class="linkish ipop-pl" data-iprod="${pr.id}" title="Open the listing">${esc(i.name)}</button><small class="ipop-stk">Qty <b>${Number(pr.stock) || 0}</b> · Committed <b>${committedOf(pr)}</b></small>` : esc(i.name))(S.products.find(x => x.id === i.productId) || webItemProduct({ name: i.name }))}${i.from && (o.merged || []).length ? ` <span class="from">#${esc(i.from)}</span>` : ""}</span><span class="num">${peso2(i.qty * i.price)}</span></div>`).join("") || `<div class="ipop-i">No items</div>`}<div class="ipop-t"><span>Total</span><b class="num">${peso2(total(o))}</b></div><button type="button" class="linkish" data-open="${o.id}">Open order →</button>`;
+  el.innerHTML = `<div class="ipop-h"><b>${esc(onum(o))}</b><span>${custLink(o)}</span></div>${(o.items || []).map((i, n) => `<div class="ipop-i"><span class="num">${esc(i.qty)}×</span><span>${(pr => pr ? `<button type="button" class="linkish ipop-pl" data-iprod="${pr.id}" title="Open the listing">${esc(i.name)}</button><small class="ipop-stk">Qty <b>${Number(pr.stock) || 0}</b> · Committed <b>${committedOf(pr)}</b></small>` : esc(i.name))(S.products.find(x => x.id === i.productId) || webItemProduct({ name: i.name }))}${i.from && (o.merged || []).length ? ` <span class="from">#${esc(i.from)}</span>` : ""}</span><span class="num">${peso2(i.qty * i.price)}</span>${ifEd ? itemFulSel(o, n) : itemFulOf(o, n) ? `<span class="ifs">${badge(ful(itemFulOf(o, n)))}</span>` : ""}</div>`).join("") || `<div class="ipop-i">No items</div>`}<div class="ipop-t"><span>Total</span><b class="num">${peso2(total(o))}</b></div><button type="button" class="linkish" data-open="${o.id}">Open order →</button>`;
   document.body.appendChild(el);
   const w = el.offsetWidth, h = el.offsetHeight;
   el.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + "px";
@@ -6760,7 +6791,7 @@ function openOrderDetails(id) {
     <div style="color:var(--muted);font-size:13px">${relTime(o.createdAt)}${o.ref ? " · ref " + esc(o.ref) : ""}${o.imported ? " · imported from Shopify" : ""}${o.assignee ? " · assigned to " + esc(memberName(o.assignee)) : ""}</div>
     ${arch ? `<div class="notice">Cancelled ${relTime(o.archivedAt)}${o.archivedReason ? " · " + esc(o.archivedReason) : ""}${o.archivedBy ? " · by " + esc(o.archivedBy) : ""}.${canAll() ? ` <button class="btn sm" type="button" data-act="restore-order" data-id="${o.id}">Restore</button>` : ""}</div>` : `<div style="display:flex;gap:6px;flex-wrap:wrap">${badge(pay(o.payment))}${badge(ful(o.fulfillment))}<span class="badge grey">${esc(COURIER_LABEL[courierOf(o)])}</span></div>`}
     <div><div style="font-weight:700">${o.customer ? `<button type="button" class="cust-link" data-custof="${o.id}">${esc(o.customer)}</button>` : "No customer"}</div><div style="color:var(--muted);font-size:13px;user-select:all">${[o.email, o.phone].filter(Boolean).map(esc).join(" · ")}</div>${o.address ? `<div style="color:var(--muted);font-size:13px">${esc(o.address)}</div>` : o.pickup ? `<div style="color:var(--muted);font-size:13px">Pickup${o.shipTitle ? " · " + esc(o.shipTitle) : ""}</div>` : ""}</div>
-    <div class="list">${(o.items || []).map(i => `<div class="li"><div class="main"><div class="t"><button type="button" class="linkish item-link" data-act="item-inv" data-pid="${esc(i.productId || "")}" data-name="${esc(i.name)}" title="Open in inventory">${esc(i.qty)}× ${esc(i.name)}</button></div><div class="s num">${showFrom ? `<span class="from">${i.from ? "from #" + esc(i.from) : "order # unknown"}</span> ` : ""}${peso2(i.price)} each${i.cost ? " · cost " + peso2(i.cost) : ""}${i.sku ? " · " + esc(i.sku) : ""}</div></div><span class="num">${peso2(i.qty * i.price)}</span></div>`).join("")}</div>
+    <div class="list">${(o.items || []).map((i, n) => `<div class="li"><div class="main"><div class="t"><button type="button" class="linkish item-link" data-act="item-inv" data-pid="${esc(i.productId || "")}" data-name="${esc(i.name)}" title="Open in inventory">${esc(i.qty)}× ${esc(i.name)}</button>${itemFulOf(o, n) ? " " + badge(ful(itemFulOf(o, n))) : ""}</div><div class="s num">${showFrom ? `<span class="from">${i.from ? "from #" + esc(i.from) : "order # unknown"}</span> ` : ""}${peso2(i.price)} each${i.cost ? " · cost " + peso2(i.cost) : ""}${i.sku ? " · " + esc(i.sku) : ""}</div></div><span class="num">${peso2(i.qty * i.price)}</span></div>`).join("")}</div>
     ${multi && (o.items || []).some(i => !i.from) && all ? `<button class="btn sm" type="button" data-act="trace-items" data-id="${o.id}" style="align-self:flex-start">Find which order # each item came from (Shopify)</button>` : ""}
     ${o.note || (o.comments || []).length ? `<div class="notebox">${o.note ? `<div><div class="olog-h">Order note</div><div style="white-space:pre-wrap">${esc(o.note)}</div></div>` : ""}${(o.comments || []).map(c => `<div><div class="olog-h">Shopify comment · ${relTime(c.at)}</div><div style="white-space:pre-wrap">${esc(c.text)}</div></div>`).join("")}</div>` : ""}
     <div class="list costs">
