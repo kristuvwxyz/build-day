@@ -1,0 +1,55 @@
+<!--
+  Regal Spritz PH: phone tidy-up (K's picks).
+  1) The bottom Add to Cart bar shows whenever the page's own button is off screen (also before reaching it).
+  2) Shop categories sit in one swipeable row.
+  3) Sale tags read "13% off"; a size-less option no longer starts with a dot.
+  4) Shorter home page on phones: one row of reviews, smaller creator videos.
+-->
+<style>
+@media (max-width:860px){
+  body.has-buybar.rs-bar .m-buybar{transform:none!important;opacity:1!important;pointer-events:auto!important}
+  .toolbar .chips{flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;width:100vw!important;max-width:100vw!important;margin:0 -16px!important;padding:0 16px!important;scrollbar-width:none}
+  .toolbar .chips[hidden]{display:none!important}
+  .toolbar .chips::-webkit-scrollbar{display:none}
+  .toolbar .chips .chip{flex:0 0 auto!important}
+  .rv-home .rv-lane.rv-rev{display:none!important}
+  .tt-row.multi .tt-card{width:56vw!important}
+  .tt-row.multi .tt-card blockquote{font-size:16px!important}
+}
+</style>
+<script>
+(function () {
+  var queued = false, lastHash = null;
+  function setText(el, t) { if (el && el.textContent !== t) el.textContent = t; }
+  function run() {
+    queued = false;
+    if (!document.body) return;
+    var add = document.querySelector('.main-add'), show = false;
+    if (add && add.offsetParent) { var r = add.getBoundingClientRect(); show = r.top > window.innerHeight - 20 || r.bottom < 80; }
+    document.body.classList.toggle('rs-bar', show);
+    document.querySelectorAll('.badge.clr, .off-pill').forEach(function (el) {
+      var m = /^(.*?)-(\d+)%$/.exec(el.textContent.trim());
+      if (m) setText(el, m[1] + m[2] + '% off');
+    });
+    document.querySelectorAll('.ps-opt > span').forEach(function (el) {
+      if (/^\s*·\s*/.test(el.textContent)) setText(el, el.textContent.replace(/^\s*·\s*/, ''));
+    });
+    /* keep the picked category visible in the swipe row */
+    var chips = document.querySelector('.toolbar .chips');
+    if (chips && lastHash !== location.hash) {
+      lastHash = location.hash;
+      var on = chips.querySelector('.chip.on, .chip.active, .chip[aria-pressed="true"]');
+      if (on) chips.scrollLeft = Math.max(0, on.offsetLeft - chips.offsetLeft - 40);
+    }
+  }
+  function soon() { if (!queued) { queued = true; setTimeout(run, 150); } }
+  function start() {
+    run();
+    new MutationObserver(soon).observe(document.body, { childList: true, subtree: true, characterData: true });
+    addEventListener('scroll', soon, { passive: true });
+    addEventListener('resize', soon);
+    addEventListener('hashchange', soon);
+  }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+</script>
