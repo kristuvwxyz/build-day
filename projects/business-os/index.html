@@ -4459,6 +4459,22 @@ function itemKind(i, o) {
 }
 const isFreeItem = i => /^\(free!?\)/i.test(String(i.name || ""));
 const kindCounts = o => { const c = { onhand: 0, preorder: 0 }; for (const i of o.items || []) c[itemKind(i, o)] += Number(i.qty) || 1; return c; };
+// Pending on-hand orders for the staff (K, Dec 4, 2026): "check all pending onhand orders, list, send sa TG > General every other day".
+// window.rsPendingOnhand() waits for the website orders, then returns the list as plain text (first names only).
+function pendingOnhandText() {
+  const rows = allOrderRows().filter(isPendingOrder).filter(o => kindCounts(o).onhand > 0).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  const days = o => o.createdAt ? Math.max(0, Math.floor((Date.now() - o.createdAt) / 864e5)) : null;
+  const line = o => { const d = days(o), oh = (o.items || []).filter(i => itemKind(i, o) === "onhand").map(i => `${Number(i.qty) || 1}× ${String(i.name || "").split(" | ")[0]}`).join(", "), pre = kindCounts(o).preorder;
+    return `• #${String(o.num || o.id).replace(/^#/, "")} · ${String(o.customer || "–").trim().split(/\s+/)[0]} · ${oh}${pre ? ` (+${pre} pre-order)` : ""} · ${ful(o.fulfillment).name}${o.courier ? " · " + o.courier : ""}${d !== null ? ` · ${d} day${d === 1 ? "" : "s"}` : ""}`; };
+  const paid = rows.filter(o => o.payment === "paid"), part = rows.filter(o => o.payment === "partial"), unpaid = rows.filter(o => o.payment !== "paid" && o.payment !== "partial");
+  const L = [`📦 Pending on-hand orders · ${longDate(mToday())}`, `${rows.length} order${rows.length === 1 ? "" : "s"} not shipped yet. Please check and update the status in RS OS.`];
+  if (paid.length) L.push("", `✅ Fully paid, ready to ship (${paid.length})`, ...paid.map(line));
+  if (part.length) L.push("", `🟡 Partially paid (${part.length})`, ...part.map(line));
+  if (unpaid.length) L.push("", `⏳ Unpaid (${unpaid.length})`, ...unpaid.map(line));
+  if (!rows.length) L.push("", "Nothing pending. 🎉");
+  return L.join("\n");
+}
+window.rsPendingOnhand = async () => { for (let i = 0; i < 60 && !(S.web && S.web.at); i++) await new Promise(r => setTimeout(r, 1000)); return pendingOnhandText(); };
 const hasPreorder = o => (o.items || []).some(i => !isFreeItem(i) && itemKind(i, o) === "preorder");
 const kindSummary = o => { const c = kindCounts(o); return [c.onhand ? `${c.onhand} × On hand` : "", c.preorder ? `${c.preorder} × Pre-order` : ""].filter(Boolean).join(", "); };
 const SHIP_PREF = { ahead: "Ship on-hand ahead", together: "Ship all together" };
