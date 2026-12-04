@@ -8906,7 +8906,7 @@ function viewLedger() {
   const sel = (id, cur, opts, all) => `<select data-tgl="${id}"><option value="">${all}</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${cur === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
   const PG = 100, pages = Math.max(1, Math.ceil(rs.length / PG)), pg = Math.min(f.page, pages - 1), list = rs.slice(pg * PG, pg * PG + PG);
   const kpi = (l, v, s) => `<div class="kpi"><span class="label">${l}</span><span class="value">${v}</span>${s ? `<span class="sub">${s}</span>` : ""}</div>`;
-  return `<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">From the Telegram RS chats. Amounts were read from photos, so tap a row to check before using a number. For exact BPI numbers, see <button type="button" class="linklike" data-tab="bankstmt" style="background:none;border:0;padding:0;color:var(--dc, var(--brand));text-decoration:underline;cursor:pointer;font:inherit">Bank statements</button>.</div>
+  return `<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">From the Telegram RS chats. Amounts were read from photos, so tap a row to check before using a number. For exact bank numbers, see <button type="button" class="linklike" data-tab="bankstmt" style="background:none;border:0;padding:0;color:var(--dc, var(--brand));text-decoration:underline;cursor:pointer;font:inherit">Bank statements</button>.</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center">
       ${sel("show", f.show || "", [["in", "Money in"], ["out", "Money out"], ["bal", "Bank balances"]], "Everything")}
       ${sel("acct", f.acct, uniq("acct").map(a => [a, a]), "All accounts")}
@@ -8932,7 +8932,7 @@ document.addEventListener("click", e => { const b = e.target.closest && e.target
 /* Finance → Bank statements (K, Dec 4, 2026): BPI statement PDFs from iCloud Drive › Regal Spritz, read line by line.
    Exact bank numbers (each statement's totals were checked against the bank's own summary), kept apart from the Telegram
    screenshots so the same transfer is never counted twice. Collection "bankstmt": one doc per statement period. */
-function bstState() { return S.bst || (S.bst = { show: "", month: "", cat: "", q: "", page: 0 }); }
+function bstState() { return S.bst || (S.bst = { show: "", acct: "", month: "", cat: "", q: "", page: 0 }); }
 function bstLoad() {
   if (S.bstDocs || S.bstLoading) return; S.bstLoading = true;
   S.db.collection("bankstmt").onSnapshot(sn => { S.bstDocs = sn.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.from.localeCompare(b.from)); S.bstLoading = false; if (S.tab === "bankstmt") render(); }, () => { S.bstLoading = false; S.bstDocs = []; render(); });
@@ -8941,30 +8941,35 @@ function viewBankStmt() {
   bstLoad();
   if (!S.bstDocs) return `<div class="empty">Loading bank statements…</div>`;
   if (!S.bstDocs.length) return `<div class="empty">No bank statements imported yet.</div>`;
-  const f = bstState(), docs = S.bstDocs, q = f.q.trim().toLowerCase();
+  const f = bstState(), q = f.q.trim().toLowerCase();
+  const accts = [...new Set(S.bstDocs.map(d => d.acct))].sort(), docs = S.bstDocs.filter(d => !f.acct || d.acct === f.acct);
+  if (!docs.length) { f.acct = ""; return viewBankStmt(); }
+  const KIND = { history: "full app history", alerts: "email alerts only" };
   const fmtM = m => new Date(m + "T00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const rows = []; docs.forEach(doc => { if (f.month && doc.id !== f.month) return; (doc.rows || []).forEach(r => {
-    if (f.show && r.dir !== f.show) return; if (f.cat && r.cat !== f.cat) return; if (q && !`${r.desc} ${r.amt} ${r.cat}`.toLowerCase().includes(q)) return; rows.push(r); }); });
+    if (f.show && r.dir !== f.show) return; if (f.cat && r.cat !== f.cat) return; if (q && !`${r.desc} ${r.amt} ${r.cat} ${r.ref || ""}`.toLowerCase().includes(q)) return; rows.push({ ...r, acct: doc.acct }); }); });
   rows.sort((a, b) => b.d.localeCompare(a.d) || 0);
   const inn = rows.filter(r => r.dir === "in").reduce((a, r) => a + r.amt, 0), out = rows.filter(r => r.dir === "out").reduce((a, r) => a + r.amt, 0);
-  const last = docs[docs.length - 1], gaps = [];
-  for (let i = 1; i < docs.length; i++) if (docs[i].from > docs[i - 1].to) gaps.push(`${fmtM(docs[i - 1].to)} – ${fmtM(docs[i].from)}`);
+  const full = docs.filter(d => d.kind !== "alerts"), last = docs[docs.length - 1], gaps = [];
+  const balDocs = docs.filter(d => d.end != null), lastBal = balDocs[balDocs.length - 1];
+  accts.forEach(a => { const fd = full.filter(d => d.acct === a && d.kind !== "history"); for (let i = 1; i < fd.length; i++) if (fd[i].from > fd[i - 1].to) gaps.push(`${a}: ${fmtM(fd[i - 1].to)} – ${fmtM(fd[i].from)}`); });
   const byC = new Map(); rows.forEach(r => { const x = byC.get(r.cat) || { c: r.cat, n: 0, inn: 0, out: 0 }; x.n++; x[r.dir === "in" ? "inn" : "out"] += r.amt; byC.set(r.cat, x); });
   const PG = 100, pages = Math.max(1, Math.ceil(rows.length / PG)), pg = Math.min(f.page, pages - 1), list = rows.slice(pg * PG, pg * PG + PG);
   const kpi = (l, v, sub) => `<div class="kpi"><span class="label">${l}</span><span class="value">${v}</span>${sub ? `<span class="sub">${sub}</span>` : ""}</div>`;
   const sel = (id, cur, opts, all) => `<select data-bst="${id}"><option value="">${all}</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${cur === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
-  return `<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">${esc(last.acct)} · from the BPI statement PDFs in iCloud Drive › Regal Spritz. These are the bank's exact numbers.${gaps.length ? ` <b style="color:var(--bad)">Missing statements: ${gaps.join(", ")}.</b>` : ""}</div>
+  return `<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">BPI statement PDFs (iCloud Drive › Regal Spritz) are the bank's exact numbers. BDO April–May 2025 is the full BDO app history. Rows marked "email alerts only" come from the bank emails in Mail, so they can miss transfers and have no balance.${gaps.length ? ` <b style="color:var(--bad)">Missing statements: ${gaps.join(", ")}.</b>` : ""}</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center">
       ${sel("show", f.show, [["in", "Money in"], ["out", "Money out"]], "Everything")}
-      ${sel("month", f.month, docs.slice().reverse().map(d => [d.id, `${fmtM(d.from)} – ${fmtM(d.to)}`]), "All statements")}
+      ${sel("acct", f.acct, accts.map(a => [a, a]), "All accounts")}
+      ${sel("month", f.month, docs.slice().reverse().map(d => [d.id, `${f.acct ? "" : d.acct + " · "}${fmtM(d.from)} – ${fmtM(d.to)}`]), "All statements")}
       ${f.cat ? `<button class="btn sm" type="button" data-bst-cat="">${esc(f.cat)} ✕</button>` : ""}
       <input type="search" data-bst="q" value="${esc(f.q)}" placeholder="Search name or amount" style="min-width:200px"></div>
-    <div class="kpis">${kpi("Money in", peso(inn), `${rows.filter(r => r.dir === "in").length} credits`)}${kpi("Money out", peso(out), `${rows.filter(r => r.dir === "out").length} debits`)}${kpi("Latest balance", peso2(last.end), "as of " + fmtM(last.to))}${kpi("Statements", docs.length, `${fmtM(docs[0].from)} – ${fmtM(last.to)}`)}</div>
+    <div class="kpis">${kpi("Money in", peso(inn), `${rows.filter(r => r.dir === "in").length} credits`)}${kpi("Money out", peso(out), `${rows.filter(r => r.dir === "out").length} debits`)}${lastBal ? kpi("Latest balance", peso2(lastBal.end), `${esc(lastBal.acct)} · ${fmtM(lastBal.to)}`) : ""}${kpi("Statements", docs.length, `${fmtM(docs[0].from)} – ${fmtM(docs.reduce((a, d) => d.to > a ? d.to : a, ""))}`)}</div>
     <div class="cols" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
-    <section class="panel"><h2>Statements</h2><div class="table-wrap"><table class="otable"><thead><tr><th>Period</th><th>Start</th><th>In</th><th>Out</th><th>End</th></tr></thead><tbody>${docs.slice().reverse().map(d => `<tr data-bst-m="${d.id}"${f.month === d.id ? ' style="font-weight:600"' : ""}><td class="nowrap">${fmtM(d.from)} – ${fmtM(d.to)}</td><td class="num nowrap">${peso(d.begin)}</td><td class="num nowrap">${peso(d.credits)}</td><td class="num nowrap">${peso(d.debits)}</td><td class="num nowrap">${peso(d.end)}</td></tr>`).join("")}</tbody></table></div></section>
+    <section class="panel"><h2>Statements</h2><div class="table-wrap"><table class="otable"><thead><tr><th>Period</th><th class="l">Account</th><th>Start</th><th>In</th><th>Out</th><th>End</th></tr></thead><tbody>${docs.slice().sort((a, b) => b.from.localeCompare(a.from)).map(d => `<tr data-bst-m="${d.id}"${f.month === d.id ? ' style="font-weight:600"' : ""}><td class="nowrap">${fmtM(d.from)} – ${fmtM(d.to)}</td><td class="l">${esc(d.acct)}${KIND[d.kind] ? `<br><span style="font-size:11px;color:var(--muted)">${KIND[d.kind]}</span>` : ""}</td><td class="num nowrap">${d.begin == null ? "–" : peso(d.begin)}</td><td class="num nowrap">${peso(d.credits)}</td><td class="num nowrap">${peso(d.debits)}</td><td class="num nowrap">${d.end == null ? "–" : peso(d.end)}</td></tr>`).join("")}</tbody></table></div></section>
     <section class="panel"><h2>By category</h2><div class="table-wrap"><table class="otable"><thead><tr><th class="l">Category</th><th>Count</th><th>In</th><th>Out</th></tr></thead><tbody>${[...byC.values()].sort((a, b) => (b.inn + b.out) - (a.inn + a.out)).map(x => `<tr data-bst-cat="${esc(x.c)}"><td class="l">${esc(x.c)}</td><td class="num">${x.n}</td><td class="num nowrap">${x.inn ? peso(x.inn) : "–"}</td><td class="num nowrap">${x.out ? peso(x.out) : "–"}</td></tr>`).join("")}</tbody></table></div></section></div>
     <section class="panel"><h2>Transactions${pages > 1 ? ` · page ${pg + 1} of ${pages}` : ""}</h2><div class="table-wrap"><table class="otable"><thead><tr><th>Date</th><th class="l">Details</th><th class="l">Category</th><th>In</th><th>Out</th><th>Balance</th></tr></thead><tbody>
-      ${list.map(r => `<tr style="cursor:default"><td class="nowrap">${r.d}</td><td class="l">${esc(r.desc)}</td><td class="l">${esc(r.cat)}</td><td class="num nowrap">${r.dir === "in" ? peso2(r.amt) : ""}</td><td class="num nowrap" style="color:var(--bad)">${r.dir === "out" ? peso2(r.amt) : ""}</td><td class="num nowrap" style="color:var(--muted)">${peso2(r.bal)}</td></tr>`).join("")}</tbody></table></div>
+      ${list.map(r => `<tr style="cursor:default"><td class="nowrap">${r.d}</td><td class="l">${esc(r.desc)}${f.acct ? "" : `<br><span style="font-size:11px;color:var(--muted)">${esc(r.acct)}</span>`}</td><td class="l">${esc(r.cat)}</td><td class="num nowrap">${r.dir === "in" ? peso2(r.amt) : ""}</td><td class="num nowrap" style="color:var(--bad)">${r.dir === "out" ? peso2(r.amt) : ""}</td><td class="num nowrap" style="color:var(--muted)">${r.bal == null ? "–" : peso2(r.bal)}</td></tr>`).join("")}</tbody></table></div>
       ${pages > 1 ? `<div style="display:flex;gap:8px;justify-content:center;margin-top:10px"><button class="btn sm" type="button" data-bst-pg="-1"${pg ? "" : " disabled"}>‹ Newer</button><button class="btn sm" type="button" data-bst-pg="1"${pg < pages - 1 ? "" : " disabled"}>Older ›</button></div>` : ""}</section>`;
 }
 document.addEventListener("change", e => { const t = e.target; if (!t || !t.dataset || !t.dataset.bst || t.dataset.bst === "q") return; const f = bstState(); f[t.dataset.bst] = t.value; f.page = 0; render(); });
