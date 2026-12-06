@@ -1,0 +1,40 @@
+<!--
+  Regal Spritz PH: tidier home reviews (K, 2026-12-06).
+  Old: two auto-moving rows, cards of different heights, big empty gaps.
+  New: ONE row you swipe yourself (no auto-moving), all cards the same height, newest first, no repeats.
+-->
+<style>
+.rv-home .rv-marquee{padding:0!important;overflow:visible!important}
+.rv-home .rv-lane{overflow-x:auto!important;overflow-y:hidden!important;padding:6px 0 14px!important;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin;mask:none!important;-webkit-mask:none!important}
+.rv-home .rv-lane.rv-rev{display:none!important}
+.rv-home .rv-track{animation:none!important;transform:none!important;width:max-content!important;align-items:stretch!important;padding:0 24px}
+.rv-home .rv-track .rv{height:auto!important;min-height:0!important;width:min(340px,80vw)!important;flex:0 0 auto!important;scroll-snap-align:start}
+.rv-home .rv-track .rv{max-height:290px!important;overflow:hidden!important}
+.rv-home .rv-track .rv .rv-pics{display:none!important}
+.rv-home .rv-track .rv.rs-dup{display:none!important}
+</style>
+<script>
+(function () {
+  var done = false;
+  function run() {
+    var lanes = document.querySelectorAll('.rv-home .rv-lane');
+    if (!lanes.length) return;
+    var main = lanes[0].querySelector('.rv-track');
+    if (!main || main.getAttribute('data-rs') === '1') return;
+    var seen = {};
+    function key(c) { return (c.innerText || '').replace(/\s+/g, ' ').trim(); }
+    var cards = [];
+    lanes.forEach(function (l) { var t = l.querySelector('.rv-track'); if (t) cards = cards.concat([].slice.call(t.children)); });
+    cards.forEach(function (c) {
+      var k = key(c);
+      if (!k || seen[k]) { if (c.parentNode === main) c.classList.add('rs-dup'); return; }
+      seen[k] = 1;
+      if (c.parentNode !== main) { var n = c.cloneNode(true); main.appendChild(n); }
+    });
+    main.setAttribute('data-rs', '1');
+  }
+  function soon() { setTimeout(run, 300); }
+  function start() { run(); new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+</script>
