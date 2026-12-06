@@ -1,7 +1,7 @@
 <!--
   Regal Spritz PH: tidier home reviews (K, 2026-12-06).
   Old: two auto-moving rows, cards of different heights, big empty gaps.
-  New: ONE row you swipe yourself (no auto-moving), all cards the same height, newest first, no repeats.
+  New: ONE row, slides one card every 4 s (pauses when touched), you can also swipe, all cards the same height, newest first, no repeats.
 -->
 <style>
 .rv-home .rv-marquee{padding:0!important;overflow:visible!important}
@@ -33,8 +33,32 @@
     });
     main.setAttribute('data-rs', '1');
   }
-  function soon() { setTimeout(run, 300); }
-  function start() { run(); new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); }
+  /* carousel: slides one card every 4 s, goes back to the start at the end, pauses while touched / hovered */
+  var pausedUntil = 0, timer = 0;
+  function lane() { return document.querySelector('.rv-home .rv-lane'); }
+  function step() {
+    var l = lane();
+    if (!l || Date.now() < pausedUntil) return;
+    var r = l.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) return;
+    var c = l.querySelector('.rv:not(.rs-dup)');
+    if (!c) return;
+    var w = c.getBoundingClientRect().width + 20;
+    if (l.scrollLeft + l.clientWidth >= l.scrollWidth - 4) l.scrollTo({ left: 0, behavior: 'smooth' });
+    else l.scrollBy({ left: w, behavior: 'smooth' });
+  }
+  function arm() {
+    var l = lane();
+    if (!l || l.getAttribute('data-rs-auto')) return;
+    l.setAttribute('data-rs-auto', '1');
+    l.style.scrollBehavior = 'smooth';
+    ['pointerdown', 'touchstart', 'wheel', 'mouseenter', 'focusin'].forEach(function (e) {
+      l.addEventListener(e, function () { pausedUntil = Date.now() + 9000; }, { passive: true });
+    });
+    if (!timer && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) timer = setInterval(step, 4000);
+  }
+  function soon() { setTimeout(function () { run(); arm(); }, 300); }
+  function start() { run(); arm(); new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
 </script>
