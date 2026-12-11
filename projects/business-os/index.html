@@ -5912,8 +5912,12 @@ const billBadge = () => { const n = billRows().length; return n ? `<span class="
 // Already paid: what staff typed in the bill sheet, else the website's down payment, else half the items for a Partially paid order.
 const billPaid = o => o.paidAmt !== undefined && o.paidAmt !== "" && o.paidAmt !== null ? Number(o.paidAmt) || 0 : o.payment === "partial" ? (o.web && o.dpBal ? total(o) - (Number(o.shipFee) || 0) : o.web && o.dueRaw ? Math.min(o.dueRaw, total(o)) : Math.round(itemsTotal(o) / 2)) : 0;
 // 50%-down website orders paid the shipping fee at checkout with the DP, so the balance bill has none by default.
-const billSfPaid = o => !!(o.web && o.dpBal && Number(o.shipFee) > 0);
-const billShip = o => o.pickup || o.shipFree || billSfPaid(o) ? 0 : Number(o.shipFee) || Number(o.bill && o.bill.sf) || sfAuto((o.ship || shipOf(o)).province) || 0;
+// Bill before arrival (S-JEFF confirmed → To Bill, Dec 11 2026): an unpaid 50%-down website order owes the down payment + shipping fee
+// it chose at checkout (not the full price); the email says "confirmed", not "arrived".
+const billArrivedNow = o => ARRIVED_FUL.includes(o.fulfillment);
+const billDpFirst = o => !!(o.web && o.dpBal && o.payment !== "partial" && o.payment !== "paid" && !billArrivedNow(o));
+const billSfPaid = o => !!(o.web && o.dpBal && Number(o.shipFee) > 0 && !billDpFirst(o));
+const billShip = o => o.pickup || o.shipFree || billSfPaid(o) ? 0 : Number(o.shipFee) || Number(o.bill && o.bill.sf) || (o.web ? 0 : sfAuto((o.ship || shipOf(o)).province)) || 0;  // website orders: the checkout's fee (0 = buyer books Same-Day / pickup)
 // Pay-by (K, Dec 4 2026): the buyer has 2 days after the bill is sent. Internal: 7 days after billing with no payment,
 // the down payment is forfeited and the order is cancelled (staff tap "Forfeit DP & cancel"; nothing happens by itself).
 const BILL_DUE_DAYS = 2, BILL_FORFEIT_DAYS = 7;
@@ -5937,34 +5941,35 @@ async function billForfeit(id) {
   if (!$("#scrim").hidden) closeSheet(); toast(`${onum(o)} cancelled · DP ${peso2(dp)} forfeited.`); render();
 }
 function billCalc(o, paid, sf) {
-  const goods = itemsTotal(o) + (Number(o.adjust) || 0) - (Number(o.discount) || 0) + (o.web ? Number(o.dpBal) || 0 : 0), tot = goods + sf, amt = Math.max(0, Math.round((tot - paid) * 100) / 100);
+  const goods = itemsTotal(o) + (Number(o.adjust) || 0) - (Number(o.discount) || 0) + (o.web && !billDpFirst(o) ? Number(o.dpBal) || 0 : 0), tot = goods + sf, amt = Math.max(0, Math.round((tot - paid) * 100) / 100);
   return { goods, sf, tot, paid, bal: Math.max(0, goods - paid), amt };
 }
 function billHTML(o, c, link, via) {
   const e = esc, k = RR, row = (l, v, b) => `<tr><td style="padding:5px 0;color:${b ? k.ink : k.muted};font-size:14px;${b ? "font-weight:700" : ""}">${l}</td><td align="right" style="padding:5px 0;color:${k.ink};font-size:14px;${b ? "font-weight:700" : ""}">${v}</td></tr>`;
-  const ob = { ...o, _bill: c.amt, payment: "pending" };
+  const ob = { ...o, _bill: c.amt, payment: "pending" }, arr = billArrivedNow(o), dp = billDpFirst(o);
   const pay = link ? `<tr><td align="center" style="padding:18px 28px 6px"><a href="${e(link)}" target="_blank" style="display:inline-block;background:${k.brand};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 34px;border-radius:10px;border-bottom:3px solid ${k.gold}">Pay ${e(peso2(c.amt))} now</a><div style="font-size:12px;color:${k.muted};margin-top:8px">Card or Maya wallet. If the button doesn't work, open: <a href="${e(link)}" style="color:${k.brand};word-break:break-all">${e(link)}</a></div></td></tr>` : via === "manual" ? rrManualHTML(ob, true) : "";
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Balance due ${e(onum(o))}</title></head>
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${arr ? "Balance due" : "Payment due"} ${e(onum(o))}</title></head>
 <body style="margin:0;padding:0;background:${k.bg};font-family:Helvetica,Arial,sans-serif;color:${k.ink}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${k.bg}"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid ${k.line};border-radius:14px;overflow:hidden">
-<tr><td style="background:${k.brand};padding:26px 28px;text-align:center"><div style="font-family:Georgia,'Times New Roman',serif;font-size:26px;color:#ffffff;letter-spacing:.5px">Regal Spritz PH</div><div style="font-size:11px;letter-spacing:4px;color:${k.gold};margin-top:6px;font-weight:700">&#9819; YOUR ORDER HAS ARRIVED &#9819;</div></td></tr>
-<tr><td style="padding:24px 28px 8px"><p style="font-size:15px;line-height:1.5;margin:0 0 6px">Hi ${e((o.customer || "").split(" ")[0] || "there")}, good news: your pre-order <b>${e(onum(o))}</b> is here! To ship it out, please settle the remaining balance${c.sf ? " and shipping fee" : ""} below.</p></td></tr>
+<tr><td style="background:${k.brand};padding:26px 28px;text-align:center"><div style="font-family:Georgia,'Times New Roman',serif;font-size:26px;color:#ffffff;letter-spacing:.5px">Regal Spritz PH</div><div style="font-size:11px;letter-spacing:4px;color:${k.gold};margin-top:6px;font-weight:700">&#9819; ${arr ? "YOUR ORDER HAS ARRIVED" : "YOUR ORDER IS CONFIRMED"} &#9819;</div></td></tr>
+<tr><td style="padding:24px 28px 8px"><p style="font-size:15px;line-height:1.5;margin:0 0 6px">Hi ${e((o.customer || "").split(" ")[0] || "there")}, ${arr ? `good news: your pre-order <b>${e(onum(o))}</b> is here! To ship it out, please settle the remaining balance${c.sf ? " and shipping fee" : ""} below.` : `your pre-order <b>${e(onum(o))}</b> is confirmed with our supplier. To lock it in, please pay the ${dp ? "50% down payment" : "amount"}${c.sf ? " and shipping fee" : ""} below.`}</p></td></tr>
 <tr><td style="padding:8px 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ${k.line}">
 ${(o.items || []).map(i => `<tr><td style="padding:8px 8px 8px 0;font-size:14px;border-top:1px solid ${k.line}">${e(i.name)}</td><td align="right" style="padding:8px 0;font-size:14px;border-top:1px solid ${k.line};white-space:nowrap">${e(i.qty)} × ${e(peso2(i.price))}</td></tr>`).join("")}
 </table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:2px solid ${k.ink};margin-top:4px">
-${row("Order total", e(peso2(c.goods)))}${c.paid ? row("Already paid", "−" + e(peso2(c.paid))) : ""}${row("Balance", e(peso2(c.bal)))}${row("Shipping fee", c.sf ? e(peso2(c.sf)) : billSfPaid(o) ? "Paid at checkout" : "Free")}${row("Amount to pay", e(peso2(c.amt)), true)}
+${dp ? row("Down payment (50%)", e(peso2(c.goods))) + row("Balance when it arrives", e(peso2(o.dpBal))) : row("Order total", e(peso2(c.goods))) + (c.paid ? row("Already paid", "−" + e(peso2(c.paid))) : "") + row("Balance", e(peso2(c.bal)))}${row("Shipping fee", c.sf ? e(peso2(c.sf)) : billSfPaid(o) ? "Paid at checkout" : "Free")}${row("Amount to pay", e(peso2(c.amt)), true)}
 </table></td></tr>
 ${pay}
-<tr><td style="padding:14px 28px 0;font-size:13px;line-height:1.5;color:${k.muted}">${c.due ? `Please pay by <b style="color:${k.ink}">${e(billDay(c.due))}</b>. ` : ""}We ship right after your payment is confirmed.</td></tr>
+<tr><td style="padding:14px 28px 0;font-size:13px;line-height:1.5;color:${k.muted}">${c.due ? `Please pay by <b style="color:${k.ink}">${e(billDay(c.due))}</b>. ` : ""}${arr ? "We ship right after your payment is confirmed." : "We'll let you know as soon as it arrives."}</td></tr>
 <tr><td style="padding:6px 28px 26px;text-align:center;font-size:12px;color:${k.muted};line-height:1.6">Questions? Just reply to this email.<br><a href="https://regalspritz.com" style="color:${k.brand};text-decoration:none;font-weight:700">regalspritz.com</a> · Fragrance, fit for royalty.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 function billText(o, c, link, via) {
-  return [`👑 REGAL SPRITZ PH · YOUR ORDER HAS ARRIVED`, `Order ${onum(o)}`, "", `Hi ${(o.customer || "").split(" ")[0] || "there"}, your pre-order is here! To ship it, please settle the balance${c.sf ? " and shipping fee" : ""}:`, "",
-    ...(o.items || []).map(i => `• ${i.qty}× ${i.name}`), "", `Order total: ${peso2(c.goods)}`, ...(c.paid ? [`Already paid: −${peso2(c.paid)}`] : []), `Balance: ${peso2(c.bal)}`, `Shipping fee: ${c.sf ? peso2(c.sf) : billSfPaid(o) ? "Paid at checkout" : "Free"}`, `AMOUNT TO PAY: ${peso2(c.amt)}`, ...(c.due ? [`PAY BY: ${billDay(c.due)}`] : []), "",
-    ...(link ? [`💳 Pay here: ${link}`] : via === "manual" ? ["💳 Pay by e-wallet or bank transfer:", ...payMethods().map(m => `• ${m.title} · ${m.name} · ${m.num}`), "After paying, reply with a screenshot of your payment receipt."] : []), "", "We ship right after your payment is confirmed. Thank you! · regalspritz.com"].join("\n");
+  const arr = billArrivedNow(o), dp = billDpFirst(o);
+  return [`👑 REGAL SPRITZ PH · ${arr ? "YOUR ORDER HAS ARRIVED" : "YOUR ORDER IS CONFIRMED"}`, `Order ${onum(o)}`, "", arr ? `Hi ${(o.customer || "").split(" ")[0] || "there"}, your pre-order is here! To ship it, please settle the balance${c.sf ? " and shipping fee" : ""}:` : `Hi ${(o.customer || "").split(" ")[0] || "there"}, your pre-order is confirmed with our supplier. To lock it in, please pay the ${dp ? "50% down payment" : "amount"}${c.sf ? " and shipping fee" : ""}:`, "",
+    ...(o.items || []).map(i => `• ${i.qty}× ${i.name}`), "", ...(dp ? [`Down payment (50%): ${peso2(c.goods)}`, `Balance when it arrives: ${peso2(o.dpBal)}`] : [`Order total: ${peso2(c.goods)}`, ...(c.paid ? [`Already paid: −${peso2(c.paid)}`] : []), `Balance: ${peso2(c.bal)}`]), `Shipping fee: ${c.sf ? peso2(c.sf) : billSfPaid(o) ? "Paid at checkout" : "Free"}`, `AMOUNT TO PAY: ${peso2(c.amt)}`, ...(c.due ? [`PAY BY: ${billDay(c.due)}`] : []), "",
+    ...(link ? [`💳 Pay here: ${link}`] : via === "manual" ? ["💳 Pay by e-wallet or bank transfer:", ...payMethods().map(m => `• ${m.title} · ${m.name} · ${m.num}`), "After paying, reply with a screenshot of your payment receipt."] : []), "", `${arr ? "We ship right after your payment is confirmed." : "We'll let you know as soon as it arrives."} Thank you! · regalspritz.com`].join("\n");
 }
 function openBill(id) {
   const o = rrFind(id); if (!o) return;
@@ -5988,7 +5993,7 @@ function openBill(id) {
 }
 function billSum(o) {
   const el = $("#bl-sum"); if (!el) return; const free = !!($("#bl-free") && $("#bl-free").checked), c = billCalc(o, numv("bl-paid"), free ? 0 : numv("bl-sf"));
-  el.innerHTML = `Order total <b>${peso2(c.goods)}</b> − paid <b>${peso2(c.paid)}</b> = balance <b>${peso2(c.bal)}</b> · shipping <b>${peso2(c.sf)}</b><div style="font-size:17px;margin-top:4px">Amount to bill: <b>${peso2(c.amt)}</b></div>`;
+  el.innerHTML = `${billDpFirst(o) ? "50% down payment" : "Order total"} <b>${peso2(c.goods)}</b> − paid <b>${peso2(c.paid)}</b> = balance <b>${peso2(c.bal)}</b> · shipping <b>${peso2(c.sf)}</b><div style="font-size:17px;margin-top:4px">Amount to bill: <b>${peso2(c.amt)}</b></div>`;
 }
 document.addEventListener("input", e => { const t = e.target; if (!t.id || (t.id !== "bl-paid" && t.id !== "bl-sf")) return; const o = S.sheetBill && rrFind(S.sheetBill); if (o) billSum(o); });
 document.addEventListener("change", e => { if (e.target.id === "bl-free") { const o = S.sheetBill && rrFind(S.sheetBill); if (o) billSum(o); } });
@@ -6008,7 +6013,7 @@ async function billSend(id, via, copyOnly) {
     link = r.url;
   }
   const cur = rrFind(id) || o;
-  const r = await S.site.email({ to: o.email, subject: `Your order ${onum(o)} has arrived · balance due ${peso2(c.amt)}`, html: billHTML(o, c, link, mode), text: billText(o, c, link, mode), kind: "update" }).catch(e => ({ ok: false, error: e && e.message }));
+  const r = await S.site.email({ to: o.email, subject: billArrivedNow(o) ? `Your order ${onum(o)} has arrived · balance due ${peso2(c.amt)}` : `Your order ${onum(o)} is confirmed · payment due ${peso2(c.amt)}`, html: billHTML(o, c, link, mode), text: billText(o, c, link, mode), kind: "update" }).catch(e => ({ ok: false, error: e && e.message }));
   if (!r || !r.ok) { if (r && MAIL_LIMIT_RE.test(r.error || "")) { mailLimitHit(); return sheetError("Gmail's daily email limit is reached. Use Copy text for chat, or send tomorrow."); } return sheetError(`Bill not sent: ${(r && r.error) || "the website didn't answer"}.`); }
   const data = { paidAmt: paid, bill: { at: Date.now(), due: c.due, amt: c.amt, sf: c.sf, to: o.email, via: mode, link, by: actor() }, log: logAdd(cur, [`emailed a balance bill of ${peso2(c.amt)} (balance ${peso2(c.bal)} + shipping ${peso2(c.sf)}) to ${o.email}, pay by ${billDay(c.due)}`]) };
   if (link) Object.assign(data, { payLink: link, payVia: "maya", mop: "Maya" }); else Object.assign(data, { payVia: "manual" });
