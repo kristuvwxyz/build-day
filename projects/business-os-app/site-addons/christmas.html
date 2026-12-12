@@ -1,0 +1,54 @@
+<!--
+  Regal Spritz PH: subtle luxury Christmas look (K, 2026-12-12).
+  Soft gold snow, a slim "Christmas Edit" strip, a fine gold garland under the menu.
+  Switches itself off after Dec 26, 2026 (Manila time). Skipped on cart / checkout / account pages.
+-->
+<style>
+.rs-xm-strip{position:relative;z-index:50;display:flex;align-items:center;justify-content:center;gap:14px;padding:7px 12px;background:linear-gradient(90deg,#2a1250,#3d1a6e 50%,#2a1250);color:#e6cb8a;font:500 11px/1.2 Jost,system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;text-align:center}
+.rs-xm-strip i{font-style:normal;color:#b8924a;letter-spacing:0}
+.rs-xm-garland{height:7px;background:
+  radial-gradient(circle at 7px 3.5px,#e6cb8a 0 1.6px,transparent 2.2px) 0 0/22px 7px repeat-x,
+  radial-gradient(circle at 18px 3.5px,#b8924a 0 1.1px,transparent 1.7px) 0 0/22px 7px repeat-x;opacity:.85}
+.rs-xm-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}
+@media (max-width:600px){.rs-xm-strip{font-size:9.5px;letter-spacing:.16em;gap:8px;padding:6px 8px}}
+</style>
+<script>
+(function () {
+  if (Date.now() > Date.parse('2026-12-27T00:00:00+08:00')) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var skip = /#\/(cart|checkout|account)/;
+  function add() {
+    if (!document.body || document.querySelector('.rs-xm-strip')) return;
+    var s = document.createElement('div');
+    s.className = 'rs-xm-strip';
+    s.innerHTML = '<i>✦</i><span>The Christmas Edit · Gifts worth unwrapping</span><i>✦</i>';
+    document.body.insertBefore(s, document.body.firstChild);
+    var g = document.createElement('div');
+    g.className = 'rs-xm-garland';
+    s.after(g);
+    if (reduce) return;
+    var c = document.createElement('canvas');
+    c.className = 'rs-xm-snow';
+    document.body.appendChild(c);
+    var x = c.getContext('2d'), W = 0, H = 0, flakes = [], N = innerWidth < 700 ? 26 : 46;
+    function size() { W = c.width = innerWidth; H = c.height = innerHeight; }
+    size(); addEventListener('resize', size);
+    for (var i = 0; i < N; i++) flakes.push({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.2, v: .25 + Math.random() * .6, d: Math.random() * 6.28 });
+    function frame() {
+      if (!document.hidden && !skip.test(location.hash)) {
+        x.clearRect(0, 0, W, H);
+        for (var i = 0; i < flakes.length; i++) {
+          var f = flakes[i];
+          f.y += f.v; f.d += .01; f.x += Math.sin(f.d) * .35;
+          if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
+          x.beginPath(); x.arc(f.x, f.y, f.r, 0, 6.283);
+          x.fillStyle = 'rgba(230,203,138,' + (.35 + f.r / 6) + ')'; x.fill();
+        }
+      } else if (skip.test(location.hash)) x.clearRect(0, 0, W, H);
+      requestAnimationFrame(frame);
+    }
+    frame();
+  }
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script>
