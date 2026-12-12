@@ -104,7 +104,7 @@ export default {
     if (m && API[m[1]]) {
       // The public product list (no ?live / ?photos variations mixed up) is cached for its s-maxage (15 s).
       if (m[1] === "products" && request.method === "GET" && !url.searchParams.has("live")) {
-        const key = new Request(url.origin + path + (url.searchParams.has("photos") ? "?photos=1" : ""));
+        const key = new Request(url.origin + path + (url.searchParams.has("photos") ? "?photos=1" : url.searchParams.get("feed") === "google" ? "?feed=google" : ""));
         return cached(ctx, request, key, () => runApi("products", request, url, env), { fresh: 15e3, maxStale: 10 * 60e3 });
       }
       return runApi(m[1], request, url, env);

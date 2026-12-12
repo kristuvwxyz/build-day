@@ -41,6 +41,14 @@ export default async function handler(req, res) {
       if (kept && oh(kept) >= oh(list) * 2 / 3) out = out.slice(0, start) + JSON.stringify(kept) + out.slice(end);
     }
   } catch (e) { /* stock check failed: send the backend copy as is */ }
+  // ?feed=google: Google Merchant Center product feed (RSS 2.0), on-hand Sealed + Tester pieces in stock only.
+  if (req.query && req.query.feed === "google") {
+    const m = /RS_PRODUCTS\s*=\s*\[/.exec(out);
+    const list = (m && readArray(out, m.index + m[0].length - 1).list) || [];
+    res.setHeader("Content-Type", "application/xml; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=600, s-maxage=600");
+    return res.status(200).send(googleFeed(list));
+  }
   // A live listing always wins over an old sold-out copy with the same id (soldout.js); SOLDOUT is filtered whenever soldout.js sets it, even an old cached copy.
   if (!/json/.test(last.type)) out += ";" + DROP_SOLD_DUPES;
   res.setHeader("Content-Type", (/json/.test(last.type) ? "application/json" : "application/javascript") + "; charset=utf-8");
@@ -79,4 +87,35 @@ function readArray(body, start) {
     else if ((c === "]" || c === "}") && --depth === 0) return { list: JSON.parse(body.slice(start, i + 1)), end: i + 1 };
   }
   return { list: null, end: start };
+}
+
+// Google Merchant Center feed: https://os.regalspritz.com/api/products?feed=google (fetched daily by Google).
+// Only on-hand Sealed and Tester pieces that are not sold out (owner's choice, Dec 12 2026).
+const FEED_CONDS = new Set(["Sealed", "Tester"]);
+function googleFeed(list) {
+  const x = v => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const peso = n => Number(n).toFixed(2) + " PHP";
+  const items = list.filter(p => p && p.kind !== "preorder" && !p.soldOut && FEED_CONDS.has(p.cond) && Number(p.price) > 0 && p.imgs && p.imgs.length)
+    .map(p => {
+      const title = [p.brand, p.name, p.size, p.cond].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 150);
+      const desc = (p.desc && String(p.desc).trim()) ||
+        `${title}. 100% authentic, ${p.cond === "Tester" ? "tester bottle" : "brand new and sealed"}. On-hand at Regal Spritz PH, ships within 24 hours.`;
+      const was = Number(p.was) > Number(p.price) ? Number(p.was) : 0;
+      const gender = p.cat === "her" ? "female" : p.cat === "him" ? "male" : p.cat === "beauty" ? "" : "unisex";
+      return "<item>" +
+        `<g:id>${x(p.id)}</g:id><title>${x(title)}</title><description>${x(desc.slice(0, 4900))}</description>` +
+        `<link>https://www.regalspritz.com/p/${encodeURIComponent(p.id)}</link>` +
+        `<g:image_link>${x(p.imgs[0])}</g:image_link>` + p.imgs.slice(1, 10).map(u => `<g:additional_image_link>${x(u)}</g:additional_image_link>`).join("") +
+        `<g:availability>in_stock</g:availability>` +
+        (was ? `<g:price>${peso(was)}</g:price><g:sale_price>${peso(p.price)}</g:sale_price>` : `<g:price>${peso(p.price)}</g:price>`) +
+        `<g:condition>new</g:condition><g:brand>${x(p.brand || "Regal Spritz")}</g:brand><g:identifier_exists>no</g:identifier_exists>` +
+        (p.cat === "beauty" ? "" : `<g:google_product_category>479</g:google_product_category>`) +
+        (gender ? `<g:gender>${gender}</g:gender><g:age_group>adult</g:age_group>` : "") +
+        (p.size ? `<g:size>${x(p.size)}</g:size>` : "") +
+        `<g:custom_label_0>${x(p.cond)}</g:custom_label_0>` +
+        "</item>";
+    });
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel>' +
+    "<title>Regal Spritz PH</title><link>https://www.regalspritz.com/</link><description>On-hand sealed and tester fragrances</description>\n" +
+    items.join("\n") + "\n</channel></rss>\n";
 }
