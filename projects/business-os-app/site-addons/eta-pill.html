@@ -1,0 +1,8 @@
+<!--
+  Regal Spritz PH: the ETA tag on a product page shows only while an available pre-order option is picked
+  (K, 2026-12-15). It hides for on-hand and sold-out options.
+-->
+<style>
+.ps-g .ps-gh > span{display:none!important}
+.ps-g:has(.ps-opt.on:not(.off)) .ps-gh > span{display:inline-block!important}
+</style>
