@@ -1581,21 +1581,26 @@ async function remove(col, id) {
   else { S[col] = S[col].filter(r => r.id !== id); render(); }
 }
 const clean = r => { const { id, ...rest } = r; return rest; };
-async function adjustStock(productId, delta) {
+async function adjustStock(productId, delta, since) {
   const p = S.products.find(x => x.id === productId);
-  if (!p) return;
+  if (!p) return 0;
+  // K (Dec 15, 2026): the staff count wins. When staff set the qty by hand (stockSetAt) after this order was placed, a cancelled
+  // order's piece is NOT added back on top (it made sold-out items orderable again: Replica From The Garden went 0 → 1 → oversold).
+  if (delta > 0 && since && Number(p.stockSetAt) > since) return 0;
   // S-JEFF pre-orders (linked by sjeffKey): the sync (api/sjeff.js) sets qty = AVAILABLE − H every 30 min. A cancelled order's
   // piece is still on S-JEFF's sheet, so never give it back here (K, Dec 3, 2026). Taking off is still allowed for orders the
   // sync hasn't placed yet (guards the last piece until the next run); placed ones are filtered out in webStockSync.
-  if (p.kind === "preorder" && p.sjeffKey && delta > 0) return;
+  if (p.kind === "preorder" && p.sjeffKey && delta > 0) return 0;
   undoNote("products", productId); // before the local change below, so undo knows the old stock
   // Start from the newest number in the database (not this device's copy), so two sales at the same moment don't overwrite each other.
   let base = Number(p.stock) || 0;
   if (S.db) { try { const f = await wdb().collection("products").doc(productId).get(); const d = f && (f.exists === undefined || f.exists) && f.data ? f.data() : null; if (d && d.stock != null) base = Number(d.stock) || 0; } catch (e) {} }
-  const next = base + delta;
+  const next = Math.max(0, base + delta);   // K (Dec 15, 2026): stock never goes below 0
+  if (next === base) return 0;
   p.stock = next;
   // Stock changes from orders (sold, cancelled, restocked) go to regalspritz.com too, so sold-out items come off the site.
   await patch("products", productId, { stock: next, webSync: "pending" });
+  return next - base;   // what really moved (a take is cut short at 0, so a later give-back only returns what was taken)
 }
 
 /* Reserved stock: units in checked-out orders that haven't shipped yet.
@@ -1607,7 +1612,9 @@ function stockTake(items) { const m = {}; for (const i of items || []) if (i.pro
 // What this order took from stock (so cancelling puts back exactly that). Kept in step when items are edited or orders merged.
 const ordTaken = o => o.noStock ? {} : (o.stockTaken || stockTake(o.items));
 const mapAdd = (a, b, k = 1) => { const m = { ...a }; for (const [p, q] of Object.entries(b || {})) { m[p] = (m[p] || 0) + k * q; if (m[p] <= 0) delete m[p]; } return m; };
-async function applyStockMap(m, sign) { for (const [pid, q] of Object.entries(m || {})) if (q) await adjustStock(pid, sign * q); }
+async function applyStockMap(m, sign, since) { const got = {}; for (const [pid, q] of Object.entries(m || {})) if (q) { const d = Math.abs(await adjustStock(pid, sign * q, since) || 0); if (d) got[pid] = d; } return got; }
+// When an order took its stock (for the staff-count-wins rule in adjustStock).
+const ordTakenAt = o => Number(o.createdAt) || Date.parse(o.date || "") || 0;
 // Works out whether a status change cancels or un-cancels the order, and moves stock once either way.
 function stockTransition(o, nextPay, nextFul) {
   if (o.noStock) return null;
@@ -1736,7 +1743,7 @@ async function updateOrderCore(o, ch) {
   if (!o.web && "fulfillment" in upd) scheduleStatusSync();
   if (!by && upd.fulfillment && upd.fulfillment !== o.fulfillment) custMailStep(o, upd.fulfillment);
   else if (!by && upd.payment && VOIDPAY.has(upd.payment) && !VOIDPAY.has(o.payment)) custMailStep(o, "cancelled");
-  if (stockDelta) { if (o.stockTaken) await applyStockMap(o.stockTaken, stockDelta); else for (const i of o.items || []) if (i.productId) await adjustStock(i.productId, stockDelta * (Number(i.qty) || 0)); }
+  if (stockDelta) { const since = stockDelta > 0 ? ordTakenAt(o) : 0; if (o.stockTaken) { const got = await applyStockMap(o.stockTaken, stockDelta, since); if (stockDelta < 0) await patch("orders", o.id, { stockTaken: got }).catch(() => {}); } else for (const i of o.items || []) if (i.productId) await adjustStock(i.productId, stockDelta * (Number(i.qty) || 0), since); }
   // Cancelled = the order moves to Cancelled orders (Restore brings it back as To Confirm).
   if (upd.fulfillment === "cancelled" && o.fulfillment !== "cancelled") { const cur = S.orders.find(x => x.id === o.id) || Object.assign({}, o, upd);
     await archiveOrder(cur, "Cancelled", { archivedPrev: { payment: o.payment, fulfillment: o.fulfillment } }).catch(e => console.warn("auto-archive", e)); }
@@ -3403,7 +3410,7 @@ async function webStockSync() {
       let msg;
       if (!cancel && m.stock === "taken") {   // counted before pre-orders were: take its pre-order items now, once
         const add = {}; for (const i of o.items || []) { const p = webItemProduct(i); if (p && p.kind === "preorder" && !sjPlaced(o.ref, p) && !(m.stockMap || {})[p.id]) add[p.id] = (add[p.id] || 0) + (Number(i.qty) || 1); }
-        await applyStockMap(add, -1); const map = { ...(m.stockMap || {}) }; for (const [k, q] of Object.entries(add)) map[k] = (map[k] || 0) + q;
+        const gotA = await applyStockMap(add, -1); const map = { ...(m.stockMap || {}) }; for (const [k, q] of Object.entries(gotA)) map[k] = (map[k] || 0) + q;
         upd.stockMap = map; upd.poTaken = true; Object.assign(m, { stockMap: map });
         msg = Object.keys(add).length ? "pre-order qty taken off for " + Object.entries(add).map(([pid, q]) => q + "× " + ((S.products.find(x => x.id === pid) || {}).name || "item")).join(", ") : "";
         if (!msg) { await save("webmeta", webMetaId(o.ref), upd); continue; }
@@ -3414,12 +3421,12 @@ async function webStockSync() {
         const short = [];
         for (const [pid, q] of Object.entries(map)) { const p = S.products.find(x => x.id === pid); if (p && (Number(p.stock) || 0) < q) short.push(q + "× " + (p.name || "item") + " (had " + (Number(p.stock) || 0) + ")"); }
         for (const i of o.items || []) { const p = webItemProduct(i); if (p && p.kind === "preorder" && p.soldOut && !sjPlaced(o.ref, p)) short.push((p.name || "item") + " (pre-order sold out)"); }
-        await applyStockMap(map, -1);
-        upd.stock = "taken"; upd.stockMap = map; upd.stockMiss = miss; upd.poTaken = true;
+        const gotW = await applyStockMap(map, -1);
+        upd.stock = "taken"; upd.stockMap = gotW; upd.stockMiss = miss; upd.poTaken = true;
         if (short.length) { upd.oversold = short; toast("⚠️ " + o.ref + " has sold-out items: " + short.join(", ")); }
         msg = "stock taken off for " + (Object.keys(map).length ? Object.entries(map).map(([pid, q]) => q + "× " + ((S.products.find(x => x.id === pid) || {}).name || "item")).join(", ") : (o.items || []).length && !miss.length ? "no on-hand items (pre-order only)" : "nothing on hand") + (miss.length ? " · not found in Listings: " + miss.join(", ") : "") + (short.length ? " · ⚠️ OVERSOLD: " + short.join(", ") : "");
       } else {
-        await applyStockMap(m.stockMap || {}, 1);
+        await applyStockMap(m.stockMap || {}, 1, webOMs(o));
         upd.stock = "returned"; msg = (/refund/i.test(o.status || "") ? "order refunded" : "order cancelled") + " · stock returned";
       }
       for (const pid of Object.keys(upd.stock === "taken" ? upd.stockMap : m.stockMap || {})) await patch("products", pid, { webSync: "pending" });
@@ -5617,8 +5624,10 @@ function openOrderForm() {
     if (order.payment === "paid" && hasPreorder(order)) { order.payment = "partial"; S.dpNote = true; }
     const take = isCancelled(order.payment, fulfillment) ? {} : stockTake(items);
     order.stockTaken = take;
-    await save("orders", uid("o"), order);
-    await applyStockMap(take, -1);
+    const oid = uid("o");
+    await save("orders", oid, order);
+    const got = await applyStockMap(take, -1);
+    if (JSON.stringify(got) !== JSON.stringify(take)) await patch("orders", oid, { stockTaken: got }).catch(() => {});   // only what was really in stock
     const fresh = await buyerRecord(order, hit, S.mergeAns).catch(() => false); S.mergeAns = null;
     closeSheet(); toast(`Order #${fnum} saved. Inventory updated.${fresh ? " New buyer added to Customers." : ""}${S.dpNote ? " Pre-order → Partially paid (50% DP); set Fully paid when the balance is paid." : ""}`); S.dpNote = false;
     if (!isCancelled(order.payment, fulfillment)) { const nw = S.orders.find(x => x.num === fnum); if (nw) payViaStart(nw); }
@@ -7229,7 +7238,7 @@ function varRowHtml(v, main, isNew) {
     <td><input data-vf="price" class="money" inputmode="decimal" value="${moneyFmt(v.price)}" aria-label="SRP" style="width:82px"></td>
     <td><input data-vf="compareAt" class="money" inputmode="decimal" value="${Number(v.compareAt) ? moneyFmt(v.compareAt) : ""}" aria-label="Compare-at price" style="width:82px"></td>
     <td><input data-vf="cost" class="money" inputmode="decimal" value="${Number(v.cost) ? moneyFmt(v.cost) : ""}" aria-label="Cost" style="width:82px"></td>
-    <td><input data-vf="stock" data-orig="${Number(v.stock) || 0}" type="number" step="1" value="${Number(v.stock) || 0}" aria-label="Stock" style="width:58px"></td>
+    <td><input data-vf="stock" data-orig="${Number(v.stock) || 0}" type="number" step="1" min="0" value="${Math.max(0, Number(v.stock) || 0)}" aria-label="Stock" style="width:58px"></td>
     <td class="num var-cmt">${(() => { const rows = isNew ? [] : committedOrders(v), n = rows.reduce((a, r) => a + r.q, 0);
       return n ? `<button type="button" class="linkish num" data-commitpop="${esc(v.id)}" title="See the orders holding these" style="font-weight:700">${n}</button>` : `<span style="color:var(--muted)">0</span>`; })()}</td>
     <td>${supSelect(`data-vf="supplier" aria-label="Supplier" style="min-width:96px"${v.kind === "preorder" ? "" : " disabled title=\"On hand: no supplier\""}`, v.kind === "preorder" ? v.supplier : "")}</td>
@@ -7302,7 +7311,7 @@ function varRowsRead() {
   return [...document.querySelectorAll("#var-rows tr[data-var]")].map(tr => { const g = k => (tr.querySelector(`[data-vf="${k}"]`) || {}).value || "";
     const kind = g("kind") === "preorder" ? "preorder" : "onhand";
     return { id: tr.dataset.var, isNew: !!tr.dataset.new, del: !!tr.dataset.del, img: g("img"), f: { size: g("size").trim(), ptype: g("ptype"), kind, eta: kind === "preorder" ? g("eta") : "", price: varNum(g("price")), compareAt: varNum(g("compareAt")), cost: varNum(g("cost")), stock: Math.round(Number(g("stock")) || 0), supplier: kind === "preorder" ? g("supplier").toUpperCase().replace(/\s+/g, "") : "", badges: [...tr.querySelectorAll(".vb:checked")].map(x => x.value), isNew: !!tr.querySelector('.vb[value="New arrival"]:checked') }, so: tr.querySelector('[data-vf="stock"]') }; })
-    .map(r => { const so = r.so; delete r.so; if (so && so.dataset.orig !== undefined && !r.isNew && Number(so.dataset.orig) === r.f.stock) delete r.f.stock; return r; });   // stock untouched: leave it alone, so a sale made meanwhile isn't undone
+    .map(r => { const so = r.so; delete r.so; if (so && so.dataset.orig !== undefined && !r.isNew && Number(so.dataset.orig) === r.f.stock) delete r.f.stock; else if ("stock" in r.f) { r.f.stock = Math.max(0, r.f.stock); r.f.stockSetAt = Date.now(); r.f.stockSetVal = r.f.stock; } return r; });   // stock untouched: leave it alone, so a sale made meanwhile isn't undone
 }
 // Saves the other options of the scent: the listing's shared details (name, notes, badges…) plus each row; adds new variations.
 async function varsSave(p, data, vrows, main) {
@@ -7346,7 +7355,7 @@ function openProductForm(id, preset = {}) {
       <div class="field"><label for="p-cost">Cost per unit (₱)</label><input id="p-cost" class="money" inputmode="decimal" value="${moneyFmt(p.cost)}"></div>
     </div>`}
     <div class="row">
-      ${id ? "" : `<div class="field"><label for="p-stock">Units in stock <span style="font-weight:400">(free to sell)</span></label><input id="p-stock" type="number" step="1" value="${p.stock ?? 0}">${id && reservedOf(p) ? `<small style="color:var(--muted)">+ ${reservedOf(p)} reserved in checked-out orders · ${(Number(p.stock) || 0) + reservedOf(p)} on hand</small>` : ""}</div>`}
+      ${id ? "" : `<div class="field"><label for="p-stock">Units in stock <span style="font-weight:400">(free to sell)</span></label><input id="p-stock" type="number" step="1" min="0" value="${p.stock ?? 0}">${id && reservedOf(p) ? `<small style="color:var(--muted)">+ ${reservedOf(p)} reserved in checked-out orders · ${(Number(p.stock) || 0) + reservedOf(p)} on hand</small>` : ""}</div>`}
       <div class="field"><label for="p-reorder">Low-stock alert at</label><input id="p-reorder" type="number" min="0" step="1" value="${p.reorder ?? 1}"></div>
     </div>
     <div class="row">
@@ -7383,7 +7392,7 @@ function openProductForm(id, preset = {}) {
     if (!val("p-name")) return sheetError("Give the product a name.");
     const bc = val("p-barcode");
     if (bc && S.products.some(x => x.id !== id && String(x.barcode || "") === bc)) return sheetError("Another product already has that barcode.");
-    const data = { ...(id ? clean(p) : {}), name: shortConc(val("p-name")), brand: val("p-brand"), size: val("p-size"), ptype: id ? p.ptype || "" : val("p-type"), sku: val("p-sku"), barcode: bc, category: id ? p.category || "" : val("p-cat"), gender: (id ? p.category : val("p-cat")) === "arabian" ? val("p-gender") : (p.gender || ""), price: numv("p-price"), compareAt: numv("p-compare"), cost: numv("p-cost"), stock: Math.round(numv("p-stock")), reorder: Math.round(numv("p-reorder")), status: id ? p.status || "active" : "active", kind: id ? (p.kind === "preorder" ? "preorder" : "onhand") : val("p-kind"), eta: id ? p.eta || "" : val("p-eta"), badges: [...document.querySelectorAll(".p-badge:checked")].map(x => x.value), isNew: !!document.querySelector('.p-badge[value="New arrival"]:checked'), notes: Object.fromEntries([["top", "p-ntop"], ["heart", "p-nheart"], ["base", "p-nbase"]].map(([k, f]) => [k, val(f).split(",").map(x => x.trim()).filter(Boolean)]).filter(x => x[1].length)), accords: val("p-acc").split(",").map(x => x.trim()).filter(Boolean), fragrantica: val("p-frag"), description: val("p-desc"), url: (() => { const v = webUrl0({ url: val("p-url") }); return id && (v === webProdUrl(p) || !v) ? "" : v; })(), batch: val("p-batch"), supplier: val("p-supplier").toUpperCase().replace(/\s+/g, ""), photo: pgalGet()[0] || "", imgs: pgalGet().filter(u => !String(u).startsWith("data:")), webSync: "pending", editedAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "" };
+    const data = { ...(id ? clean(p) : {}), name: shortConc(val("p-name")), brand: val("p-brand"), size: val("p-size"), ptype: id ? p.ptype || "" : val("p-type"), sku: val("p-sku"), barcode: bc, category: id ? p.category || "" : val("p-cat"), gender: (id ? p.category : val("p-cat")) === "arabian" ? val("p-gender") : (p.gender || ""), price: numv("p-price"), compareAt: numv("p-compare"), cost: numv("p-cost"), stock: Math.max(0, Math.round(numv("p-stock"))), reorder: Math.round(numv("p-reorder")), status: id ? p.status || "active" : "active", kind: id ? (p.kind === "preorder" ? "preorder" : "onhand") : val("p-kind"), eta: id ? p.eta || "" : val("p-eta"), badges: [...document.querySelectorAll(".p-badge:checked")].map(x => x.value), isNew: !!document.querySelector('.p-badge[value="New arrival"]:checked'), notes: Object.fromEntries([["top", "p-ntop"], ["heart", "p-nheart"], ["base", "p-nbase"]].map(([k, f]) => [k, val(f).split(",").map(x => x.trim()).filter(Boolean)]).filter(x => x[1].length)), accords: val("p-acc").split(",").map(x => x.trim()).filter(Boolean), fragrantica: val("p-frag"), description: val("p-desc"), url: (() => { const v = webUrl0({ url: val("p-url") }); return id && (v === webProdUrl(p) || !v) ? "" : v; })(), batch: val("p-batch"), supplier: val("p-supplier").toUpperCase().replace(/\s+/g, ""), photo: pgalGet()[0] || "", imgs: pgalGet().filter(u => !String(u).startsWith("data:")), webSync: "pending", editedAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "" };
     // Fields that are edited in the Listings table aren't in Edit listing: keep them as they are.
     const live = (id && S.products.find(x => x.id === id)) || p;   // newest copy, not the one from when the form was opened (a sale may have changed the stock since)
     if (id) for (const k of ["size", "price", "compareAt", "cost", "stock"]) { if (k in live) data[k] = live[k]; else delete data[k]; }
@@ -7473,7 +7482,7 @@ function viewListings() {
         price: () => `<td class="r num nowrap pcell">${can ? `<span class="pbox"><span>₱</span><input class="lcell num money" inputmode="decimal" data-lset="price" data-id="${p.id}" value="${moneyFmt(p.price)}" placeholder="SRP" aria-label="SRP"></span>` : peso(p.price)}</td>`,
         compare: () => `<td class="r num nowrap pcell">${can ? `<span class="pbox"><span>₱</span><input class="lcell num money" inputmode="decimal" data-lset="compareAt" data-id="${p.id}" value="${Number(p.compareAt) ? moneyFmt(p.compareAt) : ""}" placeholder="Compare" aria-label="Compare-at price"></span>` : p.compareAt ? peso(p.compareAt) : "–"}</td>`,
         cost: () => `<td class="r num nowrap pcell">${can ? `<span class="pbox"><span>₱</span><input class="lcell num money" inputmode="decimal" data-lset="cost" data-id="${p.id}" value="${Number(p.cost) ? moneyFmt(p.cost) : ""}" placeholder="Cost" aria-label="Cost"></span>` : p.cost ? peso(p.cost) : "–"}</td>`,
-        stock: () => `<td class="r num nowrap">${can ? `<input class="lcell num" type="number" step="1" data-lset="stock" data-id="${p.id}" value="${Number(p.stock) || 0}" aria-label="Units in stock" style="width:62px;text-align:right;${out ? "color:var(--bad)" : ""}">` : `<span style="color:${out ? "var(--bad)" : "inherit"}">${Number(p.stock) || 0}</span>`}</td>`,
+        stock: () => `<td class="r num nowrap">${can ? `<input class="lcell num" type="number" step="1" data-lset="stock" data-id="${p.id}" min="0" value="${Math.max(0, Number(p.stock) || 0)}" aria-label="Units in stock" style="width:62px;text-align:right;${out ? "color:var(--bad)" : ""}">` : `<span style="color:${out ? "var(--bad)" : "inherit"}">${Number(p.stock) || 0}</span>`}</td>`,
         committed: () => `<td class="r num nowrap">${(() => { const c = committedOf(p); return c ? `<button type="button" class="linkish num" data-commit="${p.id}" title="See the orders holding these" style="font-weight:700">${c}</button>` : `<span style="color:var(--muted)">0</span>`; })()}</td>`,
         status: () => `<td>${can ? `<select class="status st-${(p.status || "active") === "active" ? "green" : (p.status === "hidden" ? "red" : "grey")}" data-lset="status" data-id="${p.id}" aria-label="Status">${Object.entries(LIST_STATUS).map(([k, st]) => `<option value="${k}" ${(p.status || "active") === k ? "selected" : ""}>${k === "hidden" ? "Inactive" : st.name}</option>`).join("")}</select>` : esc((LIST_STATUS[p.status || "active"] || {}).name)}</td>`,
         web: () => `<td class="nowrap">${p.webSync === "pending" ? `<span class="chip info">Sending…</span>` : onSite(p) ? `<a class="site-link" href="${esc(webUrl(p))}" target="_blank" rel="noopener" title="Open this product on regalspritz.com">View on site ↗</a>` : `<span style="color:var(--muted);font-size:12px">Not on site</span>`}</td>`
@@ -7810,8 +7819,8 @@ function openRestock(id) {
     <div class="sheet-foot"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn primary" type="submit">Add to stock</button></div>`,
   async () => {
     const q = Math.round(numv("r-qty")); if (q <= 0) return sheetError("Enter how many units arrived.");
-    const next = (Number(p.stock) || 0) + q;
-    await patch("products", id, { stock: next, batch: val("r-batch"), expiry: val("r-exp") });
+    const next = Math.max(0, Number(p.stock) || 0) + q;
+    await patch("products", id, { stock: next, stockSetAt: Date.now(), stockSetVal: next, batch: val("r-batch"), expiry: val("r-exp") });
     closeSheet(); toast(`Added ${q}. ${p.name} now has ${next}.`);
   });
 }
@@ -10274,6 +10283,7 @@ async function listSet(t, quiet) {
   const pr = S.products.find(x => x.id === t.dataset.id); if (!pr) return false; const f = t.dataset.lset;
   let v = t.value.trim(); if (t.classList.contains("money")) v = v.replace(/,/g, "");
   if (f === "price" || f === "stock") { if (v === "" || isNaN(Number(v))) { t.value = pr[f] ?? ""; toast("Enter a number."); return false; } v = f === "stock" ? Math.round(Number(v)) : Number(v); }
+  if (f === "stock" && v < 0) { t.value = Math.max(0, Number(pr.stock) || 0); toast("Stock can't be below 0."); return false; }
   if (f === "compareAt" || f === "cost") { if (v !== "" && isNaN(Number(v))) { t.value = pr[f] ?? ""; toast("Enter a number."); return false; } v = v === "" ? null : Number(v); }
   if (f === "kind") { const u = kindUpd(v); if (u.kind === (pr.kind === "preorder" ? "preorder" : "onhand") && !!u.soldOut === !!pr.soldOut) return false;
     await patch("products", pr.id, { ...u, webSync: "pending", editedAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "", log: logAdd(pr, [`changed availability to ${KIND_LAB[v]}`]) });
@@ -10285,7 +10295,7 @@ async function listSet(t, quiet) {
   // K (Oct 12, 2026): a pre-order's qty is what the supplier has: 0 = Sold out (pre-order), more than 0 = orderable again.
   const po = f === "stock" && pr.kind === "preorder" ? (v <= 0 ? (pr.soldOut ? {} : { soldOut: true }) : (pr.soldOut ? { soldOut: false } : {})) : {};
   const poMsg = "soldOut" in po ? (po.soldOut ? " (now Sold out)" : " (orderable again)") : "";
-  await patch("products", pr.id, { [f]: v, ...po, ...(f === "cost" || f === "barcode" ? {} : { webSync: "pending" }), editedAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "", log: logAdd(pr, [`changed ${lab} to ${shown}${poMsg}`]) });
+  await patch("products", pr.id, { [f]: v, ...po, ...(f === "stock" ? { stockSetAt: Date.now(), stockSetVal: v } : {}), ...(f === "cost" || f === "barcode" ? {} : { webSync: "pending" }), editedAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "", log: logAdd(pr, [`changed ${lab} to ${shown}${poMsg}`]) });
   if (!quiet) toast(`${pr.name}: ${lab} → ${shown}${poMsg}`); if (!S.db && !quiet) render(); return true;
 }
 

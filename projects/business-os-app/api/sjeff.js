@@ -122,7 +122,10 @@ export default async function handler(req, res) {
   const prodSet = [];
   // Pre-orders only: an on-hand listing's qty is our own count (the Nov 25 run zeroed Autumn Vibes / Precious Oud by mistake).
   for (const p of products) { if (!p.sjeffKey || (p.status || "active") !== "active" || p.kind !== "preorder") continue;
-    const r = rowOf(p), free = r ? Math.max(0, (Number(r.avail) || 0) - (Number(r.H) || 0) - (addH.get(rowKey(r)) || 0)) : 0;
+    const r = rowOf(p), sheetFree = r ? Math.max(0, (Number(r.avail) || 0) - (Number(r.H) || 0) - (addH.get(rowKey(r)) || 0)) : 0;
+    // K (Dec 15, 2026): when staff set a pre-order to 0 by hand (stockSetVal 0), it stays 0 even if S-JEFF's sheet still shows some.
+    // Staff typing a number above 0 again hands the qty back to the sheet.
+    const free = p.stockSetAt && Number(p.stockSetVal) === 0 ? 0 : sheetFree;
     if (Number(p.stock) !== free || (p.kind === "preorder" && !!p.soldOut !== (free === 0))) prodSet.push({ id: p.id, set: { stock: free, ...(p.kind === "preorder" ? { soldOut: free === 0 } : {}) }, from: p.stock }); }
 
   // 2. Status flow (K, Nov 26, 2026): placed on the sheet → FWD; S-JEFF confirmed (moved to Orders F) →
