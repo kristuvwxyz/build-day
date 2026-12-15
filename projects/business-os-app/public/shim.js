@@ -120,6 +120,7 @@
   const ready = (async () => {
     const cfg = await fetch("/api/config").then(r => r.json());
     if (!cfg.url || !cfg.anonKey) throw new Error("App isn't set up yet: add SUPABASE_URL and SUPABASE_ANON_KEY in Vercel.");
+    if (!window.supabase) throw new Error("Couldn't load the sign-in part of RS OS. Check the internet, then tap Refresh.");
     const sb = window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
     let { data: { session } } = await sb.auth.getSession();
     if (!session) { await new Promise(r => (document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", r) : r())); session = await loginScreen(sb); }
