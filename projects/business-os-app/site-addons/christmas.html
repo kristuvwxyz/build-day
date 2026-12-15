@@ -1,16 +1,17 @@
 <!--
-  Regal Spritz PH: subtle luxury Christmas look (K, 2026-12-12).
-  Soft gold snow, a slim "Christmas Edit" strip, a fine gold garland under the menu.
-  Switches itself off after Dec 26, 2026 (Manila time). Skipped on cart / checkout / account pages.
+  Regal Spritz PH: quiet Christmas look (K, 2026-12-12; revised after "too much banner").
+  No new banners and no new text: the existing top strip turns Christmas green (the clearance strip is already red),
+  a fine green + red berry garland sits under it, and soft gold snow falls.
+  Switches itself off after Dec 26, 2026 (Manila time). Snow skipped on cart / checkout / account.
 -->
 <style>
-.rs-xm-strip{position:relative;z-index:50;display:flex;align-items:center;justify-content:center;gap:14px;padding:7px 12px;background:linear-gradient(90deg,#2a1250,#3d1a6e 50%,#2a1250);color:#e6cb8a;font:500 11px/1.2 Jost,system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;text-align:center}
-.rs-xm-strip i{font-style:normal;color:#b8924a;letter-spacing:0}
-.rs-xm-garland{height:7px;background:
-  radial-gradient(circle at 7px 3.5px,#e6cb8a 0 1.6px,transparent 2.2px) 0 0/22px 7px repeat-x,
-  radial-gradient(circle at 18px 3.5px,#b8924a 0 1.1px,transparent 1.7px) 0 0/22px 7px repeat-x;opacity:.85}
+.ribbon-bar{background:linear-gradient(90deg,#0f3326,#17523b 50%,#0f3326)!important}
+.rs-xm-garland{position:relative;z-index:50;height:10px;background:
+  radial-gradient(circle at 6px 5px,#1c6b4a 0 2.5px,transparent 3.1px) 0 0/32px 10px repeat-x,
+  radial-gradient(circle at 16px 5px,#2c8a5f 0 1.9px,transparent 2.5px) 0 0/32px 10px repeat-x,
+  radial-gradient(circle at 26px 5px,#b3202f 0 2.5px,transparent 3.1px) 0 0/32px 10px repeat-x,
+  linear-gradient(#0f3326,#0f3326) 0 0/100% 1px no-repeat}
 .rs-xm-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}
-@media (max-width:600px){.rs-xm-strip{font-size:9.5px;letter-spacing:.16em;gap:8px;padding:6px 8px}}
 </style>
 <script>
 (function () {
@@ -18,15 +19,12 @@
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var skip = /#\/(cart|checkout|account)/;
   function add() {
-    if (!document.body || document.querySelector('.rs-xm-strip')) return;
-    var s = document.createElement('div');
-    s.className = 'rs-xm-strip';
-    s.innerHTML = '<i>✦</i><span>The Christmas Edit · Gifts worth unwrapping</span><i>✦</i>';
-    document.body.insertBefore(s, document.body.firstChild);
+    var bar = document.querySelector('.ribbon-bar');
+    if (!bar || document.querySelector('.rs-xm-garland')) return;
     var g = document.createElement('div');
     g.className = 'rs-xm-garland';
-    s.after(g);
-    if (reduce) return;
+    bar.after(g);
+    if (reduce || document.querySelector('.rs-xm-snow')) return;
     var c = document.createElement('canvas');
     c.className = 'rs-xm-snow';
     document.body.appendChild(c);
@@ -49,6 +47,9 @@
     }
     frame();
   }
-  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+  var q = 0;
+  function soon() { if (!q) q = setTimeout(function () { q = 0; add(); }, 200); }
+  function start() { add(); new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
 </script>
