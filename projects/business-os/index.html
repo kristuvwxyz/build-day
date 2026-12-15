@@ -9530,14 +9530,32 @@ function payPeriod(month = S.pay.month, half = S.pay.half) {
   return { start: d(from), end: d(to), key: `${month}-${half === 0 ? "M" : half === 1 ? "A" : "B"}`, label };
 }
 // No overtime pay (K, 2026-10-08), so there's no Overtime line on payslips.
-const ADD_FIELDS = [["holidayPay", "Holiday pay"], ["allowance", "Allowance"], ["incentives", "Incentives / commission"], ["otherAdd", "Other additions"]];
+const ADD_FIELDS = [["holidayPay", "Holiday pay"], ["allowance", "Allowance"], ["incentives", "Incentives / bonus"], ["otherAdd", "Other additions"]];
+// Commission (K, Dec 15, 2026): every item shipped in the pay period (RS OS + website orders) × a rate per department.
+// Sales ₱3.50 · Admin ₱2 · Finance ₱2 · K (owner) ₱20. Added automatically to the payslip (Additions).
+const COMM_RATE = { SALES: 3.5, ADMIN: 2, FINANCE: 2, OWNER: 20 };
+const isOwnerMember = m => { const own = ownerMember(); return !!own && !!m && own.id === m.id; };
+const commRate = m => { const c = { ...COMM_RATE, ...(payCfg().commission || {}) }; return Number(isOwnerMember(m) ? c.OWNER : c[m.department]) || 0; };
+let shipMemo = { k: "", n: 0 };
+function itemsShipped(start, end) {
+  const k = start + "|" + end + "|" + S.orders.length + "|" + (S.web.loaded ? S.web.orders.length : -1) + "|" + Math.floor(Date.now() / 30000);
+  if (shipMemo.k === k) return shipMemo.n;
+  const from = new Date(start + "T00:00:00+08:00").getTime(), to = new Date(end + "T23:59:59.999+08:00").getTime();
+  const qty = o => (o.items || []).reduce((a, i) => a + (Number(i.qty) || 0), 0), inP = t => t && t >= from && t <= to;
+  let n = 0;
+  for (const o of S.orders) if (!o.web && inP(o.fulfilledAt) && !isVoid(o)) n += qty(o);
+  for (const o of webAsOrders()) if (inP(o.shippedAt) && !isVoid(o)) n += qty(o);
+  shipMemo = { k, n }; return n;
+}
 const DED_FIELDS = [["cashAdvance", "Cash advance"], ["sss", "SSS"], ["philhealth", "PhilHealth"], ["pagibig", "Pag-IBIG"], ["otherDed", "Other deductions"]];
 function payCalc(m, per) {
   const cfg = payCfg(), rate = rateOf(m), rec = S.payroll.find(r => r.id === per.key + "_" + m.id) || {};
   const days = []; let worked = 0, late = 0, lateMin = 0, leave = 0, absent = 0, hol = 0, hours = 0;
+  const ownerPay = isOwnerMember(m);
   for (let t = new Date(per.start + "T12:00:00+08:00").getTime(); dstr(t) <= per.end; t += 864e5) {
     const d = mDate(t); if (d > mToday()) break;
     const st = attStatus(d, m.id), r = attRec(d, m.id);
+    if (st === "flex" && ownerPay && (attCfg().workdays || []).includes(new Date(d + "T12:00:00+08:00").getDay())) worked++;   // K (Dec 15, 2026): owner is never absent; every work day is paid
     if (st === "present" || st === "late") { worked++; hours += hoursOf(r); if (st === "late") { late++; lateMin += Math.max(0, mMinutes(r.in) - shiftStart(d, m.id)); } }
     if (st === "leave" || st === "sick") leave++;
     if (st === "absent") absent++;
@@ -9547,11 +9565,13 @@ function payCalc(m, per) {
   const paidDays = (rec.daysOverride !== undefined && rec.daysOverride !== "" ? Number(rec.daysOverride) : worked + (cfg.paidLeave ? leave : 0) + (cfg.paidHoliday ? hol : 0));
   const basic = paidDays * rate;
   const lateDed = cfg.deductLate ? Math.round(lateMin * rate / 8 / 60 * 100) / 100 : 0;
-  const adds = ADD_FIELDS.reduce((a, [k]) => a + (Number(rec[k]) || 0), 0);
+  const cr = commRate(m), cEnd = m.ended && m.ended < per.end ? m.ended : per.end, commItems = cr ? itemsShipped(per.start, cEnd) : 0;
+  const comm = { items: commItems, rate: cr, amt: Math.round(commItems * cr * 100) / 100 };
+  const adds = ADD_FIELDS.reduce((a, [k]) => a + (Number(rec[k]) || 0), 0) + comm.amt;
   const deds = DED_FIELDS.reduce((a, [k]) => a + (Number(rec[k]) || 0), 0) + lateDed;
-  const out = { m, rec, rate, worked, late, lateMin, leave, absent, hol, hours, paidDays, basic, lateDed, adds, deds, net: basic + adds - deds, days, status: rec.status || "draft" };
+  const out = { m, rec, comm, rate, worked, late, lateMin, leave, absent, hol, hours, paidDays, basic, lateDed, adds, deds, net: basic + adds - deds, days, status: rec.status || "draft" };
   // A payslip marked Paid keeps the numbers it was paid with, even if attendance is edited later.
-  if (rec.status === "paid" && rec.snapshot) { const z = rec.snapshot; Object.assign(out, { rate: z.rate, paidDays: z.paidDays, basic: z.basic, adds: z.adds, deds: z.deds, net: z.net }); }
+  if (rec.status === "paid" && rec.snapshot) { const z = rec.snapshot; Object.assign(out, { rate: z.rate, paidDays: z.paidDays, basic: z.basic, adds: z.adds, deds: z.deds, net: z.net, ...(z.comm ? { comm: z.comm } : {}) }); }
   return out;
 }
 const PAY_STATUS = { draft: { name: "Draft", cls: "" }, approved: { name: "Approved", cls: "info" }, paid: { name: "Paid", cls: "good" } };
@@ -9629,7 +9649,7 @@ function payslipText(c, per) {
   const L = [`REGAL SPRITZ PAYSLIP`, `${c.m.name}${c.m.idNumber ? " (ID " + c.m.idNumber + ")" : ""}`, `${positionOf(c.m)} · Pay period ${per.label}`, ``,
     `Days worked: ${c.paidDays} × ${peso2(c.rate)} = ${peso2(c.basic)}`, `Late: ${c.late} day(s), ${c.lateMin} min · Leave: ${c.leave} · Absent: ${c.absent}`];
   const adds = ADD_FIELDS.filter(([k]) => Number(c.rec[k])); const deds = DED_FIELDS.filter(([k]) => Number(c.rec[k]));
-  if (adds.length) { L.push("", "ADDITIONS"); adds.forEach(([k, n]) => L.push(`${n}: ${peso2(c.rec[k])}`)); }
+  if (adds.length || c.comm.amt) { L.push("", "ADDITIONS"); if (c.comm.amt) L.push(`Commission (${c.comm.items} items shipped × ${peso2(c.comm.rate)}): ${peso2(c.comm.amt)}`); adds.forEach(([k, n]) => L.push(`${n}: ${peso2(c.rec[k])}`)); }
   if (deds.length || c.lateDed) { L.push("", "DEDUCTIONS"); if (c.lateDed) L.push(`Late (${c.lateMin} min): ${peso2(c.lateDed)}`); deds.forEach(([k, n]) => L.push(`${n}: ${peso2(c.rec[k])}`)); }
   L.push("", `NET PAY: ${peso2(c.net)}`);
   if (c.rec.notes) L.push("", "Notes: " + c.rec.notes);
@@ -9637,7 +9657,7 @@ function payslipText(c, per) {
 }
 function payslipHTML(c, per) {
   const e = esc, row = (n, v) => `<tr><td>${n}</td><td class="r">${v}</td></tr>`;
-  const rowsA = ADD_FIELDS.filter(([k]) => Number(c.rec[k])).map(([k, n]) => row(n, peso2(c.rec[k]))).join("");
+  const rowsA = (c.comm.amt ? row(`Commission<br><span style="font-size:11.5px;color:#6E636D">${c.comm.items} item${c.comm.items === 1 ? "" : "s"} shipped × ${peso2(c.comm.rate)}</span>`, peso2(c.comm.amt)) : "") + ADD_FIELDS.filter(([k]) => Number(c.rec[k])).map(([k, n]) => row(n, peso2(c.rec[k]))).join("");
   const rowsD = (c.lateDed ? row(`Late (${c.lateMin} min)`, peso2(c.lateDed)) : "") + DED_FIELDS.filter(([k]) => Number(c.rec[k])).map(([k, n]) => row(n, peso2(c.rec[k]))).join("");
   const gross = c.basic + c.adds;
   const css = `*{box-sizing:border-box}body{margin:0;background:#F4F0F6;font-family:'Helvetica Neue',Arial,sans-serif;color:#231A23}.page{max-width:720px;margin:24px auto;background:#fff;border:1px solid #E2DCE2;border-radius:12px;overflow:hidden}.hd{background:#3D1A6E;color:#fff;padding:26px 32px;border-bottom:4px solid #B8913A;display:flex;justify-content:space-between;align-items:flex-end}.hd h1{margin:0;font-family:Georgia,'Cormorant Garamond',serif;font-weight:400;font-size:28px;letter-spacing:.04em}.hd .sub{font-size:11px;letter-spacing:.25em;text-transform:uppercase;color:#E6CB8A;margin-top:4px}.hd .per{text-align:right;font-size:13px;color:#E8DFF3}.hd .per b{display:block;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#E6CB8A;margin-bottom:3px}.bd{padding:24px 32px 30px}.emp{display:flex;gap:24px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid #E2DCE2}.emp div{min-width:140px}.emp small{display:block;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#6E636D}.emp b{font-size:15px}.cols{display:flex;gap:24px;margin-top:20px}.col{flex:1}h2{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#A9814A;margin:0 0 6px;padding-bottom:6px;border-bottom:2px solid #B8913A}table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;border-bottom:1px solid #EEE9EE;font-size:13.5px;text-align:left;vertical-align:top}th{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#6E636D}.r{text-align:right;white-space:nowrap}.tot td{border-bottom:0;font-weight:700;border-top:1px solid #231A23}.net{margin:22px 0 4px;background:#3D1A6E;color:#fff;border-radius:10px;padding:16px 22px;display:flex;justify-content:space-between;align-items:center;border-left:6px solid #B8913A}.net span{font-size:11px;letter-spacing:.25em;text-transform:uppercase;color:#E6CB8A}.net b{font-family:Georgia,serif;font-size:28px;font-weight:400}.stats{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}.stat{flex:1;min-width:90px;background:#FBF8F2;border:1px solid #EADFC8;border-radius:8px;padding:10px;text-align:center}.stat b{display:block;font-size:18px;color:#3D1A6E}.stat small{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#6E636D}.note{margin-top:16px;font-size:13px;color:#6E636D}.sig{display:flex;gap:40px;margin-top:44px}.sig div{flex:1;border-top:1px solid #231A23;padding-top:6px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#6E636D}.ft{text-align:center;font-size:11px;color:#6E636D;padding:14px;background:#FBF8F2;border-top:1px solid #EADFC8}.att{page-break-before:auto;margin-top:24px}@media(max-width:560px){.cols{flex-direction:column}.hd{flex-direction:column;align-items:flex-start;gap:10px}.hd .per{text-align:left}}@media print{body{background:#fff}.page{border:0;margin:0;max-width:none}.hd,.net{-webkit-print-color-adjust:exact;print-color-adjust:exact}}`;
@@ -9667,6 +9687,8 @@ function openPayslip(mid) {
       <div class="li"><span>Late</span><span class="num">${c.late} day${c.late === 1 ? "" : "s"} · ${c.lateMin} min</span></div>
       <div class="li"><span>Leave · Absent · Holiday</span><span class="num">${c.leave} · ${c.absent} · ${c.hol}</span></div>
       <div class="li"><span>Hours logged</span><span class="num">${fmtHours(c.hours)}</span></div>
+      ${c.comm.rate ? `<div class="li"><span>Commission (automatic): ${c.comm.items} items shipped × ${peso2(c.comm.rate)}${S.web.loaded ? "" : " · website orders still loading"}</span><span class="num">${peso2(c.comm.amt)}</span></div>` : ""}
+      ${isOwnerMember(m) ? `<div class="li"><span>Owner: every work day is paid (never absent)</span><span></span></div>` : ""}
     </div>
     <div class="row">
       <div class="field"><label for="ps-days">Paid days (blank = automatic: ${c.worked + (payCfg().paidLeave ? c.leave : 0) + (payCfg().paidHoliday ? c.hol : 0)})</label><input id="ps-days" type="number" min="0" step="0.5" value="${c.rec.daysOverride ?? ""}" ${ro ? "disabled" : ""}></div>
@@ -9692,7 +9714,7 @@ function openPayslip(mid) {
     [...ADD_FIELDS, ...DED_FIELDS].forEach(([k]) => data[k] = numv("ps-" + k));
     await save("payroll", per.key + "_" + mid, data);
     const after = payCalc(m, per);
-    if (data.status === "paid") await patch("payroll", per.key + "_" + mid, { snapshot: { rate: after.rate, paidDays: after.paidDays, basic: after.basic, adds: after.adds, deds: after.deds, net: after.net, at: Date.now() } });
+    if (data.status === "paid") await patch("payroll", per.key + "_" + mid, { snapshot: { rate: after.rate, paidDays: after.paidDays, basic: after.basic, comm: after.comm, adds: after.adds, deds: after.deds, net: after.net, at: Date.now() } });
     openPayslip(mid); toast("Payslip saved.");
   });
 }
@@ -9722,7 +9744,7 @@ async function exportCol(col) {
     for (let i = 1; i <= dim; i++) { const d = `${S.att.month}-${String(i).padStart(2, "0")}`; if (d > mToday()) break; for (const m of activeTeam()) { const r = attRec(d, m.id); rows.push([d, m.name, (dept(m.department) || {}).name || "", astat(attStatus(d, m.id)).name, mTime(r && r.in), mTime(r && r.out), Math.round(hoursOf(r) * 100) / 100, r && r.note || ""]); } }
   }
   if (col === "team") rows = [["ID Number", "Nickname", "Full Name", "Phone", "Email", "Address", "Department", "Date Started", "Emergency contact", "Emergency relationship", "Emergency phone", "Status"], ...S.team.map(m => [m.idNumber, m.nickname, m.name, m.phone || m.contact, m.email, m.address, m.role || (dept(m.department) || {}).name || "", m.started, (m.emergency || {}).name || "", (m.emergency || {}).relation || "", (m.emergency || {}).phone || "", m.status === "inactive" ? "Inactive" : "Active"])];
-  if (col === "payroll") { const per = payPeriod(); rows = [["Pay period", "ID Number", "Employee", "Position", "Rate / day", "Days worked", "Paid days", "Late days", "Late minutes", "Leave", "Absent", "Basic pay", ...ADD_FIELDS.map(f => f[1]), "Late deduction", ...DED_FIELDS.map(f => f[1]), "Net pay", "Status"], ...activeTeam().map(m => { const c = payCalc(m, per); return [per.label, m.idNumber, m.name, positionOf(m), c.rate, c.worked, c.paidDays, c.late, c.lateMin, c.leave, c.absent, c.basic, ...ADD_FIELDS.map(([k]) => Number(c.rec[k]) || 0), c.lateDed, ...DED_FIELDS.map(([k]) => Number(c.rec[k]) || 0), c.net, PAY_STATUS[c.status].name]; })]; }
+  if (col === "payroll") { const per = payPeriod(); rows = [["Pay period", "ID Number", "Employee", "Position", "Rate / day", "Days worked", "Paid days", "Late days", "Late minutes", "Leave", "Absent", "Basic pay", "Commission", ...ADD_FIELDS.map(f => f[1]), "Late deduction", ...DED_FIELDS.map(f => f[1]), "Net pay", "Status"], ...activeTeam().map(m => { const c = payCalc(m, per); return [per.label, m.idNumber, m.name, positionOf(m), c.rate, c.worked, c.paidDays, c.late, c.lateMin, c.leave, c.absent, c.basic, c.comm.amt, ...ADD_FIELDS.map(([k]) => Number(c.rec[k]) || 0), c.lateDed, ...DED_FIELDS.map(([k]) => Number(c.rec[k]) || 0), c.net, PAY_STATUS[c.status].name]; })]; }
   if (col === "investments") rows = [["Type", "Status", "INV Code", "Name", "FB Account", "Amount", "% Interest / Month", "Interest / Month", "Duration (Months)", "Total Interest", "Payment Start", "End Date", "Amount Due", "Status", "Payments Made", "Notes"], ...S.investments.map(v => [v.kind === "loan" ? "Loan" : "Investor", v.closed ? "Finished" : "Ongoing", v.code, v.name, v.fb, v.amount, v.rate, invMonthly(v), v.months, invTotalInterest(v), v.start, invEnd(v), v.kind === "loan" ? "" : invDue(v), invStatus(v).name, `${invSchedule(v).filter(p => p.paid).length}/${invSchedule(v).length}`, v.notes])];
   if (col === "products") rows = [["Name", "Brand", "Size", "Type", "Price", "Compare at", "Cost", "Stock", "SKU", "Barcode", "Category", "Status", "Description", "Website link", "Needs website sync"], ...S.products.map(p => [p.name, p.brand, p.size, p.ptype, p.price, p.compareAt, p.cost, p.stock, p.sku, p.barcode, p.category, (LIST_STATUS[p.status || "active"] || {}).name, p.description, webUrl(p), p.webSync === "pending" ? "Yes" : "No"])];
   if (col === "expenses") rows = [["Date", "Type", "Category", "Note", "Paid with", "By", "Amount"], ...S.expenses.map(e => [e.date, isCashIn(e) ? "Cash in" : "Expense", e.category || "", e.note, e.paidWith || "", e.by || "", e.amount])];
