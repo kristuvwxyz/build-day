@@ -5784,21 +5784,22 @@ async function payQrUpload() {
   catch (e) { console.warn("pay QR upload", e); } finally { payQrBusy = false; }
 }
 // Maya Checkout link for an RS OS order (amount due), saved as the order's pay link; then the receipt is emailed.
-async function mayaLink(o, quiet) {
+async function mayaLink(o, quiet, noMail) {
   if (!S.site || !S.site.maya) { if (!quiet) toast("Maya links work in the RS App."); return false; }
   const amount = rrDue(o); if (!(amount > 0)) { if (!quiet) toast("Nothing to pay on this order."); return false; }
   const r = await S.site.maya({ ref: o.num, amount, name: o.customer || "", email: o.email || "", phone: o.phone || "", items: (o.items || []).map(i => ({ name: i.name, qty: i.qty, price: i.price })) }).catch(e => ({ ok: false, error: e && e.message }));
   if (!r || !r.ok || !PAYLINK_RE.test(r.url || "")) { toast(`Maya link not made: ${(r && r.error) || "no answer"}.`); return false; }
   const cur = rrFind(o.id) || o;
   await rrPatch(cur, { payLink: r.url, payVia: "maya", mop: "Maya", mayaId: r.id || "", log: logAdd(cur, [`made a Maya Checkout link (${peso2(amount)})`]) });
-  const nw = rrFind(o.id); if (nw && nw.email) await receiptSend(nw, true); else toast("Maya link ready. Copy it for the buyer.");
+  const nw = rrFind(o.id); if (nw && nw.email && !noMail) await receiptSend(nw, true); else toast(noMail ? "Maya link ready. Check the Royal Receipt, then tap Send." : "Maya link ready. Copy it for the buyer.");
   return true;
 }
-// After Create order: Maya makes the link then emails; BDO emails now and opens the BDO steps; QR / not chosen emails the receipt.
+// After Create order: nothing is emailed (K, Dec 15, 2026): staff check the order and settings first, then send the
+// Royal Receipt themselves (Royal Receipt → Send). Maya still makes the link; BDO still opens the BDO steps.
 async function payViaStart(o) {
-  if (o.payVia === "maya") { if (!(await mayaLink(o, true)) && o.email) receiptSend(o, true); return; }
-  if (o.email) receiptSend(o, true);
+  if (o.payVia === "maya") { await mayaLink(o, true, true); return; }
   if (o.payVia === "bdo") setTimeout(() => openReceipt(o.id), 400);
+  else if (o.email) toast("Order saved. The Royal Receipt isn't emailed yet: check it, then tap Send.");
 }
 function rrViaPanel(o) {
   // Manual Processing orders never pay through Maya or BDO (owner rule, Oct 13): only the e-wallet / bank QR option.
