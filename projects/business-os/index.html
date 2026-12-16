@@ -5765,7 +5765,7 @@ const rrFind = id => S.orders.find(x => x.id === id) || S.archived.find(x => x.i
 async function rrPatch(o, data) {
   if (!o.web) return patch("orders", o.id, data);
   const m = S.webmeta.find(d => d.ref === o.ref) || {}, keep = {};
-  for (const k of ["payVia", "payLink", "mop", "mayaId", "receipt", "bill", "paidAmt", "toBill", "dpForfeit"]) if (k in data) keep[k] = data[k];
+  for (const k of ["payVia", "payLink", "mop", "mayaId", "receipt", "bill", "paidAmt", "toBill", "dpForfeit", "mailed"]) if (k in data) keep[k] = data[k];
   if (data.log) keep.log = data.log.filter(l => l.by !== "Website").slice(-80);
   if (data.payLink && /bdo\.com\.ph/i.test(data.payLink) && S.site) await S.site.update(o.ref, { bdoLink: data.payLink }).catch(() => null);
   const row = { ...clean(m), ref: o.ref, ...keep }; await save("webmeta", webMetaId(o.ref), row);
@@ -6130,7 +6130,23 @@ async function custMail(o, step, x) {
   return true;
 }
 // After a status change: email the step the customer cares about (fire and forget).
-function custMailStep(o, ful) { const step = MAIL_STEP[ful]; if (!step || !o.email) return; if (ful === "cancelled" && o.web && isManualWeb(o)) return; /* website sends the cancel email for Manual Processing (backend v36) */ setTimeout(() => { const cur = o.web ? webAsOrders().find(x => x.ref === o.ref) : S.orders.find(x => x.id === o.id); custMail(cur || o, step).catch(() => {}); }, 1500); }
+// K (Dec 16, 2026): when an order is moved to Sorted, the buyer is emailed right away. If they still owe a balance
+// and/or shipping fee, they get the 2nd billing (balance bill, e-wallet / bank QR, pay in 2 days), which also tells them
+// the item has arrived; fully paid buyers get the "has arrived" email. Never twice: bill.at / mailed.arrived.
+async function autoBillSorted(o) {
+  const cur = rrFind(o.id) || o;
+  if (!cur.email || cur.bill && cur.bill.at || !rrPayable(cur) || VOIDPAY.has(cur.payment) || !S.site || !S.site.email || S.viewAs || S.readOnly || mailPaused()) return false;
+  const c = billCalc(cur, billPaid(cur), billShip(cur)); if (!(c.amt > 0)) return false;
+  c.due = Date.now() + BILL_DUE_DAYS * 864e5;
+  const r = await S.site.email({ to: cur.email, subject: `Your order ${onum(cur)} has arrived · balance due ${peso2(c.amt)}`, html: billHTML(cur, c, "", "manual"), text: billText(cur, c, "", "manual"), kind: "update" }).catch(e => ({ ok: false, error: e && e.message }));
+  if (!r || !r.ok) { if (r && MAIL_LIMIT_RE.test(r.error || "")) mailLimitHit(); toast(`Balance bill for ${onum(cur)} not sent: ${(r && r.error) || "the website didn't answer"}. Send it from Bill.`); return false; }
+  const meta = cur.web ? (S.webmeta.find(d => d.ref === cur.ref) || {}) : cur;
+  await rrPatch(cur, { toBill: true, paidAmt: c.paid, payVia: "manual", mailed: { ...(meta.mailed || {}), arrived: Date.now() }, bill: { at: Date.now(), due: c.due, amt: c.amt, sf: c.sf, to: cur.email, via: "manual", link: "", by: actor(), auto: true },
+    log: logAdd(meta, [`moved to Sorted: emailed the balance bill of ${peso2(c.amt)} (balance ${peso2(c.bal)} + shipping ${peso2(c.sf)}) to ${cur.email}, pay by ${billDay(c.due)}`]) });
+  toast(`Sorted: balance bill ${peso2(c.amt)} emailed to ${cur.email}.`); return true;
+}
+function custMailStep(o, ful) { const step = MAIL_STEP[ful]; if (!step || !o.email) return;
+  if (ful === "sorted") { setTimeout(async () => { const cur = (o.web ? webAsOrders().find(x => x.ref === o.ref) : S.orders.find(x => x.id === o.id)) || o; const billed = await autoBillSorted(cur).catch(() => false); if (!billed) custMail(cur, "arrived").catch(() => {}); }, 1500); return; } if (ful === "cancelled" && o.web && isManualWeb(o)) return; /* website sends the cancel email for Manual Processing (backend v36) */ setTimeout(() => { const cur = o.web ? webAsOrders().find(x => x.ref === o.ref) : S.orders.find(x => x.id === o.id); custMail(cur || o, step).catch(() => {}); }, 1500); }
 /* ---------- review invitations: after an order ships, email the buyer a link to review each item on its product page ----------
    NCR / Luzon after 3 days, Visayas after 5, Mindanao after 7 (no province: 7). Sooner if the buyer taps "Order received" on the website.
    Orders shipped from Oct 8, 2026. Once per order (mailed.review). Runs on any open team device (lock webmeta/_reviewmail). */
@@ -9553,14 +9569,17 @@ function itemsShipped(start, end) {
   shipMemo = { k, n }; return n;
 }
 const DED_FIELDS = [["cashAdvance", "Cash advance"], ["sss", "SSS"], ["philhealth", "PhilHealth"], ["pagibig", "Pag-IBIG"], ["otherDed", "Other deductions"]];
+const OWNER_PAYDAYS = [2, 3, 4, 5, 6];   // Tue–Sat
 function payCalc(m, per) {
   const cfg = payCfg(), rate = rateOf(m), rec = S.payroll.find(r => r.id === per.key + "_" + m.id) || {};
   const days = []; let worked = 0, late = 0, lateMin = 0, leave = 0, absent = 0, hol = 0, hours = 0;
   const ownerPay = isOwnerMember(m);
   for (let t = new Date(per.start + "T12:00:00+08:00").getTime(); dstr(t) <= per.end; t += 864e5) {
     const d = mDate(t); if (d > mToday()) break;
+    // K (Dec 16, 2026): the owner is paid for every Tue–Sat day in the period (holidays included, holiday pay is added on top),
+    // never absent, never late; Sun/Mon never count even when she times in.
+    if (ownerPay) { if (OWNER_PAYDAYS.includes(new Date(d + "T12:00:00+08:00").getDay())) { worked++; days.push({ d, st: "present", r: attRec(d, m.id) }); } continue; }
     const st = attStatus(d, m.id), r = attRec(d, m.id);
-    if (st === "flex" && ownerPay && (attCfg().workdays || []).includes(new Date(d + "T12:00:00+08:00").getDay())) worked++;   // K (Dec 15, 2026): owner is never absent; every work day is paid
     if (st === "present" || st === "late") { worked++; hours += hoursOf(r); if (st === "late") { late++; lateMin += Math.max(0, mMinutes(r.in) - shiftStart(d, m.id)); } }
     if (st === "leave" || st === "sick") leave++;
     if (st === "absent") absent++;
@@ -9693,7 +9712,7 @@ function openPayslip(mid) {
       <div class="li"><span>Leave · Absent · Holiday</span><span class="num">${c.leave} · ${c.absent} · ${c.hol}</span></div>
       <div class="li"><span>Hours logged</span><span class="num">${fmtHours(c.hours)}</span></div>
       ${c.comm.rate ? `<div class="li"><span>Commission (automatic): ${c.comm.items} items shipped × ${peso2(c.comm.rate)}${S.web.loaded ? "" : " · website orders still loading"}</span><span class="num">${peso2(c.comm.amt)}</span></div>` : ""}
-      ${isOwnerMember(m) ? `<div class="li"><span>Owner: every work day is paid (never absent)</span><span></span></div>` : ""}
+      ${isOwnerMember(m) ? `<div class="li"><span>Owner: every Tue–Sat is paid (never absent, holidays included)</span><span></span></div>` : ""}
     </div>
     <div class="row">
       <div class="field"><label for="ps-days">Paid days (blank = automatic: ${c.worked + (payCfg().paidLeave ? c.leave : 0) + (payCfg().paidHoliday ? c.hol : 0)})</label><input id="ps-days" type="number" min="0" step="0.5" value="${c.rec.daysOverride ?? ""}" ${ro ? "disabled" : ""}></div>
