@@ -2409,10 +2409,15 @@ function periodSeg() {
 }
 
 const SCROLLERS = "#view .table-wrap, #view .strip, #view .tabs, #view .team-strip, #view .supbar, #view .seg";
+// Fold-out sections (<details>) keep the open / closed state the user gave them when the page redraws
+// (K, Dec 16, 2026: "Salary rates and payroll settings" opened then snapped shut on every live-sync redraw).
+const detKey = d => { const s = d.querySelector(":scope > summary"); return (s ? s.textContent : "").replace(/[\d₱,.()\/·]+/g, "").replace(/\s+/g, " ").trim().slice(0, 80); };
+function detSnap() { const m = new Map(); document.querySelectorAll("#view details").forEach(d => { const k = detKey(d), a = m.get(k) || []; a.push(d.open); m.set(k, a); }); return m; }
+function detRestore(m) { const seen = new Map(); document.querySelectorAll("#view details").forEach(d => { const k = detKey(d), i = seen.get(k) || 0, a = m.get(k); seen.set(k, i + 1); if (a && i < a.length && d.open !== a[i]) d.open = a[i]; }); }
 function render() {
-  const keep = [...document.querySelectorAll(SCROLLERS)].map(e => e.scrollLeft), y = window.scrollY, key = S.view + "|" + S.dept + "|" + S.tab;
+  const keep = [...document.querySelectorAll(SCROLLERS)].map(e => e.scrollLeft), y = window.scrollY, key = S.view + "|" + S.dept + "|" + S.tab, dets = detSnap();
   renderInner(); enhanceTables(); enhanceSearch(); fitSelects(); try { tickWorkClock(); } catch (e) {}
-  if (key === S._rkey) { document.querySelectorAll(SCROLLERS).forEach((e, i) => { if (keep[i]) e.scrollLeft = keep[i]; }); if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); }
+  if (key === S._rkey) { detRestore(dets); document.querySelectorAll(SCROLLERS).forEach((e, i) => { if (keep[i]) e.scrollLeft = keep[i]; }); if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); }
   S._rkey = key;
 }
 // Background updates (live sync, Shopify) are batched into one redraw, and wait while a
