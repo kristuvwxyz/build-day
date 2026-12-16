@@ -9570,9 +9570,12 @@ function itemsShipped(start, end) {
 }
 const DED_FIELDS = [["cashAdvance", "Cash advance"], ["sss", "SSS"], ["philhealth", "PhilHealth"], ["pagibig", "Pag-IBIG"], ["otherDed", "Other deductions"]];
 const OWNER_PAYDAYS = [2, 3, 4, 5, 6];   // Tue–Sat
+// PH holidays (regular + special non-working). A staff member who works one is NOT paid a regular day for it:
+// Finance types the Holiday pay (1.5× the day rate), so the day is paid 1.5× in total (K, Dec 17, 2026). Add new years here.
+const PAY_HOLIDAYS = new Set(["2026-12-08", "2026-12-24", "2026-12-25", "2026-12-30", "2026-12-31", "2027-01-01"]);
 function payCalc(m, per) {
   const cfg = payCfg(), rate = rateOf(m), rec = S.payroll.find(r => r.id === per.key + "_" + m.id) || {};
-  const days = []; let worked = 0, late = 0, lateMin = 0, leave = 0, absent = 0, hol = 0, hours = 0;
+  const days = []; let worked = 0, holWorked = 0, late = 0, lateMin = 0, lateAmt = 0, leave = 0, absent = 0, hol = 0, hours = 0;
   const ownerPay = isOwnerMember(m);
   for (let t = new Date(per.start + "T12:00:00+08:00").getTime(); dstr(t) <= per.end; t += 864e5) {
     const d = mDate(t); if (d > mToday()) break;
@@ -9580,7 +9583,8 @@ function payCalc(m, per) {
     // never absent, never late; Sun/Mon never count even when she times in.
     if (ownerPay) { if (OWNER_PAYDAYS.includes(new Date(d + "T12:00:00+08:00").getDay())) { worked++; days.push({ d, st: "present", r: attRec(d, m.id) }); } continue; }
     const st = attStatus(d, m.id), r = attRec(d, m.id);
-    if (st === "present" || st === "late") { worked++; hours += hoursOf(r); if (st === "late") { late++; lateMin += Math.max(0, mMinutes(r.in) - shiftStart(d, m.id)); } }
+    if ((st === "present" || st === "late") && PAY_HOLIDAYS.has(d)) { holWorked++; days.push({ d, st, r }); continue; }   // worked holiday: paid only through Holiday pay (1.5×), K Dec 17, 2026
+    if (st === "present" || st === "late") { worked++; hours += hoursOf(r); if (st === "late") { late++; const lm = Math.max(0, mMinutes(r.in) - shiftStart(d, m.id)), dm = shiftBlocks(d, m.id).reduce((a, [x, z]) => a + z - x, 0) || 480; lateMin += lm; lateAmt += lm * rate / dm; } }
     if (st === "leave" || st === "sick") leave++;
     if (st === "absent") absent++;
     if (st === "holiday") hol++;
@@ -9588,12 +9592,12 @@ function payCalc(m, per) {
   }
   const paidDays = (rec.daysOverride !== undefined && rec.daysOverride !== "" ? Number(rec.daysOverride) : worked + (cfg.paidLeave ? leave : 0) + (cfg.paidHoliday ? hol : 0));
   const basic = paidDays * rate;
-  const lateDed = cfg.deductLate ? Math.round(lateMin * rate / 8 / 60 * 100) / 100 : 0;
+  const lateDed = cfg.deductLate ? Math.round(lateAmt * 100) / 100 : 0;   // per minute of that day's own shift (K, Dec 17, 2026: Gigi works 4 h, Bai 7 h)
   const cr = commRate(m), cEnd = m.ended && m.ended < per.end ? m.ended : per.end, commItems = cr ? itemsShipped(per.start, cEnd) : 0;
   const comm = { items: commItems, rate: cr, amt: Math.round(commItems * cr * 100) / 100 };
   const adds = ADD_FIELDS.reduce((a, [k]) => a + (Number(rec[k]) || 0), 0) + comm.amt;
   const deds = DED_FIELDS.reduce((a, [k]) => a + (Number(rec[k]) || 0), 0) + lateDed;
-  const out = { m, rec, comm, rate, worked, late, lateMin, leave, absent, hol, hours, paidDays, basic, lateDed, adds, deds, net: basic + adds - deds, days, status: rec.status || "draft" };
+  const out = { m, rec, comm, rate, worked, holWorked, late, lateMin, leave, absent, hol, hours, paidDays, basic, lateDed, adds, deds, net: basic + adds - deds, days, status: rec.status || "draft" };
   // A payslip marked Paid keeps the numbers it was paid with, even if attendance is edited later.
   if (rec.status === "paid" && rec.snapshot) { const z = rec.snapshot; Object.assign(out, { rate: z.rate, paidDays: z.paidDays, basic: z.basic, adds: z.adds, deds: z.deds, net: z.net, ...(z.comm ? { comm: z.comm } : {}) }); }
   return out;
@@ -9712,7 +9716,7 @@ function openPayslip(mid) {
       <div class="li"><span>Leave · Absent · Holiday</span><span class="num">${c.leave} · ${c.absent} · ${c.hol}</span></div>
       <div class="li"><span>Hours logged</span><span class="num">${fmtHours(c.hours)}</span></div>
       ${c.comm.rate ? `<div class="li"><span>Commission (automatic): ${c.comm.items} items shipped × ${peso2(c.comm.rate)}${S.web.loaded ? "" : " · website orders still loading"}</span><span class="num">${peso2(c.comm.amt)}</span></div>` : ""}
-      ${isOwnerMember(m) ? `<div class="li"><span>Owner: every Tue–Sat is paid (never absent, holidays included)</span><span></span></div>` : ""}
+      ${isOwnerMember(m) ? `<div class="li"><span>Owner: every Tue–Sat is paid (never absent, holidays included)</span><span></span></div>` : ""}${c.holWorked ? `<div class="li"><span>Worked ${c.holWorked} holiday${c.holWorked > 1 ? "s" : ""}: paid through Holiday pay (1.5×), not as a regular day</span><span></span></div>` : ""}
     </div>
     <div class="row">
       <div class="field"><label for="ps-days">Paid days (blank = automatic: ${c.worked + (payCfg().paidLeave ? c.leave : 0) + (payCfg().paidHoliday ? c.hol : 0)})</label><input id="ps-days" type="number" min="0" step="0.5" value="${c.rec.daysOverride ?? ""}" ${ro ? "disabled" : ""}></div>
