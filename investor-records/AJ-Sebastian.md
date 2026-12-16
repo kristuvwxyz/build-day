@@ -4,6 +4,28 @@
 - **Penalty:** ₱100 per day for each unpaid item
 - **AJ's BDO account:** 0056 4023 0488
 
+## Background (pulled from the CALCU thread)
+
+- Original investment: ₱4,500,000 at ₱90,000/month (old contract).
+- Jul 27, 2026: ₱90,000 paid. This was the correct July interest under the old contract (the full ₱4.5M was still in).
+- Jul 31, 2026: ₱60,000 sent by mistake (excess). Agreed Option B: applied to October.
+- Aug 18, 2026: early withdrawal. AJ forfeited the regular interest for Aug 1–18. ₱1,125,000 stays in at ₱22,500/month.
+- Old balance figures (₱274,300, ₱180,100, ₱143,700) are replaced by AJ's own corrected computation (Option B).
+- Full PDF (Mac only): AI Projects/finance/investor-AJ/AJ-Sebastian-balance-review.pdf. It shows ₱174,200 as of Dec 12 and does not include the Dec 16 payment.
+
+## Penalty per item (₱100/day each)
+
+| Unpaid item | Due | As of Dec 12 | As of Dec 16 |
+|---|---|---|---|
+| Aug ₱22,500 | Aug 31 | ₱10,300 (103 days) | ₱10,700 |
+| Sep ₱22,500 | Sep 30 | ₱7,300 (73 days) | ₱7,700 |
+| Oct ₱22,500 | Oct 31 | ₱4,200 (42 days) | ₱4,600 |
+| Nov ₱22,500 | Nov 30 | ₱1,200 (12 days) | ₱1,600 |
+| Nov ₱60,000 | Nov 30 | ₱1,200 (12 days) | ₱1,600 |
+| **Total** | | **₱24,200** | **₱26,200** |
+
+Internal negotiation notes (not shared with AJ): asked for a waiver of the penalties on the ₱22,500 months; lowest acceptable was half waived.
+
 ## Agreed balance (AJ confirmed "Yes sis this is correct", Dec 12, 2026)
 
 | Item | Amount |
