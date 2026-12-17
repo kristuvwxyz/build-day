@@ -3129,12 +3129,12 @@ function sjeffCard() {
       ${(a.items || []).length ? `<ul style="margin:4px 0 0 18px">${a.items.map(i => `<li><button type="button" class="linkish" data-act="sjeff-open" data-ref="${esc(i.ref)}" style="font-weight:700">${esc(i.ref)}</button> ${esc(i.cust || "")} · ${esc(i.item)} ×${i.qty} <span class="s">(${esc(i.why)})</span></li>`).join("")}</ul>` : ""}</div>`).join("")}</section>`;
 }
 // Christmas party card (K, Dec 17, 2026): everyone sees it on Home until the party is over. Votes and the plan live on the public party page.
-const PARTY = { url: "https://claude.ai/artifact/6Mhpf9CfFKvE7b13rBQach", start: "2026-12-27", until: "2026-12-29", label: "Sun, Dec 27 – Mon, Dec 28", note: "Leading date so far" };
+const PARTY = { url: "https://claude.ai/artifact/6Mhpf9CfFKvE7b13rBQach", start: "", until: "2026-12-31", label: "Date still being decided", note: "Voting is open" };
 function partyCard() {
   const t = mToday(); if (t > PARTY.until) return "";
-  const ms = Math.max(0, new Date(PARTY.start + "T00:00:00+08:00") - Date.now()), d = Math.floor(ms / 864e5), hr = Math.floor(ms % 864e5 / 36e5);
+  const ms = PARTY.start ? Math.max(0, new Date(PARTY.start + "T00:00:00+08:00") - Date.now()) : 0, d = Math.floor(ms / 864e5), hr = Math.floor(ms % 864e5 / 36e5);
   const tile = (n, l) => `<div style="display:grid;justify-items:center;gap:4px"><b style="display:block;min-width:58px;text-align:center;font-size:28px;line-height:48px;font-weight:700;color:#E9C64A;background:linear-gradient(#0b3a29 0 50%,#093022 50%);border:1px solid rgba(233,198,74,.35);border-radius:10px;font-variant-numeric:tabular-nums">${n}</b><span style="font-size:11.5px;color:#d9ece2">${l}</span></div>`;
-  const clock = ms > 0 ? `<div style="display:flex;gap:8px">${tile(d, d === 1 ? "day" : "days")}${tile(String(hr).padStart(2, "0"), "hours")}</div>` : `<b style="font-size:28px">🎉 Party time!</b>`;
+  const clock = !PARTY.start ? `<div style="display:grid;justify-items:center;gap:4px;padding:10px 16px;border:1px solid rgba(233,198,74,.45);border-radius:14px;background:rgba(255,255,255,.08)"><b style="font-size:30px;line-height:1">🗳️</b><span style="font-size:13px;color:#E9C64A;font-weight:600">Vote now</span></div>` : ms > 0 ? `<div style="display:flex;gap:8px">${tile(d, d === 1 ? "day" : "days")}${tile(String(hr).padStart(2, "0"), "hours")}</div>` : `<b style="font-size:28px">🎉 Party time!</b>`;
   return `<section class="panel" aria-label="Christmas party" style="background:radial-gradient(120% 120% at 85% 0%,#1f7a57,#0f4a36 55%,#093022);color:#fbfaf8;border:0;overflow:hidden">
     <div style="display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap">
       <div style="min-width:190px"><div style="font-size:12px;font-weight:600;color:#E9C64A;letter-spacing:.05em">✦ 2026 HOLIDAY CELEBRATION ✦</div>
@@ -3143,7 +3143,7 @@ function partyCard() {
         <div style="font-size:12px;color:#d9ece2;margin-top:2px">Regal Spritz × Llamas Accounting</div></div>
       ${clock}
     </div>
-    <a class="btn" href="${PARTY.url}" target="_blank" rel="noopener" style="margin-top:14px;background:#5a2a9c;color:#fff;border:0">See dates, tasks and plan ↗</a>
+    <a class="btn" href="${PARTY.url}" target="_blank" rel="noopener" style="margin-top:14px;background:#5a2a9c;color:#fff;border:0">Vote for the date ↗</a>
   </section>`;
 }
 function viewHome() {
