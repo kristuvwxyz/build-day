@@ -5,7 +5,8 @@
 //      up to what the supplier still has free. Orders placed in earlier runs are remembered (state.placed), never placed twice.
 //   2. Orders in To Confirm whose S-JEFF items are all placed: To Bill.
 //   3. Listing qty = what the supplier still has free (AVAILABLE − H). Not on the sheet / 0 = sold out.
-//   4. If a row's Orders + Additional (F + H) goes down since the last run, S-JEFF removed our orders: alert on RS OS Home.
+//   4. If a row's Orders + Additional (F + H) goes down since the last run and no longer matches our open orders (too few or
+//      too many), alert on RS OS Home. Removals that still match are fine (no alert), and old alerts clear once a row matches.
 //   5. Items we couldn't place (sold out / not on the sheet): alert with the order numbers.
 // First run (no state yet): records what is already open as placed and only watches (no sheet writes).
 const DEFAULT_URL = "https://script.google.com/macros/s/AKfycbz7R17lKloaq_VaFMK-nDge-9AUXNFmNgaH7WZr2gWJjxRLMn1hEa6HubmeaDbaPzdU4g/exec";
@@ -71,11 +72,11 @@ export default async function handler(req, res) {
   const now = Date.now(), alerts = [], writes = [], placedNow = [];
   const lk = l => l.ref + "|" + l.pid;
 
-  // 4. Removed orders: F + H went down since we last saw it.
+  // 4. Removed orders: F + H went down since we last saw it. Checked against our open orders after placing (below):
+  //    K (Dec 17, 2026): no alert when the sheet still matches what our open orders need; only too few or too many.
+  const removedRows = [];
   for (const r of rows) { const k = rowKey(r), tot = (Number(r.F) || 0) + (Number(r.H) || 0), was = st.seen[k];
-    if (was != null && tot < was) alerts.push({ at: now, type: "removed", row: r.row, item: r.desc, was, now: tot,
-      text: `S-JEFF removed ${was - tot} of our order${was - tot > 1 ? "s" : ""}: ${r.desc} (row ${r.row}) was ${was}, now ${tot}.`,
-      orders: Object.keys(st.placed).filter(x => { const p = pById.get(x.split("|")[1]); return p && rowOf(p) && rowKey(rowOf(p)) === k; }).map(x => x.split("|")[0]) }); }
+    if (was != null && tot < was) removedRows.push({ r, k, was }); }
 
   // S-JEFF confirms our orders by moving them from Additional (H) into Orders (F). Units still in H = unconfirmed.
   if (mig) {   // one time: the newest placed lines on each row fill whatever is in H now
@@ -146,6 +147,18 @@ export default async function handler(req, res) {
 
   // Remember F + H after our writes.
   for (const r of rows) st.seen[rowKey(r)] = (Number(r.F) || 0) + (Number(r.H) || 0) + (addH.get(rowKey(r)) || 0);
+  // What our open orders need on each row: lines placed on the sheet whose order isn't shipped / delivered / cancelled.
+  const needQ = new Map(), needRefs = new Map();
+  for (const l of lines) { if (!st.placed[lk(l)] || DONE_FUL.has(l.ful)) continue; const p = pById.get(l.pid), r = p && rowOf(p); if (!r) continue;
+    const k = rowKey(r); needQ.set(k, (needQ.get(k) || 0) + l.qty); needRefs.set(k, [...(needRefs.get(k) || []), l.ref]); }
+  const gap = k => (st.seen[k] || 0) - (needQ.get(k) || 0);   // > 0 extra, < 0 short
+  for (const { r, k, was } of removedRows) { const g = gap(k), tot = st.seen[k] || 0, nq = needQ.get(k) || 0; if (!g) continue;
+    alerts.push({ at: now, type: "removed", rk: k, row: r.row, item: r.desc, was, now: tot, need: nq,
+      text: `S-JEFF removed ${was - tot}: ${r.desc} (row ${r.row}) was ${was}, now ${tot}, but our open orders need ${nq}: ${g < 0 ? `${-g} short` : `${g} extra`}.`,
+      orders: needRefs.get(k) || [] }); }
+  // Older "removed" alerts clear themselves once that row matches our open orders again.
+  const rkOfAlert = a => a.rk || (rows.find(x => x.desc === a.item) ? rowKey(rows.find(x => x.desc === a.item)) : "");
+  st.alerts = st.alerts.filter(a => { if (a.type !== "removed") return true; const k = rkOfAlert(a); return !k || gap(k) !== 0; });
   st.alerts = [...alerts, ...st.alerts].slice(0, 200);
   st.log = [{ at: now, first, placed: placedNow.map(l => `${l.ref} ${pById.get(l.pid).name} ×${l.qty}`), status: changes, stock: prodSet.length, alerts: alerts.length, writes: writes.length }, ...st.log].slice(0, 100);
   st.lastRun = now; st.rows = rows.length;
