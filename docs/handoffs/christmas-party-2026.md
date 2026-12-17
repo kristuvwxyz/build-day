@@ -33,7 +33,7 @@ Embed for Llamas' own dashboard:
 - Leading date + countdown are computed from the votes (target = 12 AM Manila of the leading check-in day).
 
 ## Not done yet
-1. **Run `supabase/party.sql` once** in Supabase → SQL Editor (paste all, Run). Until then the Llamas card shows no votes and former employees see the normal "not in the team directory" screen. A Dec 17 attempt stopped at the GitHub sign-in page of the Supabase dashboard (Claude can't type passwords).
+1. ~~Run `supabase/party.sql`~~ Done (Dec 17, 10:20 PM, via the Supabase connector; Dec 28 included, all 4 dates required). Re-run it if the dates change.
 2. The Claude party page doesn't sync with RS OS votes (artifact pages can't fetch os.regalspritz.com). Its date cards show 0; update it by hand when the date is final.
 3. Venue, van quotes / pickup points, final headcount per company, potluck list, prizes, program host.
 4. When the date is final: set `PARTY` in RS OS (or leave the vote-based leading date), and update the party page.
