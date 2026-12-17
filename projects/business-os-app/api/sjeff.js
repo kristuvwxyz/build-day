@@ -122,12 +122,17 @@ export default async function handler(req, res) {
   // 3. Listing qty from the sheet (linked listings only).
   const prodSet = [];
   // Pre-orders only: an on-hand listing's qty is our own count (the Nov 25 run zeroed Autumn Vibes / Precious Oud by mistake).
-  for (const p of products) { if (!p.sjeffKey || (p.status || "active") !== "active" || p.kind !== "preorder") continue;
+  // K (Dec 17, 2026): "mga soldout sa S-Jeff items ay always synced din satin at wala na sa listings": a linked pre-order
+  // with 0 free on the sheet goes to the Archive (status hidden, off the website, sjeffHidden stamp). If S-JEFF restocks it,
+  // the next run puts it back on the shop. Listings archived by hand (no sjeffHidden) are never touched.
+  for (const p of products) { if (!p.sjeffKey || !((p.status || "active") === "active" || (p.status === "hidden" && p.sjeffHidden)) || p.kind !== "preorder") continue;
     const r = rowOf(p), sheetFree = r ? Math.max(0, (Number(r.avail) || 0) - (Number(r.H) || 0) - (addH.get(rowKey(r)) || 0)) : 0;
     // K (Dec 15, 2026): when staff set a pre-order to 0 by hand (stockSetVal 0), it stays 0 even if S-JEFF's sheet still shows some.
     // Staff typing a number above 0 again hands the qty back to the sheet.
     const free = p.stockSetAt && Number(p.stockSetVal) === 0 ? 0 : sheetFree;
-    if (Number(p.stock) !== free || (p.kind === "preorder" && !!p.soldOut !== (free === 0))) prodSet.push({ id: p.id, set: { stock: free, ...(p.kind === "preorder" ? { soldOut: free === 0 } : {}) }, from: p.stock }); }
+    const hide = free === 0 && (p.status || "active") === "active", back = free > 0 && p.status === "hidden" && !!p.sjeffHidden;
+    if (Number(p.stock) !== free || !!p.soldOut !== (free === 0) || hide || back) prodSet.push({ id: p.id, set: { stock: free, soldOut: free === 0, ...(hide ? { status: "hidden", sjeffHidden: now } : back ? { status: "active", sjeffHidden: null } : {}) }, from: p.stock, ...(hide ? { hid: 1 } : back ? { back: 1 } : {}) }); }
+  const hidN = prodSet.filter(x => x.hid).length, backN = prodSet.filter(x => x.back).length;
 
   // 2. Status flow (K, Nov 26, 2026): placed on the sheet → FWD; S-JEFF confirmed (moved to Orders F) →
   //    paid / partly paid (Maya) → In Transit, unpaid (BDO / Manual) → To Bill (staff bill the buyer and move it on themselves).
@@ -160,7 +165,7 @@ export default async function handler(req, res) {
   const rkOfAlert = a => a.rk || (rows.find(x => x.desc === a.item) ? rowKey(rows.find(x => x.desc === a.item)) : "");
   st.alerts = st.alerts.filter(a => { if (a.type !== "removed") return true; const k = rkOfAlert(a); return !k || gap(k) !== 0; });
   st.alerts = [...alerts, ...st.alerts].slice(0, 200);
-  st.log = [{ at: now, first, placed: placedNow.map(l => `${l.ref} ${pById.get(l.pid).name} ×${l.qty}`), status: changes, stock: prodSet.length, alerts: alerts.length, writes: writes.length }, ...st.log].slice(0, 100);
+  st.log = [{ at: now, first, placed: placedNow.map(l => `${l.ref} ${pById.get(l.pid).name} ×${l.qty}`), status: changes, stock: prodSet.length, archived: hidN, restocked: backN, alerts: alerts.length, writes: writes.length }, ...st.log].slice(0, 100);
   st.lastRun = now; st.rows = rows.length;
 
   if (!dry) {
@@ -168,6 +173,6 @@ export default async function handler(req, res) {
     if (n == null) return res.status(502).json({ ok: false, error: "Couldn't save." });
     for (const ref of webStatus) { try { await fetch(process.env.RS_BACKEND_URL || DEFAULT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "opsUpdate", key: KEY, ref, status: "Confirmed", by: "S-JEFF sync" }), redirect: "follow" }); } catch (e) {} }
   }
-  return res.status(200).json({ ok: true, dry, first, writes, placed: placedNow.length, status: changes, stock: prodSet.length, alerts: alerts.map(a => a.text),
+  return res.status(200).json({ ok: true, dry, first, writes, placed: placedNow.length, status: changes, stock: prodSet.length, archived: hidN, restocked: backN, alerts: alerts.map(a => a.text),
     ...(dry ? { preview: { prodSet: prodSet.slice(0, 60).map(x => ({ id: x.id, from: x.from, to: x.set.stock })), ordSet, webSet, blocked: blocked.map(b => ({ ref: b.ref, item: b.name, why: b.why })) } } : {}) });
 }
