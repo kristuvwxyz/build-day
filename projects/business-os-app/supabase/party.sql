@@ -37,11 +37,11 @@ language sql stable security definer set search_path = public as $$
                             'votes', public.party_votes()) end
 $$;
 
--- Keep only known answers for the three dates.
+-- Keep only known answers for the four dates.
 create or replace function public.party_clean(p jsonb) returns jsonb
 language sql immutable set search_path = public as $$
   select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) from jsonb_each_text(coalesce(p, '{}'::jsonb)) as e(k, v)
-  where k in ('d20261226', 'd20261227', 'd20261229') and v in ('yes', 'maybe', 'no')
+  where k in ('d20261226', 'd20261227', 'd20261228', 'd20261229') and v in ('yes', 'maybe', 'no')
 $$;
 
 -- A former employee's own vote (once).
@@ -50,7 +50,7 @@ language plpgsql security definer set search_path = public as $$
 declare g jsonb := public.party_guest(); pk jsonb := public.party_clean(p_picks); vid text;
 begin
   if g is null then return 'not allowed'; end if;
-  if (select count(*) from jsonb_object_keys(pk)) < 3 then return 'answer all dates'; end if;
+  if (select count(*) from jsonb_object_keys(pk)) < 4 then return 'answer all dates'; end if;
   vid := '_pv_' || (g->>'_id');
   if exists (select 1 from public.docs where path = 'webmeta/' || vid) then return 'already voted'; end if;
   insert into public.docs (path, col, id, data) values ('webmeta/' || vid, 'webmeta', vid,
@@ -69,7 +69,7 @@ language plpgsql security definer set search_path = public as $$
 declare nm text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')); pk jsonb := public.party_clean(p_picks); vid text;
 begin
   if length(nm) < 2 or length(nm) > 40 or nm ~ '[<>{}]' then return 'bad name'; end if;
-  if (select count(*) from jsonb_object_keys(pk)) < 3 then return 'answer all dates'; end if;
+  if (select count(*) from jsonb_object_keys(pk)) < 4 then return 'answer all dates'; end if;
   if exists (select 1 from public.docs where col = 'webmeta' and id like '\_pv\_%' and coalesce(data->>'company', '') = 'Llamas Accounting' and lower(data->>'name') = lower(nm)) then return 'already voted'; end if;
   if (select count(*) from public.docs where col = 'webmeta' and id like '\_pv\_l%') >= 80 then return 'full'; end if;
   vid := '_pv_l' || substr(md5(lower(nm) || clock_timestamp()::text), 1, 12);

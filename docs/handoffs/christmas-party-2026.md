@@ -6,7 +6,7 @@ Talk to K in Taglish, short and plain. K is the CEO of Regal Spritz.
 ## The event
 - Overnight Christmas party, **Regal Spritz × Llamas Accounting** (partner group: facebook.com/llamasaccounting).
 - 20–25 guests, nature resort with a pool in Laguna / Rizal / Cavite / Batangas. Venue **not chosen yet** (K liked Diwata Nature Resort, San Pablo; no inquiry sent).
-- Date options (check-in, out next morning): **Sat Dec 26, Sun Dec 27, Tue Dec 29**. December only. Voting is open; all old votes were deleted on Dec 17.
+- Date options (check-in, out next morning): **Sat Dec 26, Sun Dec 27, Mon Dec 28, Tue Dec 29** (Dec 28 added Dec 17 night). December only. Voting is open; all old votes were deleted on Dec 17.
 - Food: potluck. Transport: rented van / coaster, pickup points not set. Activities: games, raffle, karaoke, awards (**no Kris Kringle**).
 - The CEOs pay for everything: **never show a budget, cost per person or cost split to staff.**
 - Regal Spritz team (8): K, Vivian, Gigi, Bai, Eve, Yany, Esnay, Hya. Llamas Accounting names: not given yet.
