@@ -3128,6 +3128,22 @@ function sjeffCard() {
       ${(a.orders || []).length ? `<div class="s">Our orders on that row: ${a.orders.map(r => `<button type="button" class="linkish" data-act="sjeff-open" data-ref="${esc(r)}">${esc(r)}</button>`).join(", ")}</div>` : ""}
       ${(a.items || []).length ? `<ul style="margin:4px 0 0 18px">${a.items.map(i => `<li><button type="button" class="linkish" data-act="sjeff-open" data-ref="${esc(i.ref)}" style="font-weight:700">${esc(i.ref)}</button> ${esc(i.cust || "")} · ${esc(i.item)} ×${i.qty} <span class="s">(${esc(i.why)})</span></li>`).join("")}</ul>` : ""}</div>`).join("")}</section>`;
 }
+// Christmas party card (K, Dec 17, 2026): everyone sees it on Home until the party is over. Votes and the plan live on the public party page.
+const PARTY = { url: "https://claude.ai/artifact/6Mhpf9CfFKvE7b13rBQach", start: "2026-12-27", until: "2026-12-29", label: "Sun, Dec 27 – Mon, Dec 28", note: "Leading date so far" };
+function partyCard() {
+  const t = mToday(); if (t > PARTY.until) return "";
+  const days = Math.round((new Date(PARTY.start + "T12:00:00+08:00") - new Date(t + "T12:00:00+08:00")) / 864e5);
+  const big = days > 0 ? `<b style="font-size:40px;line-height:1;color:#E9C64A">${days}</b><span style="font-size:13px">day${days === 1 ? "" : "s"} to go</span>` : `<b style="font-size:30px;line-height:1">🎉</b><span style="font-size:13px">${days === 0 ? "It's today!" : "Party time"}</span>`;
+  return `<section class="panel" aria-label="Christmas party" style="background:radial-gradient(120% 120% at 85% 0%,#1f7a57,#0f4a36 55%,#093022);color:#fbfaf8;border:0;position:relative;overflow:hidden">
+    <div style="font-size:22px;letter-spacing:6px;opacity:.9;margin:-4px 0 6px" aria-hidden="true">🔴🟡🟢🔵🟣🔴🟡🟢</div>
+    <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px"><div style="font-size:12px;color:#d9ece2">Regal Spritz × Llamas Accounting</div><h2 style="margin:2px 0 4px;color:#fff">🎄 Christmas Party 2026</h2>
+        <div style="font-size:14px;color:#d9ece2">${esc(PARTY.note)}: <b style="color:#fff">${esc(PARTY.label)}</b> · overnight</div></div>
+      <div style="display:grid;justify-items:center;min-width:84px;padding:8px 12px;border:1px solid rgba(233,198,74,.5);border-radius:14px;background:rgba(255,255,255,.08)">${big}</div>
+    </div>
+    <a class="btn" href="${PARTY.url}" target="_blank" rel="noopener" style="margin-top:12px;background:#5a2a9c;color:#fff;border:0">See dates, tasks and plan ↗</a>
+  </section>`;
+}
 function viewHome() {
   const h = S.home || {}, mid = myMemberId(), fn = ((member(mid) || {}).nickname || "").trim() || firstName();
   const [q, who] = quoteOfDay();
@@ -3152,6 +3168,7 @@ function viewHome() {
   <section class="kpis" aria-label="Today">
     ${showOrders && S.live != null ? `<button type="button" data-act="live-now" title="People on regalspritz.com right now (updates every 30 seconds)"><b class="num" id="live-n">${S.live}</b><span><span class="live-dot"></span>Live on website</span></button>` : ""}
   </section>
+  ${partyCard()}
   ${"" /* K, Nov 25, 2026: Home kept clean — no task list, alerts or update cards here (they live in Tasks, Orders and Finance) */}
   ${isCEO() ? sjeffCard() : ""}
   ${orgChart(false)}
