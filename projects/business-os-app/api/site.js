@@ -16,6 +16,10 @@ export default async function handler(req, res) {
   let body; try { body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {}); } catch (e) { return res.status(400).json({ ok: false, error: "Send JSON." }); }
   const rpc = (fn, args) => fetch(`${SB}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify(args) });
   const nextNumber = async () => {
+    // The website passes the last number it used (min). If it ever numbered an order itself (RS OS didn't answer in time),
+    // the counter jumps past it first, so the next order can't get the same number (K, Dec 17, 2026: two RS10410s, two RS10244s).
+    const min = Math.floor(Number(body.min) || 0);
+    if (min > 0 && min < 10000000) await rpc("rs_counter_floor", { p_key: KEY, p_min: min }).catch(() => {});
     const r = await rpc("next_rs_number", { p_key: KEY });
     const j = await r.json().catch(() => null);
     if (!r.ok || typeof j !== "string" || !/^RS\d+$/.test(j)) return res.status(502).json({ ok: false, error: "Couldn't get the next RS number." });
