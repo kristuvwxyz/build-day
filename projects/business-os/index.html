@@ -7513,7 +7513,7 @@ function openProductForm(id, preset = {}) {
   async () => {
     if (!val("p-name")) return sheetError("Give the product a name.");
     const bc = val("p-barcode");
-    if (bc && S.products.some(x => x.id !== id && String(x.barcode || "") === bc)) return sheetError("Another product already has that barcode.");
+    // Same barcode on more than one listing is OK (K, Dec 18, 2026): options/variants of one perfume share the box barcode.
     const data = { ...(id ? clean(p) : {}), name: shortConc(val("p-name")), brand: val("p-brand"), size: val("p-size"), ptype: id ? p.ptype || "" : val("p-type"), sku: val("p-sku"), barcode: bc, category: id ? p.category || "" : val("p-cat"), gender: (id ? p.category : val("p-cat")) === "arabian" ? val("p-gender") : (p.gender || ""), price: numv("p-price"), compareAt: numv("p-compare"), cost: numv("p-cost"), stock: Math.max(0, Math.round(numv("p-stock"))), reorder: Math.round(numv("p-reorder")), status: id ? p.status || "active" : "active", kind: id ? (p.kind === "preorder" ? "preorder" : "onhand") : val("p-kind"), eta: id ? p.eta || "" : val("p-eta"), badges: [...document.querySelectorAll(".p-badge:checked")].map(x => x.value), isNew: !!document.querySelector('.p-badge[value="New arrival"]:checked'), notes: Object.fromEntries([["top", "p-ntop"], ["heart", "p-nheart"], ["base", "p-nbase"]].map(([k, f]) => [k, val(f).split(",").map(x => x.trim()).filter(Boolean)]).filter(x => x[1].length)), accords: val("p-acc").split(",").map(x => x.trim()).filter(Boolean), fragrantica: val("p-frag"), description: val("p-desc"), url: (() => { const v = webUrl0({ url: val("p-url") }); return id && (v === webProdUrl(p) || !v) ? "" : v; })(), batch: val("p-batch"), supplier: val("p-supplier").toUpperCase().replace(/\s+/g, ""), photo: pgalGet()[0] || "", imgs: pgalGet().filter(u => !String(u).startsWith("data:")), webSync: "pending", editedAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "" };
     // Fields that are edited in the Listings table aren't in Edit listing: keep them as they are.
     const live = (id && S.products.find(x => x.id === id)) || p;   // newest copy, not the one from when the form was opened (a sale may have changed the stock since)
@@ -7884,7 +7884,9 @@ const findByCode = code => { const c = String(code).trim().toLowerCase(); return
 function listingScanFound(code) {
   const p = findByCode(code);
   S.liq = code; S.lfilter = "all"; S.lbrand = ""; S.lcat = ""; S.lpage = 0; render();
-  if (p) { toast(`Found: ${p.name}`); openProductForm(p.id); }
+  const n = S.products.filter(x => String(x.barcode || "").trim().toLowerCase() === String(code).trim().toLowerCase()).length;
+  if (n > 1) toast(`${n} listings have this barcode: pick one below.`);
+  else if (p) { toast(`Found: ${p.name}`); openProductForm(p.id); }
   else toast(`No listing has barcode ${code} yet.${S.readOnly ? "" : " Open a listing and paste it in its Barcode box, or add a new listing."}`);
 }
 async function handleScan(code) {
@@ -10451,7 +10453,6 @@ async function listSet(t, quiet) {
     await patch("products", pr.id, { ...u, webSync: "pending", editedAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "", log: logAdd(pr, [`changed availability to ${KIND_LAB[v]}`]) });
     if (!quiet) toast(`${pr.name}: availability → ${KIND_LAB[v]}`); if (!S.db && !quiet) render(); return true; }
   if (String(pr[f] ?? "") === String(v ?? "")) return false;
-  if (f === "barcode" && v) { const dup = S.products.find(x => x.id !== pr.id && String(x.barcode || "").trim() === v); if (dup) { t.value = pr.barcode || ""; toast(`That barcode is already on ${dup.brand ? dup.brand + " " : ""}${dup.name}.`); return false; } }
   const lab = { eta: "ETA", status: "status", size: "size", ptype: "type", kind: "availability", price: "SRP", compareAt: "compare-at price", cost: "cost", stock: "stock", category: "collection" }[f] || f;
   const shown = f === "status" ? (v === "hidden" ? "Inactive" : LIST_STATUS[v].name) : f === "kind" ? (v === "preorder" ? "Pre-order" : "On hand") : f === "price" || f === "compareAt" || f === "cost" ? (v == null ? "none" : peso(v)) : f === "category" ? (WEB_CATS.find(x => x[0] === v) || [v, v])[1] : (v === "" ? "none" : v);
   // K (Oct 12, 2026): a pre-order's qty is what the supplier has: 0 = Sold out (pre-order), more than 0 = orderable again.
