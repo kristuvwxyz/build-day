@@ -3394,7 +3394,10 @@ async function webStockSync() {
   const cfg = S.webmeta.find(d => d.id === "_stock");
   if (!cfg) { await save("webmeta", "_stock", { from: Date.now(), at: Date.now() }).catch(() => {}); return; }
   const me = S.uid || myMemberId() || "rs", now = Date.now(), metaOf = o => S.webmeta.find(d => d.id === webMetaId(o.ref)) || {};
-  const todo = S.web.orders.filter(o => {
+  // Two website orders can share one number (RS10410: 7:33 PM cancelled + 7:34 PM live). They share one webmeta row, so use
+  // only one per number: the live one if there is one (K, Dec 17, 2026: the pair took / returned stock every minute).
+  const byRef = new Map(); for (const o of S.web.orders) { const c = byRef.get(o.ref); if (!c || (/cancel|refund/i.test(c.status || "") && !/cancel|refund/i.test(o.status || ""))) byRef.set(o.ref, o); }
+  const todo = [...byRef.values()].filter(o => {
     const t = webOMs(o); if (!o.ref || !t || t < cfg.from) return false;
     const m = metaOf(o), cancel = webStockCancel(o, m), taken = m.stock === "taken";
     if (cancel === !taken && !(taken && !cancel && !m.poTaken && t >= PO_STOCK_FROM && !webDone(o))) return false;
