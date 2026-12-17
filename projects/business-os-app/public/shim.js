@@ -342,6 +342,12 @@
         const r = await fetch("/api/photo", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session && session.access_token) }, body: JSON.stringify(src || {}) });
         const j = await r.json().catch(() => ({})); if (!r.ok && !j.error) j.error = "Photo request failed (" + r.status + ")"; return j; } };
     },
+    // Christmas party vote (supabase/party.sql): former team members read and vote here; RS OS shows them only the party card.
+    async party() {
+      const { sb } = await ready;
+      return { state: async () => { const { data, error } = await sb.rpc("party_state"); if (error) throw error; return data; },
+        vote: async picks => { const { data, error } = await sb.rpc("party_vote", { p_picks: picks }); if (error) throw error; return data; } };
+    },
     async mcp() {
       const { sb } = await ready;
       const callTool = async (server, tool, input) => {

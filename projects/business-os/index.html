@@ -2495,7 +2495,7 @@ function renderInner() {
   const loading = S.db && !Object.values(S.loaded).every(Boolean);
   if (loading) { v.innerHTML = `<div class="panel"><div class="empty">Loading your records…</div></div>`; return; }
   if (S.loggedOut) { v.innerHTML = viewLoggedOut(); return; }
-  if (gated()) { v.innerHTML = viewGate(); return; }
+  if (gated()) { if (!S.partyChecked) { partyGuestLoad(); v.innerHTML = `<div class="panel"><div class="empty">Loading…</div></div>`; return; } v.innerHTML = S.partyState ? viewPartyGuest() : viewGate(); return; }
   if (S.view === "home") { v.innerHTML = viewHome(); applySlide(); return; }
   if (S.view === "tasks") { v.innerHTML = viewTasks(null); return; }
   if (S.view === "account") { v.innerHTML = viewAccount(); return; }
@@ -3134,9 +3134,9 @@ const PARTY = { url: "https://claude.ai/artifact/6Mhpf9CfFKvE7b13rBQach", until:
   dates: [{ id: "d20261226", start: "2026-12-26", note: "Sat–Sun, right after Christmas" }, { id: "d20261227", start: "2026-12-27", note: "Sun–Mon" }, { id: "d20261229", start: "2026-12-29", note: "Weekday" }] };
 const pvAll = () => S.webmeta.filter(d => String(d.id).startsWith("_pv_") && d.picks);
 const pvDate = s => { const a = new Date(s + "T12:00:00+08:00"), b = new Date(a.getTime() + 864e5), o = { weekday: "short", month: "short", day: "numeric", timeZone: "Asia/Manila" }; return a.toLocaleDateString("en-US", o) + " – " + b.toLocaleDateString("en-US", o); };
-function partyCard() {
+function partyCard(src) {
   const t = mToday(); if (t > PARTY.until) return "";
-  const votes = pvAll(), mid = myMemberId(), mine = mid ? votes.find(v => v.id === "_pv_" + mid) : null, pick = S.partyPick || (S.partyPick = {});
+  const guest = !!src, votes = guest ? (src.votes || []) : pvAll(), mid = guest ? ((src.me || {})._id || "") : myMemberId(), mine = mid ? votes.find(v => v.id === "_pv_" + mid) : null, pick = S.partyPick || (S.partyPick = {});
   const tal = PARTY.dates.map(d => ({ d, y: votes.filter(v => v.picks[d.id] === "yes"), m: votes.filter(v => v.picks[d.id] === "maybe") }));
   const best = [...tal].sort((a, b) => b.y.length - a.y.length || b.m.length - a.m.length)[0], lead = best && best.y.length ? best : null;
   const ms = lead ? Math.max(0, new Date(lead.d.start + "T00:00:00+08:00") - Date.now()) : 0, dd = Math.floor(ms / 864e5), hr = Math.floor(ms % 864e5 / 36e5);
@@ -3151,12 +3151,12 @@ function partyCard() {
       <div style="height:8px;border-radius:99px;background:rgba(255,255,255,.15);margin:8px 0 4px;display:flex;overflow:hidden"><i style="width:${y.length / n * 100}%;background:#c9a6ff"></i><i style="width:${m.length / n * 100}%;background:#E9C64A"></i></div>
       <div style="font-size:12.5px;color:#d9ece2">${y.length} available · ${m.length} maybe${y.length ? " · " + y.map(v => esc(v.name)).join(", ") : ""}</div>${choose}</div>`;
   }).join("");
-  const rsTeam = activeTeam().filter(m => (m.status || "active") !== "inactive"), voted = new Set(votes.map(v => v.id));
+  const rsTeam = guest ? [] : activeTeam().filter(m => (m.status || "active") !== "inactive"), voted = new Set(votes.map(v => v.id));
   const notYet = rsTeam.filter(m => !voted.has("_pv_" + m.id)).map(m => esc(m.nickname || m.name));
   const byCo = {}; votes.forEach(v => (byCo[v.company || "Regal Spritz"] = byCo[v.company || "Regal Spritz"] || []).push(v));
-  const who = Object.entries(byCo).map(([c, vs]) => `<div style="font-size:12.5px;margin-top:4px"><b>${esc(c)} · ${vs.length}</b> ${vs.map(v => `<span style="display:inline-flex;align-items:center;gap:2px;background:${W};border-radius:99px;padding:1px 8px;margin:2px 2px 0 0">${esc(v.name)}${isCEO() ? `<button type="button" data-act="pv-reset" data-id="${esc(v.id)}" title="Reset this vote" style="background:none;border:0;color:#d9ece2;cursor:pointer;font-size:13px;padding:0 0 0 4px">×</button>` : ""}</span>`).join("")}</div>`).join("");
+  const who = Object.entries(byCo).map(([c, vs]) => `<div style="font-size:12.5px;margin-top:4px"><b>${esc(c)} · ${vs.length}</b> ${vs.map(v => `<span style="display:inline-flex;align-items:center;gap:2px;background:${W};border-radius:99px;padding:1px 8px;margin:2px 2px 0 0">${esc(v.name)}${!guest && isCEO() ? `<button type="button" data-act="pv-reset" data-id="${esc(v.id)}" title="Reset this vote" style="background:none;border:0;color:#d9ece2;cursor:pointer;font-size:13px;padding:0 0 0 4px">×</button>` : ""}</span>`).join("")}</div>`).join("");
   const me = !mid ? `<div style="font-size:13px;color:#d9ece2">Link your login to a team profile to vote.</div>`
-    : mine ? `<div style="font-size:14px">✅ <b>You voted.</b> <span style="color:#d9ece2">Votes are final. Ask K if you need a change.</span></div>`
+    : mine ? `<div style="font-size:14px">✅ <b>You voted.</b> <span style="color:#d9ece2">Votes are final.</span></div>`
     : `<button class="btn" type="button" data-act="pv-send" style="background:#5a2a9c;color:#fff;border:0;min-height:44px">${S.pvArm && Date.now() - S.pvArm < 4000 ? "Tap again to submit (final)" : "Submit my vote"}</button><span style="font-size:12.5px;color:#d9ece2;margin-left:8px">Answer all ${PARTY.dates.length} dates. You can vote once.</span>`;
   return `<section class="panel" aria-label="Christmas party" style="background:radial-gradient(120% 120% at 85% 0%,#1f7a57,#0f4a36 55%,#093022);color:#fbfaf8;border:0;overflow:hidden">
     <div style="display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap">
@@ -3172,7 +3172,6 @@ function partyCard() {
     ${notYet.length ? `<div style="font-size:12.5px;color:#d9ece2;margin-top:6px">Not voted yet (RS team): ${notYet.join(", ")}</div>` : ""}
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
       <a class="btn sm" href="${PARTY.url}" target="_blank" rel="noopener" style="background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25)">Party plan ↗</a>
-      ${isCEO() ? `<button class="btn sm" type="button" data-act="pv-add" style="background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25)">+ Add a Llamas vote</button>` : ""}
     </div>
   </section>`;
 }
@@ -4857,6 +4856,20 @@ function viewSuppliers() {
     <div style="font-size:12px;color:var(--muted)">Tick items (or all) to select their orders, then set the fulfillment status. It updates the main Orders list too.</div></section>
   <h2 style="margin:4px 0 -8px">Orders</h2>
   ${ordersTable(os.slice(0, 200), "orders", S.of, "osort", "spsel-all")}`;
+}
+// Former team members (inactive in Team) can still sign in with the email code: they see only the Christmas party (K, Dec 17, 2026).
+function partyGuestLoad() {
+  if (S.partyLoading) return; S.partyLoading = true;
+  (window.claude ? window.claude.use("party") : Promise.resolve(null)).then(p => p ? p.state() : null)
+    .then(d => { S.partyState = d || null; S.partyChecked = true; }).catch(() => { S.partyChecked = true; })
+    .finally(() => { S.partyLoading = false; render(); });
+}
+setInterval(() => { if (S.partyState && gated() && document.visibilityState === "visible" && !S.pvArm) { S.partyChecked = false; render(); } }, 60e3);
+function viewPartyGuest() {
+  const me = (S.partyState && S.partyState.me) || {}, fn = String(me.nickname || me.name || "").split(" ")[0];
+  return `<section class="hero hero-w" aria-label="Welcome"><div class="hero-l"><h2 class="hero-greet">Merry Christmas${fn ? ", " + esc(fn) : ""}! 🎄</h2>
+    <figure class="hero-q"><blockquote>You're invited to the Regal Spritz × Llamas Accounting Christmas Party. Pick the dates you're free below.</blockquote></figure></div></section>
+    ${partyCard(S.partyState) || `<div class="panel"><div class="empty">The Christmas party is over. Thank you for celebrating with us!</div></div>`}`;
 }
 function viewGate() {
   const em = (S.me && S.me.email) || "", sent = S.accessreq.some(r => r.id === S.uid);
@@ -10286,12 +10299,13 @@ document.addEventListener("click", guard(async ev => {
     case "sup-list": return openSupplierList();
     case "sup-mark": await supMark(b.dataset.sup); return;
     case "pv-pick": { const p = S.partyPick || (S.partyPick = {}); p[b.dataset.d] = p[b.dataset.d] === b.dataset.v ? "" : b.dataset.v; S.pvArm = 0; render(); return; }
-    case "pv-send": { const mid = myMemberId(), p = S.partyPick || {}; if (!mid || pvAll().some(v => v.id === "_pv_" + mid)) return;
+    case "pv-send": { const guest = gated() && S.partyState, mid = guest ? (S.partyState.me || {})._id : myMemberId(), p = S.partyPick || {}, vs = guest ? (S.partyState.votes || []) : pvAll(); if (!mid || vs.some(v => v.id === "_pv_" + mid)) return;
       const left = PARTY.dates.filter(d => !p[d.id]).length; if (left) { toast(`Answer all ${PARTY.dates.length} dates first (${left} left).`); return; }
       if (!S.pvArm || Date.now() - S.pvArm > 4000) { S.pvArm = Date.now(); render(); setTimeout(() => { if (S.pvArm && Date.now() - S.pvArm >= 4000) { S.pvArm = 0; render(); } }, 4100); return; }
-      S.pvArm = 0; const m = member(mid) || {}, id = "_pv_" + mid;
+      S.pvArm = 0;
+      if (guest) { const r = await (await window.claude.use("party")).vote({ ...p }).catch(e => String((e && e.message) || e)); toast(r === "ok" ? "Vote submitted. Thank you! 🎄" : r === "already voted" ? "You already voted." : "Couldn't save your vote: " + r); S.partyChecked = false; render(); return; }
+      const m = member(mid) || {}, id = "_pv_" + mid;
       await save("webmeta", id, { ref: id, name: m.nickname || m.name || firstName(), company: "Regal Spritz", picks: { ...p }, at: Date.now(), by: actor() }); toast("Vote submitted. Thank you! 🎄"); render(); return; }
-    case "pv-add": await pvAdd(); return;
     case "pv-reset": { const v = pvAll().find(x => x.id === b.dataset.id); if (!v || !confirm(`Reset ${v.name}'s vote? They can vote again.`)) return; await remove("webmeta", v.id); toast(`${v.name}'s vote was reset.`); render(); return; }
     case "vat-other": await vatOther(); return;
     case "go-manual": if (!$("#scrim").hidden) closeSheet(); S.view = "orders"; S.cx.show = "manual"; S.sel.clear(); saveNav(); if (!S.web.loaded) webLoad(); render(); window.scrollTo(0, 0); return;
