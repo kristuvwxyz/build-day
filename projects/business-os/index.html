@@ -3132,16 +3132,18 @@ function sjeffCard() {
 const PARTY = { url: "https://claude.ai/artifact/6Mhpf9CfFKvE7b13rBQach", start: "2026-12-27", until: "2026-12-29", label: "Sun, Dec 27 – Mon, Dec 28", note: "Leading date so far" };
 function partyCard() {
   const t = mToday(); if (t > PARTY.until) return "";
-  const days = Math.round((new Date(PARTY.start + "T12:00:00+08:00") - new Date(t + "T12:00:00+08:00")) / 864e5);
-  const big = days > 0 ? `<b style="font-size:40px;line-height:1;color:#E9C64A">${days}</b><span style="font-size:13px">day${days === 1 ? "" : "s"} to go</span>` : `<b style="font-size:30px;line-height:1">🎉</b><span style="font-size:13px">${days === 0 ? "It's today!" : "Party time"}</span>`;
-  return `<section class="panel" aria-label="Christmas party" style="background:radial-gradient(120% 120% at 85% 0%,#1f7a57,#0f4a36 55%,#093022);color:#fbfaf8;border:0;position:relative;overflow:hidden">
-    <div style="font-size:22px;letter-spacing:6px;opacity:.9;margin:-4px 0 6px" aria-hidden="true">🔴🟡🟢🔵🟣🔴🟡🟢</div>
-    <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
-      <div style="flex:1;min-width:200px"><div style="font-size:12px;color:#d9ece2">Regal Spritz × Llamas Accounting</div><h2 style="margin:2px 0 4px;color:#fff">🎄 Christmas Party 2026</h2>
-        <div style="font-size:14px;color:#d9ece2">${esc(PARTY.note)}: <b style="color:#fff">${esc(PARTY.label)}</b> · overnight</div></div>
-      <div style="display:grid;justify-items:center;min-width:84px;padding:8px 12px;border:1px solid rgba(233,198,74,.5);border-radius:14px;background:rgba(255,255,255,.08)">${big}</div>
+  const ms = Math.max(0, new Date(PARTY.start + "T00:00:00+08:00") - Date.now()), d = Math.floor(ms / 864e5), hr = Math.floor(ms % 864e5 / 36e5);
+  const tile = (n, l) => `<div style="display:grid;justify-items:center;gap:4px"><b style="display:block;min-width:58px;text-align:center;font-size:28px;line-height:48px;font-weight:700;color:#E9C64A;background:linear-gradient(#0b3a29 0 50%,#093022 50%);border:1px solid rgba(233,198,74,.35);border-radius:10px;font-variant-numeric:tabular-nums">${n}</b><span style="font-size:11.5px;color:#d9ece2">${l}</span></div>`;
+  const clock = ms > 0 ? `<div style="display:flex;gap:8px">${tile(d, d === 1 ? "day" : "days")}${tile(String(hr).padStart(2, "0"), "hours")}</div>` : `<b style="font-size:28px">🎉 Party time!</b>`;
+  return `<section class="panel" aria-label="Christmas party" style="background:radial-gradient(120% 120% at 85% 0%,#1f7a57,#0f4a36 55%,#093022);color:#fbfaf8;border:0;overflow:hidden">
+    <div style="display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+      <div style="min-width:190px"><div style="font-size:12px;font-weight:600;color:#E9C64A;letter-spacing:.05em">✦ 2026 HOLIDAY CELEBRATION ✦</div>
+        <h2 style="margin:4px 0 6px;color:#fff;font-size:24px">🎄 Christmas Party</h2>
+        <div style="font-size:13px;color:#d9ece2">${esc(PARTY.note)}</div><div style="font-size:15px;font-weight:600;color:#fff">${esc(PARTY.label)} · overnight</div>
+        <div style="font-size:12px;color:#d9ece2;margin-top:2px">Regal Spritz × Llamas Accounting</div></div>
+      ${clock}
     </div>
-    <a class="btn" href="${PARTY.url}" target="_blank" rel="noopener" style="margin-top:12px;background:#5a2a9c;color:#fff;border:0">See dates, tasks and plan ↗</a>
+    <a class="btn" href="${PARTY.url}" target="_blank" rel="noopener" style="margin-top:14px;background:#5a2a9c;color:#fff;border:0">See dates, tasks and plan ↗</a>
   </section>`;
 }
 function viewHome() {
