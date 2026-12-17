@@ -3139,19 +3139,19 @@ const pvDate = s => { const a = new Date(s + "T12:00:00+08:00"), b = new Date(a.
 function partyCard(src) {
   const t = mToday(); if (t > PARTY.until) return "";
   const guest = !!src, votes = guest ? (src.votes || []) : pvAll(), mid = guest ? ((src.me || {})._id || "") : myMemberId(), mine = mid ? votes.find(v => v.id === "_pv_" + mid) : null, pick = S.partyPick || (S.partyPick = {});
-  const tal = PARTY.dates.map(d => ({ d, y: votes.filter(v => v.picks[d.id] === "yes"), m: votes.filter(v => v.picks[d.id] === "maybe") }));
-  const best = [...tal].sort((a, b) => b.y.length - a.y.length || b.m.length - a.m.length)[0], lead = best && best.y.length ? best : null;
+  const tal = PARTY.dates.map(d => ({ d, y: votes.filter(v => v.picks[d.id] === "yes"), m: votes.filter(v => v.picks[d.id] === "no") }));
+  const best = [...tal].sort((a, b) => b.y.length - a.y.length || a.m.length - b.m.length)[0], lead = best && best.y.length ? best : null;
   const ms = lead ? Math.max(0, new Date(lead.d.start + "T00:00:00+08:00") - Date.now()) : 0, dd = Math.floor(ms / 864e5), hr = Math.floor(ms % 864e5 / 36e5);
   const tile = (n, l) => `<div style="display:grid;justify-items:center;gap:4px"><b style="display:block;min-width:56px;text-align:center;font-size:26px;line-height:46px;font-weight:700;color:#E9C64A;background:linear-gradient(#0b3a29 0 50%,#093022 50%);border:1px solid rgba(233,198,74,.35);border-radius:10px;font-variant-numeric:tabular-nums">${n}</b><span style="font-size:11.5px;color:#d9ece2">${l}</span></div>`;
   const clock = lead ? `<div style="display:flex;gap:8px">${tile(dd, dd === 1 ? "day" : "days")}${tile(String(hr).padStart(2, "0"), "hours")}</div>` : `<div style="display:grid;justify-items:center;gap:4px;padding:10px 16px;border:1px solid rgba(233,198,74,.45);border-radius:14px;background:rgba(255,255,255,.08)"><b style="font-size:28px;line-height:1">🗳️</b><span style="font-size:13px;color:#E9C64A;font-weight:600">Vote now</span></div>`;
   const W = "rgba(255,255,255,.1)", btn = (on, bg, fg) => `min-height:40px;border-radius:10px;border:1px solid ${on ? bg : "rgba(255,255,255,.25)"};background:${on ? bg : "transparent"};color:${on ? fg : "#fff"};font-weight:600;font-size:13px;cursor:pointer`;
   const rows = tal.map(({ d, y, m }) => {
     const p = mine ? mine.picks[d.id] : pick[d.id], n = Math.max(votes.length, 1), top = lead && lead.d.id === d.id;
-    const choose = mid && !mine ? `<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px">${[["yes", "Available", "#5a2a9c", "#fff"], ["maybe", "Maybe", "#E9C64A", "#2b2100"], ["no", "Can't", "#2b2b2e", "#fff"]].map(([v, l, bg, fg]) => `<button type="button" data-act="pv-pick" data-d="${d.id}" data-v="${v}" aria-pressed="${p === v}" style="${btn(p === v, bg, fg)}">${l}</button>`).join("")}</div>` : "";
+    const choose = mid && !mine ? `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px">${[["yes", "Yes, I can", "#5a2a9c", "#fff"], ["no", "No, I can't", "#2b2b2e", "#fff"]].map(([v, l, bg, fg]) => `<button type="button" data-act="pv-pick" data-d="${d.id}" data-v="${v}" aria-pressed="${p === v}" style="${btn(p === v, bg, fg)}">${l}</button>`).join("")}</div>` : "";
     return `<div style="padding:10px 12px;border-radius:12px;background:${W};border:1px solid ${top ? "#E9C64A" : "transparent"}">
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${pvCal(d.start)}<div style="display:grid;gap:3px"><b style="color:#fff;font-size:15px">Check-in ${new Date(d.start + "T12:00:00+08:00").toLocaleDateString("en-US", { weekday: "long", timeZone: "Asia/Manila" })}</b><span style="justify-self:start;font-size:11.5px;color:#fff;background:rgba(255,255,255,.14);border-radius:99px;padding:2px 9px">${esc(d.note)}</span></div>${top ? `<span style="margin-left:auto;font-size:11.5px;font-weight:700;color:#2b2100;background:#E9C64A;border-radius:99px;padding:2px 8px">★ Leading</span>` : ""}</div>
-      <div style="height:8px;border-radius:99px;background:rgba(255,255,255,.15);margin:8px 0 4px;display:flex;overflow:hidden"><i style="width:${y.length / n * 100}%;background:#c9a6ff"></i><i style="width:${m.length / n * 100}%;background:#E9C64A"></i></div>
-      <div style="font-size:12.5px;color:#d9ece2">${y.length} available · ${m.length} maybe${y.length ? " · " + y.map(v => esc(v.name)).join(", ") : ""}</div>${choose}</div>`;
+      <div style="height:8px;border-radius:99px;background:rgba(255,255,255,.15);margin:8px 0 4px;display:flex;overflow:hidden"><i style="width:${y.length / n * 100}%;background:#c9a6ff"></i></div>
+      <div style="font-size:12.5px;color:#d9ece2">${y.length} yes · ${m.length} no${y.length ? " · " + y.map(v => esc(v.name)).join(", ") : ""}</div>${choose}</div>`;
   }).join("");
   const rsTeam = guest ? [] : activeTeam().filter(m => (m.status || "active") !== "inactive"), voted = new Set(votes.map(v => v.id));
   const notYet = rsTeam.filter(m => !voted.has("_pv_" + m.id)).map(m => esc(m.nickname || m.name));
@@ -3181,7 +3181,7 @@ async function pvAdd() {
   const name = (prompt("Llamas Accounting member's name") || "").trim(); if (!name) return;
   if (pvAll().some(v => (v.company || "") === "Llamas Accounting" && v.name.toLowerCase() === name.toLowerCase())) { toast(name + " already voted."); return; }
   const picks = {};
-  for (const d of PARTY.dates) { const a = (prompt(`${name} · ${pvDate(d.start)}\nType Y (available), M (maybe) or N (can't)`) || "").trim().toLowerCase(); if (!a) return; picks[d.id] = a[0] === "y" ? "yes" : a[0] === "m" ? "maybe" : "no"; }
+  for (const d of PARTY.dates) { const a = (prompt(`${name} · ${pvDate(d.start)}\nType Y (yes) or N (no)`) || "").trim().toLowerCase(); if (!a) return; picks[d.id] = a[0] === "y" ? "yes" : "no"; }
   const id = "_pv_x" + Date.now().toString(36);
   await save("webmeta", id, { ref: id, name, company: "Llamas Accounting", picks, at: Date.now(), by: actor() }); toast(`Vote added for ${name}.`); render();
 }

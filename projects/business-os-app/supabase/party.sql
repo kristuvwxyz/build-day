@@ -41,7 +41,7 @@ $$;
 create or replace function public.party_clean(p jsonb) returns jsonb
 language sql immutable set search_path = public as $$
   select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) from jsonb_each_text(coalesce(p, '{}'::jsonb)) as e(k, v)
-  where k in ('d20261226', 'd20261227', 'd20261228', 'd20261229') and v in ('yes', 'maybe', 'no')
+  where k in ('d20261226', 'd20261227', 'd20261228', 'd20261229') and v in ('yes', 'no')
 $$;
 
 -- A former employee's own vote (once).
