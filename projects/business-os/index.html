@@ -3386,6 +3386,9 @@ function webItemProduct(i) {
 // S-JEFF pre-order already placed on S-JEFF's sheet by the sync: its qty already counts this order (AVAILABLE − H), so don't take it again (K, Dec 3, 2026).
 const sjPlaced = (ref, p) => { if (!p || p.kind !== "preorder" || !p.sjeffKey) return false; const st = S.webmeta.find(d => d.id === "_sjeff"), v = st && st.placed && st.placed[ref + "|" + p.id]; return !!(v && !v.undone); };
 let webStockBusy = false;
+// Cancelled on the website OR in RS OS (team status Cancelled). K, Dec 17, 2026: RS10410 was Cancelled in RS OS but still
+// Placed on the website, so one device took the stock off and another gave it back every minute.
+const webStockCancel = (o, m) => /cancel|refund/i.test(o.status || "") || (m && m.fulfillment === "cancelled");
 async function webStockSync() {
   if (!S.site || !S.db || S.readOnly || !canOrders() || !S.web.loaded || !S.loaded.products || !S.loaded.webmeta || webStockBusy) return;
   const cfg = S.webmeta.find(d => d.id === "_stock");
@@ -3393,7 +3396,7 @@ async function webStockSync() {
   const me = S.uid || myMemberId() || "rs", now = Date.now(), metaOf = o => S.webmeta.find(d => d.id === webMetaId(o.ref)) || {};
   const todo = S.web.orders.filter(o => {
     const t = webOMs(o); if (!o.ref || !t || t < cfg.from) return false;
-    const m = metaOf(o), cancel = /cancel|refund/i.test(o.status || ""), taken = m.stock === "taken";
+    const m = metaOf(o), cancel = webStockCancel(o, m), taken = m.stock === "taken";
     if (cancel === !taken && !(taken && !cancel && !m.poTaken && t >= PO_STOCK_FROM && !webDone(o))) return false;
     return !(m.stockClaim && m.stockClaim.by !== me && now - m.stockClaim.at < 60000);
   });
@@ -3403,7 +3406,7 @@ async function webStockSync() {
     // Always work from the database copy, never this device's cache: a device with old data (asleep / long-open tab) used to
     // overwrite poTaken with its stale copy and take pre-order qty off a second time (K, Dec 3, 2026: RS10333, RS10365 went to −1).
     const fresh = async o => { try { const f = await wdb().collection("webmeta").doc(webMetaId(o.ref)).get(); const d = f && (f.exists === undefined || f.exists) && f.data ? f.data() : null; return d ? { id: webMetaId(o.ref), ...d } : {}; } catch (e) { return null; } };
-    const need = (o, m) => { const t = webOMs(o), cancel = /cancel|refund/i.test(o.status || ""), taken = m.stock === "taken";
+    const need = (o, m) => { const t = webOMs(o), cancel = webStockCancel(o, m), taken = m.stock === "taken";
       if (cancel === !taken && !(taken && !cancel && !m.poTaken && t >= PO_STOCK_FROM && !webDone(o))) return false;
       return !(m.stockClaim && m.stockClaim.by !== me && Date.now() - m.stockClaim.at < 60000); };
     const mine = [];
@@ -3411,7 +3414,7 @@ async function webStockSync() {
     await new Promise(r => setTimeout(r, 4000));
     for (const o of mine) {
       const m = await fresh(o); if (!m || !m.stockClaim || m.stockClaim.by !== me) continue;
-      const cancel = /cancel|refund/i.test(o.status || ""), upd = { ...clean(m), ref: o.ref, stockClaim: null, at: Date.now() };
+      const cancel = webStockCancel(o, m), upd = { ...clean(m), ref: o.ref, stockClaim: null, at: Date.now() };
       let msg;
       if (!cancel && m.stock === "taken") {   // counted before pre-orders were: take its pre-order items now, once
         const add = {}; for (const i of o.items || []) { const p = webItemProduct(i); if (p && p.kind === "preorder" && !sjPlaced(o.ref, p) && !(m.stockMap || {})[p.id]) add[p.id] = (add[p.id] || 0) + (Number(i.qty) || 1); }
