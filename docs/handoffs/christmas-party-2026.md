@@ -14,7 +14,7 @@ Talk to K in Taglish, short and plain. K is the CEO of Regal Spritz.
 ## Where things live
 | What | Link | Source |
 |---|---|---|
-| Party plan page (public, view-only for staff) | https://claude.ai/artifact/6Mhpf9CfFKvE7b13rBQach | `projects/christmas-party-2026/index.html` + 2 logos |
+| Party plan page (public, view-only, no Claude sign-in) | https://os.regalspritz.com/party/plan.html (old Claude copy: https://claude.ai/artifact/6Mhpf9CfFKvE7b13rBQach) | `projects/christmas-party-2026/index.html` + 2 logos |
 | RS OS Home card (RS team votes, once per login) | https://os.regalspritz.com (Home) | `projects/business-os/index.html`: `PARTY`, `partyCard()`, `viewPartyGuest()`, actions `pv-pick` / `pv-send` / `pv-reset` |
 | Llamas Accounting card (they vote here; embeddable) | https://os.regalspritz.com/party/card.html | `projects/business-os-app/public/party/card.html` |
 | Database functions for votes | — | `projects/business-os-app/supabase/party.sql` |
