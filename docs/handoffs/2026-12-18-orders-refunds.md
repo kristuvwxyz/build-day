@@ -14,6 +14,9 @@ Rules: memory/supplier-list-recheck.md (re-check every order live before any sup
 
 ## IN PROGRESS
 - RS10381 (Venie Ray Ramos, paid ₱11,980): partial refund ₱2,300 owed (Banila Primer Classic 550 + Setting Fixer 550 + YSL Tatouage #216 600 + #211 600; S-JEFF removed them). Was checking TG "FOR REFUND" group (search "2,300" / "Venie") for proof. If paid → log it on the order; if not → tell K.
+  → Checked 7:16 PM (kristinhernan): NO proof found. TG FOR REFUND + GENERAL searched for "Venie", "Ramos", "10381", "2,300", "2300" = no results. Refund not yet requested/sent → told K.
+  New in FOR REFUND Dec 18 7:04 PM (Bai): ₱750 refund request, reason "Oos OH", BDO QR (KalboPogi) — no order # shown.
+  Claude in Chrome not connected on kristinhernan → S-JEFF col H check not done.
   Also docs/sjeff-removed-paid-2026-12-16.md says 3 of those makeup rows were still in S-JEFF col H — check & clear if Jeff can't supply.
 
 ## LEFT / waiting
@@ -24,3 +27,20 @@ Rules: memory/supplier-list-recheck.md (re-check every order live before any sup
 - RS9614 To Summer reseller (unpaid) — Bai checking buyer.
 - Power Fabric foundation listings (sjmwt4m1wxc204–207, sh7260440920197-0) show a Luminous Silk photo — possibly wrong product.
 - Push from kristinhernan failed before (no GitHub login); push via GitHub Desktop (Repository › Push) with computer use.
+
+---
+
+## Website thread ("RS Website" session, from kristinsumiran)
+
+Transcript: ~/.claude/projects/-Users-kristuvwxyz-Documents-AI-Projects/9df3a546-db0f-4d8e-b485-2c0334febdb4.jsonl
+Site add-ons: projects/business-os-app/site-addons/*.html → `python3 projects/business-os-app/cloudflare/build_pages.py` → commit → push (GitHub Desktop) → live in ~1-2 min.
+
+### Done and live
+- Home reviews: one auto-sliding swipeable row (reviews-tidy.html).
+- Christmas look (christmas.html): green top strip, green+red berry garland, gold snow; off after Dec 26. K liked this quiet version (no extra banners).
+- Product page: ETA tag only while an available pre-order option is picked (eta-pill.html).
+- To Summer: Exclusive badge on all 31 pre-order options, Best seller on Triple Tea + Osmanthus, ETA December, first on Pre-order page (best sellers not confirmed at the very front).
+
+### Pending (re-check first, may be handled by newer To Summer work above)
+- To Summer prices: Triple Tea 100/30ml and Osmanthus 100ml sold below cost after discounts. K was going to get Tracy's price list from WhatsApp ("TO SUMMER ORDERS" chat) to compare; no price change without K's OK.
+- Google Merchant Center: account made (Regal Spritz PH, ID 5924317267, store Gmail); stopped at business address (K's to give). Then product feed (sealed on-hand first).
