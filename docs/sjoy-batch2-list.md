@@ -16,3 +16,4 @@ SENT to Joy (WhatsApp) Dec 15, 12:59 PM.
 - Dec 15: Joy reacted ❤️ to the Batch 2 list (seen Dec 16, 3:14 AM). No total/ETA reply yet.
 
 SENT to Joy (WhatsApp) Dec 18, 3:03 PM: Batch 2 = 4 items, ₱18,000 (Night Elixir removed, cancelled). All 4 checked active + paid before sending.
+- Joy (Dec 18, 3:50 PM): Batch 2 ships by Dec 23 ("23 ko na maipadala"). K: "Ok lang sissss".
