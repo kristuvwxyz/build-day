@@ -93,6 +93,20 @@ export default async function handler(req, res) {
     if (!q.length) delete st.rowQ[rk];
   }
 
+  // K (Dec 18, 2026): an order cancelled while its qty is still unconfirmed in H gives that qty back to the sheet
+  // (RS10423, a cancelled duplicate of RS10424, held 1 extra on 3 rows). A ref that also has an open order is left alone.
+  const cancelled = new Set(), openRefs = new Set(lines.map(l => l.ref)), origH = new Map(), takeH = new Map(), takeLog = [];
+  for (const o of web) if (/cancel|refund/i.test(o.status || "") || (meta.get(o.ref) || {}).fulfillment === "cancelled") cancelled.add(o.ref);
+  for (const d of db.orders || []) { const o = d.data || {}; if (["voided", "refunded"].includes(o.payment) || o.fulfillment === "cancelled") cancelled.add(o.num || d.id); }
+  if (!first && !mig) for (const [rk, q] of Object.entries(st.rowQ)) { const r = byKey.get(rk); if (!r) continue;
+    for (const x of [...q]) { const ref = x.k.split("|")[0]; if (!cancelled.has(ref) || openRefs.has(ref)) continue;
+      const h = Number(r.H) || 0, back = Math.min(x.qty, h); if (back <= 0) continue;
+      if (!origH.has(rk)) origH.set(rk, h);
+      r.H = h - back; takeH.set(rk, (takeH.get(rk) || 0) + back); q.splice(q.indexOf(x), 1);
+      st.placed[x.k] = { ...(st.placed[x.k] || {}), undone: true, undoneWhy: "order cancelled before S-JEFF confirmed it: qty taken back from H" };
+      takeLog.push(`${ref} ${r.desc} −${back}`); }
+    if (!q.length) delete st.rowQ[rk]; }
+
   // 1. Place new lines.
   const need = new Map();   // rowKey -> { row, lines: [] }
   const blocked = [];        // lines we can't place
@@ -109,8 +123,9 @@ export default async function handler(req, res) {
     for (const l of ls.sort((a, b) => String(a.ref).localeCompare(String(b.ref)))) {
       if (l.qty <= free) { free -= l.qty; add += l.qty; st.placed[lk(l)] = { qty: l.qty, at: now, row: row.row }; placedNow.push(l); (st.rowQ[k] = st.rowQ[k] || []).push({ k: lk(l), qty: l.qty }); }
       else blocked.push({ ...l, why: `S-JEFF has only ${free} free`, name: row.desc }); }
-    if (add) { addH.set(k, add); writes.push({ row: row.row, desc: row.desc, col: "H", value: (Number(row.H) || 0) + add, was: Number(row.H) || 0 }); }
+    if (add) { addH.set(k, add); writes.push({ row: row.row, desc: row.desc, col: "H", value: (Number(row.H) || 0) + add, was: origH.has(k) ? origH.get(k) : Number(row.H) || 0 }); }
   }
+  for (const [k] of takeH) { if (addH.has(k)) continue; const r = byKey.get(k); writes.push({ row: r.row, desc: r.desc, col: "H", value: Number(r.H) || 0, was: origH.get(k) }); }
   if (blocked.length) {
     const seenB = new Set((prev.blockedSeen || []));
     const fresh = blocked.filter(b => !seenB.has(lk(b)));
@@ -165,7 +180,7 @@ export default async function handler(req, res) {
   const rkOfAlert = a => a.rk || (rows.find(x => x.desc === a.item) ? rowKey(rows.find(x => x.desc === a.item)) : "");
   st.alerts = st.alerts.filter(a => { if (a.type !== "removed") return true; const k = rkOfAlert(a); return !k || gap(k) !== 0; });
   st.alerts = [...alerts, ...st.alerts].slice(0, 200);
-  st.log = [{ at: now, first, placed: placedNow.map(l => `${l.ref} ${pById.get(l.pid).name} ×${l.qty}`), status: changes, stock: prodSet.length, archived: hidN, restocked: backN, alerts: alerts.length, writes: writes.length }, ...st.log].slice(0, 100);
+  st.log = [{ at: now, first, placed: placedNow.map(l => `${l.ref} ${pById.get(l.pid).name} ×${l.qty}`), takenBack: takeLog, status: changes, stock: prodSet.length, archived: hidN, restocked: backN, alerts: alerts.length, writes: writes.length }, ...st.log].slice(0, 100);
   st.lastRun = now; st.rows = rows.length;
 
   if (!dry) {
