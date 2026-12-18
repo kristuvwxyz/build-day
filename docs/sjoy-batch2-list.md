@@ -3,12 +3,12 @@ Batch 1 (Dec 3–11 orders) shipped by LBC, box arrived at shop Dec 14; staff un
 One list only (K, Dec 15): re-send the whole list as "BATCH 2 - ORDERS" in K's format.
 
 BATCH 2 - ORDERS
-1 x 1 Million Night Elixir | 100ml - ₱4.5k · RS10398 (sent to Joy Dec 12 12:48 PM)
 1 x Y Iced Cologne | 100ml - ₱5k · RS10406 (paid) — new
 1 x Bleu de Chanel EDT | 100ml - ₱5k · RS10413 (billed Dec 15 9:13 AM)
 1 x Dior Homme Cologne | 125ml - ₱4k · RS10418 (Placed Dec 16) — new Dec 18
 1 x Power Of You | 100ml - ₱4k · RS10419 (Placed Dec 16) — new Dec 18
-TOTAL : ₱22,500
+TOTAL : ₱18,000
+(Dec 18: RS10398 1 Million Night Elixir removed: cancelled by Bai Dec 16, unpaid. All 4 above are paid.)
 
 Joy Dec 14 4:26 PM: everything on her list still available; "update mu ako pag may add ka order".
 
