@@ -6243,11 +6243,12 @@ async function autoBillSorted(o) {
   if (!r || !r.ok) { if (r && MAIL_LIMIT_RE.test(r.error || "")) mailLimitHit(); toast(`Balance bill for ${onum(cur)} not sent: ${(r && r.error) || "the website didn't answer"}. Send it from Bill.`); return false; }
   const meta = cur.web ? (S.webmeta.find(d => d.ref === cur.ref) || {}) : cur;
   await rrPatch(cur, { toBill: true, paidAmt: c.paid, payVia: "manual", mailed: { ...(meta.mailed || {}), arrived: Date.now() }, bill: { at: Date.now(), due: c.due, amt: c.amt, sf: c.sf, to: cur.email, via: "manual", link: "", by: actor(), auto: true },
-    log: logAdd(meta, [`moved to Sorted: emailed the balance bill of ${peso2(c.amt)} (balance ${peso2(c.bal)} + shipping ${peso2(c.sf)}) to ${cur.email}, pay by ${billDay(c.due)}`]) });
-  toast(`Sorted: balance bill ${peso2(c.amt)} emailed to ${cur.email}.`); return true;
+    log: logAdd(meta, [`moved to ${cur.fulfillment === "sorted" ? "Sorted" : "Arrived"}: emailed the balance bill of ${peso2(c.amt)} (balance ${peso2(c.bal)} + shipping ${peso2(c.sf)}) to ${cur.email}, pay by ${billDay(c.due)}`]) });
+  toast(`Arrived: balance bill ${peso2(c.amt)} emailed to ${cur.email}.`); return true;
 }
 function custMailStep(o, ful) { const step = MAIL_STEP[ful]; if (!step || !o.email) return;
-  if (ful === "sorted") { setTimeout(async () => { const cur = (o.web ? webAsOrders().find(x => x.ref === o.ref) : S.orders.find(x => x.id === o.id)) || o; const billed = await autoBillSorted(cur).catch(() => false); if (!billed) custMail(cur, "arrived").catch(() => {}); }, 1500); return; } if (ful === "cancelled" && o.web && isManualWeb(o)) return; /* website sends the cancel email for Manual Processing (backend v36) */ setTimeout(() => { const cur = o.web ? webAsOrders().find(x => x.ref === o.ref) : S.orders.find(x => x.id === o.id); custMail(cur || o, step).catch(() => {}); }, 1500); }
+  // K (Dec 20, 2026): Arrived and Arrived-Hold bill right away too (balance + payment options), not just an arrival notice.
+  if (ARRIVED_FUL.includes(ful)) { setTimeout(async () => { const cur = (o.web ? webAsOrders().find(x => x.ref === o.ref) : S.orders.find(x => x.id === o.id)) || o; const billed = await autoBillSorted(cur).catch(() => false); if (!billed) custMail(cur, "arrived").catch(() => {}); }, 1500); return; } if (ful === "cancelled" && o.web && isManualWeb(o)) return; /* website sends the cancel email for Manual Processing (backend v36) */ setTimeout(() => { const cur = o.web ? webAsOrders().find(x => x.ref === o.ref) : S.orders.find(x => x.id === o.id); custMail(cur || o, step).catch(() => {}); }, 1500); }
 /* ---------- review invitations: after an order ships, email the buyer a link to review each item on its product page ----------
    NCR / Luzon after 3 days, Visayas after 5, Mindanao after 7 (no province: 7). Sooner if the buyer taps "Order received" on the website.
    Orders shipped from Oct 8, 2026. Once per order (mailed.review). Runs on any open team device (lock webmeta/_reviewmail). */
