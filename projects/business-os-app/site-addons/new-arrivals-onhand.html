@@ -1,0 +1,20 @@
+<!--
+  Regal Spritz PH: New Arrivals = on-hand pieces with the "New arrival" badge only (K, 2026-12-21: "onhand onlyyyy.
+  no preorder under New Arrivals", pre-orders there were misleading). On the New Arrivals page the Pre-Order tab is hidden,
+  and on the Pre-Order list the New Arrivals filter chip is hidden. If both ever end up on at once, it switches back to On Hand.
+-->
+<style>
+.wrap:has([data-group=cat] .chip.on[data-v=new]) .avail-tabs [data-av=pre]{display:none!important}
+.wrap:has(.avail-tabs [data-av=pre].on) [data-group=cat] .chip[data-v=new]{display:none!important}
+</style>
+<script>
+(function () {
+  var fix = function () {
+    var pre = document.querySelector('.avail-tabs [data-av=pre].on'), nw = document.querySelector('[data-group=cat] .chip.on[data-v=new]');
+    if (pre && nw) { var on = document.querySelector('.avail-tabs [data-av=on]'); if (on) on.click(); }
+  };
+  new MutationObserver(fix).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('hashchange', function () { setTimeout(fix, 300); });
+  fix();
+})();
+</script>
