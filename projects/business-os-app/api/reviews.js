@@ -22,6 +22,9 @@ export default async function handler(req, res) {
       let b = req.body; if (typeof b === "string") { try { b = JSON.parse(b || "{}"); } catch (e) { b = {}; } }
       b = b || {};
       if (b.website) return res.status(200).json({ ok: true });   // hidden honeypot field filled = a bot
+      // Bots post straight to this address (no Origin header, no product): the real website form always sends both.
+      // Dec 21, 2026: "Weldon Gibson" spam review came in with no product. Answer ok so the bot doesn't retry, but don't save.
+      if (!origin || !(String(b.handle || "").trim() || String(b.product || "").trim())) return res.status(200).json({ ok: true });
       // Review photos: JPEG only, max 1 MB each, at most 3. Named by content, so the same photo twice is one file.
       const pics = [];
       for (const ph of (Array.isArray(b.photos) ? b.photos : []).slice(0, 3)) {
