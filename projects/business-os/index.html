@@ -6291,7 +6291,22 @@ async function billSend(id, via, copyOnly) {
 // Balance (arrived pre-orders): the bill list below. Sub-filter All / New orders / Balance.
 const mayaWaitWeb = () => S.web.loaded ? webAsOrders().filter(o => !isManualWeb(o) && /maya|card/i.test(o.payMethod || "") && o.payment === "pending" && o.fulfillment !== "cancelled" && !o.archived) : [];
 const mayaWaitRs = () => S.orders.filter(o => o.payVia === "maya" && o.payment === "pending" && rrPayable(o) && o.fulfillment !== "cancelled");
-const newBillCount = () => (S.site ? manualNeeds().length + bdoCount() + mayaWaitWeb().length : 0) + mayaWaitRs().length;
+// Every other unpaid new order (no Maya / BDO / Manual Processing step): no pay link picked yet, or an e-wallet / bank receipt
+// sent and waiting. Arrived pre-orders are in Balance; shipped / cancelled ones are left out (K, Dec 21, 2026: "Yes, add them").
+const unpaidOtherRows = () => { const skip = new Set([...mayaWaitWeb(), ...mayaWaitRs()].map(o => o.id));
+  const bdoRefs = new Set(S.web.loaded ? S.web.orders.filter(bdoNeeds).map(o => o.ref) : []), rsBdo = new Set(rsBdoNeeds().map(o => o.id));
+  return allOrderRows().filter(o => o.payment === "pending" && !isVoid(o) && !o.archived && !["cancelled", "fulfilled"].includes(o.fulfillment) && !ARRIVED_FUL.includes(o.fulfillment)
+    && !skip.has(o.id) && !(o.web && (isManualWeb(o) || bdoRefs.has(o.ref))) && !rsBdo.has(o.id)).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); };
+function unpaidOtherPanel() {
+  const rows = unpaidOtherRows(); if (!rows.length) return `<div class="panel"><div class="empty">No other unpaid new orders. 🎉</div></div>`;
+  const days = o => Math.floor((Date.now() - (o.createdAt || 0)) / 864e5);
+  return `<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">Unpaid orders with no Maya / BDO / Manual Processing step. Send the Royal Receipt (pick BDO, Maya or e-wallet / bank) or follow up. Oldest first.</div>
+  <div class="cx-list">${rows.map(o => { const sent = o.receipt && o.receipt.at, d = days(o);
+    return `<div class="panel cx-card${sent ? "" : " pend"}"><div class="cx-top"><button type="button" class="onum linkish" ${o.web ? `data-webopen="${esc(o.ref)}"` : `data-open="${esc(o.id)}"`}>${o.web ? "#" + esc(o.num) : esc(onum(o))}</button><span>${esc(o.customer || "")}</span><span class="cx-when">${esc(relTime(o.createdAt))} · ${o.web ? "Website" : "RS OS"} · ${peso(o.web ? total(o) : rrDue(o))}</span>${d >= 7 ? `<span class="badge red">${d} days unpaid</span>` : ""}</div>
+      <div class="cx-foot">${sent ? `<span class="badge green">Receipt sent ${esc(relTime(sent))}${o.payVia ? " · " + esc((PAYVIA.find(x => x[0] === o.payVia) || [, o.payVia])[1]) : ""}</span>` : `<span class="badge amber">No pay link / receipt yet</span>`}${o.email ? "" : ` <span class="badge red">No email</span>`}
+      <span style="flex:1"></span><button class="btn ${sent ? "" : "primary "}sm" type="button" data-act="receipt" data-id="${esc(o.id)}">👑 ${sent ? "Open Royal Receipt" : "Send Royal Receipt"}</button></div></div>`; }).join("")}</div>`;
+}
+const newBillCount = () => (S.site ? manualNeeds().length + bdoCount() + mayaWaitWeb().length : 0) + mayaWaitRs().length + unpaidOtherRows().length;
 const toBillBadge = () => { const n = billRows().length + newBillCount(); return n ? `<span class="badge red cx-n" title="${n} to collect">${n}</span>` : ""; };
 function mayaPanel() {
   const web = mayaWaitWeb().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)), rs = mayaWaitRs().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
@@ -6305,7 +6320,7 @@ function toBillPanel() {
   const f = S.cx.bsub || "all", nNew = newBillCount(), nBal = billRows().length;
   const seg = `<div class="seg" role="group" aria-label="To bill filter" style="margin:4px 0 12px"><button type="button" data-bsub="all" aria-pressed="${f === "all"}">All (${nNew + nBal})</button><button type="button" data-bsub="new" aria-pressed="${f === "new"}">New orders · DP / full (${nNew})</button><button type="button" data-bsub="bal" aria-pressed="${f === "bal"}">Balance · arrived (${nBal})</button></div>`;
   const sec = (title, n, body) => `<section style="margin:0 0 22px"><h2 style="font-size:18px;margin:0 0 6px">${title} <span style="color:var(--muted);font-weight:500">(${n})</span></h2>${body}</section>`;
-  const neu = (S.site ? sec("👑 Manual Processing · Royal Receipt to send", manualNeeds().length, manualPanel()) + sec("🏦 BDO links to make", bdoCount(), bdoPanel()) : "") + sec("💳 Maya · waiting for payment", mayaWaitWeb().length + mayaWaitRs().length, mayaPanel());
+  const neu = (S.site ? sec("👑 Manual Processing · Royal Receipt to send", manualNeeds().length, manualPanel()) + sec("🏦 BDO links to make", bdoCount(), bdoPanel()) : "") + sec("💳 Maya · waiting for payment", mayaWaitWeb().length + mayaWaitRs().length, mayaPanel()) + sec("🧾 Other unpaid new orders", unpaidOtherRows().length, unpaidOtherPanel());
   const bal = sec("📦 Balance · arrived orders", nBal, billPanel());
   return seg + (f === "new" ? neu : f === "bal" ? bal : neu + bal);
 }
