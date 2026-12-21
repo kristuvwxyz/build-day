@@ -3382,7 +3382,7 @@ function webAsOrders() {
     return { receivedAt: o.receivedAt ? webMs(o.receivedAt) : 0, shippedAt: m.shippedAt || (o.shippedAt ? webMs(o.shippedAt) : 0) || (((m.log || []).find(l => /Fulfillment Status → Shipped/.test(l.msg || "")) || {}).at || 0), id: "web:" + o.ref, web: true, ref: o.ref, num: String(o.ref || "").replace(/^#/, ""), createdAt: t, date: t ? dstr(t) : "", customer: o.name || "",
       phone: o.mobile || "", email: o.email || "", ship: { address1: o.address || "", city: o.city || "", province: o.province || "", phone: o.mobile || "", name: o.name || "" },
       supOrdered: m.supOrdered, itemFul: m.itemFul || null, items: (o.items || []).map(i => ({ productId: (webItemProduct(i) || {}).id || "", name: [i.title, i.variant].filter(Boolean).join(" | "), qty: Number(i.qty) || 1, price: Number(i.price) || 0, kind: i.kind === "preorder" || i.preorder === true ? "preorder" : i.kind === "onhand" ? "onhand" : "" })),
-      shipFee: Number(o.shipping) || 0, dueRaw: Number(o.due) || 0, dpBal, bill: m.bill || null, paidAmt: m.paidAmt, toBill: !!m.toBill, adjust: (Number(o.total) || 0) - (Number(o.shipping) || 0) - (o.items || []).reduce((a, i) => a + (Number(i.qty) || 1) * (Number(i.price) || 0), 0),
+      shipFee: Number(o.shipping) || 0, dueRaw: Number(o.due) || 0, dpBal, bill: m.bill || null, bills: m.bills || [], paidAmt: m.paidAmt, toBill: !!m.toBill, adjust: (Number(o.total) || 0) - (Number(o.shipping) || 0) - (o.items || []).reduce((a, i) => a + (Number(i.qty) || 1) * (Number(i.price) || 0), 0),
       payment, fulfillment, tracking: o.tracking || "", courier: m.courier || "J&T", assignee: m.assignee || (cancel || webDone(o) ? "" : ownerOf({ phone: o.mobile, email: o.email, customer: o.name })),
       tags: m.tags || [], note: m.note || "", siteNote: o.note || "", platform: "website", payMethod: o.payment || "", payVia: m.payVia || (/manual/i.test(o.payment || "") ? "" : undefined), payLink: m.payLink || "", mayaId: m.mayaId || "", receipt: m.receipt || null, cancel: o.cancel || null, shipPref: o.shipPref || "",
       log: [{ at: t, by: "Website", msg: "order placed on the website" + (o.mayaPaid ? " · paid via Maya" : "") }, ...(m.log || [])] };
@@ -3691,7 +3691,7 @@ function openWebOrder(ref) {
       <div class="field"><label for="web-track">Tracking number</label><input id="web-track" value="${esc(o.tracking || "")}" autocomplete="off" placeholder="e.g. JT0012345678"></div>
       <div style="display:flex;gap:8px"><button class="btn primary" type="button" data-act="web-save" data-ref="${esc(o.ref)}">Save status</button><button class="btn ghost" type="button" data-act="close">Close</button></div>` : `<button class="btn ghost" type="button" data-act="close">Close</button>`}
     <div class="sheet-err" id="sheet-err" hidden></div>
-    ${oLogHtml((S.webmeta.find(d => d.ref === o.ref) || {}).log, "w:" + o.ref)}`);
+    ${billCopiesHtml((S.webmeta.find(d => d.ref === o.ref) || {}).bills)}${oLogHtml((S.webmeta.find(d => d.ref === o.ref) || {}).log, "w:" + o.ref)}`);
 }
 // BDO Checkout has no API: staff make the link or email bill on BDO's site, then paste the link here (website backend v18 saves it as Pay Ref).
 const isBdo = o => !!o && /bdo/i.test(o.payment || "");
@@ -5896,7 +5896,7 @@ const rrFind = id => S.orders.find(x => x.id === id) || S.archived.find(x => x.i
 async function rrPatch(o, data) {
   if (!o.web) return patch("orders", o.id, data);
   const m = S.webmeta.find(d => d.ref === o.ref) || {}, keep = {};
-  for (const k of ["payVia", "payLink", "mop", "mayaId", "receipt", "bill", "paidAmt", "toBill", "dpForfeit", "mailed"]) if (k in data) keep[k] = data[k];
+  for (const k of ["payVia", "payLink", "mop", "mayaId", "receipt", "bill", "bills", "paidAmt", "toBill", "dpForfeit", "mailed"]) if (k in data) keep[k] = data[k];
   if (data.log) keep.log = data.log.filter(l => l.by !== "Website").slice(-80);
   if (data.payLink && /bdo\.com\.ph/i.test(data.payLink) && S.site) await S.site.update(o.ref, { bdoLink: data.payLink }).catch(() => null);
   const row = { ...clean(m), ref: o.ref, ...keep }; await save("webmeta", webMetaId(o.ref), row);
@@ -6143,6 +6143,15 @@ function billSum(o) {
 }
 document.addEventListener("input", e => { const t = e.target; if (!t.id || (t.id !== "bl-paid" && t.id !== "bl-sf")) return; const o = S.sheetBill && rrFind(S.sheetBill); if (o) billSum(o); });
 document.addEventListener("change", e => { if (e.target.id === "bl-free") { const o = S.sheetBill && rrFind(S.sheetBill); if (o) billSum(o); } });
+// Copy of every bill sent (K, Dec 21, 2026): saved on the order so staff can match it to what the buyer paid. Text only (small); last 6 kept.
+function billCopy(cur, c, link, mode, auto) {
+  return { at: Date.now(), amt: c.amt, paid: c.paid, bal: c.bal, sf: c.sf, due: c.due, via: mode, to: cur.email || "", by: auto ? "Auto" : actor(), items: (cur.items || []).map(i => ({ name: i.name, qty: i.qty, price: i.price })), text: billText(cur, c, link, mode) };
+}
+const billsAdd = (cur, entry) => [...(Array.isArray(cur.bills) ? cur.bills : []), entry].slice(-6);
+function billCopiesHtml(bills) {
+  if (!Array.isArray(bills) || !bills.length) return "";
+  return `<details class="olog" style="margin:10px 0"><summary class="olog-h" style="cursor:pointer">Bills sent (${bills.length})</summary>${[...bills].reverse().map(b => `<div style="margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px"><div style="font-size:13px"><b>${peso2(b.amt)}</b> · ${esc(b.via === "maya" ? "Maya link" : "e-wallet / bank")} · ${esc(b.to || "no email")} · ${esc(relTime(b.at))} · by ${esc(b.by || "")}</div><div style="font-size:12px;color:var(--muted)">Paid ${peso2(b.paid)} · balance ${peso2(b.bal)} · shipping ${peso2(b.sf)}${b.due ? " · pay by " + esc(billDay(b.due)) : ""}</div><pre style="white-space:pre-wrap;font:inherit;font-size:12.5px;margin:6px 0 0">${esc(b.text || "")}</pre></div>`).join("")}</details>`;
+}
 async function billSend(id, via, copyOnly) {
   const o = rrFind(id); if (!o) return;
   const free = !!($("#bl-free") && $("#bl-free").checked), paid = numv("bl-paid"), c = billCalc(o, paid, free ? 0 : numv("bl-sf"));
@@ -6161,7 +6170,7 @@ async function billSend(id, via, copyOnly) {
   const cur = rrFind(id) || o;
   const r = await S.site.email({ to: o.email, subject: billArrivedNow(o) ? `Your order ${onum(o)} has arrived · balance due ${peso2(c.amt)}` : `Your order ${onum(o)} is confirmed · payment due ${peso2(c.amt)}`, html: billHTML(o, c, link, mode), text: billText(o, c, link, mode), kind: "update" }).catch(e => ({ ok: false, error: e && e.message }));
   if (!r || !r.ok) { if (r && MAIL_LIMIT_RE.test(r.error || "")) { mailLimitHit(); return sheetError("Gmail's daily email limit is reached. Use Copy text for chat, or send tomorrow."); } return sheetError(`Bill not sent: ${(r && r.error) || "the website didn't answer"}.`); }
-  const data = { paidAmt: paid, bill: { at: Date.now(), due: c.due, amt: c.amt, sf: c.sf, to: o.email, via: mode, link, by: actor() }, log: logAdd(cur, [`emailed a balance bill of ${peso2(c.amt)} (balance ${peso2(c.bal)} + shipping ${peso2(c.sf)}) to ${o.email}, pay by ${billDay(c.due)}`]) };
+  const data = { paidAmt: paid, bills: billsAdd(cur, billCopy(o, c, link, mode, false)), bill: { at: Date.now(), due: c.due, amt: c.amt, sf: c.sf, to: o.email, via: mode, link, by: actor() }, log: logAdd(cur, [`emailed a balance bill of ${peso2(c.amt)} (balance ${peso2(c.bal)} + shipping ${peso2(c.sf)}) to ${o.email}, pay by ${billDay(c.due)}`]) };
   if (link) Object.assign(data, { payLink: link, payVia: "maya", mop: "Maya" }); else Object.assign(data, { payVia: "manual" });
   if (!o.web) Object.assign(data, { shipFee: c.sf, ...(free ? { shipFree: true } : {}) });
   await rrPatch(cur, data);
@@ -6272,7 +6281,7 @@ async function autoBillSorted(o) {
   const r = await S.site.email({ to: cur.email, subject: `Your order ${onum(cur)} has arrived · balance due ${peso2(c.amt)}`, html: billHTML(cur, c, "", "manual"), text: billText(cur, c, "", "manual"), kind: "update" }).catch(e => ({ ok: false, error: e && e.message }));
   if (!r || !r.ok) { if (r && MAIL_LIMIT_RE.test(r.error || "")) mailLimitHit(); toast(`Balance bill for ${onum(cur)} not sent: ${(r && r.error) || "the website didn't answer"}. Send it from Bill.`); return false; }
   const meta = cur.web ? (S.webmeta.find(d => d.ref === cur.ref) || {}) : cur;
-  await rrPatch(cur, { toBill: true, paidAmt: c.paid, payVia: "manual", mailed: { ...(meta.mailed || {}), arrived: Date.now() }, bill: { at: Date.now(), due: c.due, amt: c.amt, sf: c.sf, to: cur.email, via: "manual", link: "", by: actor(), auto: true },
+  await rrPatch(cur, { toBill: true, bills: billsAdd(cur, billCopy(cur, c, "", "manual", true)), paidAmt: c.paid, payVia: "manual", mailed: { ...(meta.mailed || {}), arrived: Date.now() }, bill: { at: Date.now(), due: c.due, amt: c.amt, sf: c.sf, to: cur.email, via: "manual", link: "", by: actor(), auto: true },
     log: logAdd(meta, [`moved to ${cur.fulfillment === "sorted" ? "Sorted" : "Arrived"}: emailed the balance bill of ${peso2(c.amt)} (balance ${peso2(c.bal)} + shipping ${peso2(c.sf)}) to ${cur.email}, pay by ${billDay(c.due)}`]) });
   toast(`Arrived: balance bill ${peso2(c.amt)} emailed to ${cur.email}.`); return true;
 }
@@ -7010,7 +7019,7 @@ function openOrderDetails(id) {
     ${cs ? `<div class="field"><label for="d-track">Tracking # (waybill) · ${esc(COURIER_LABEL[courierOf(o)] || "")}</label><input id="d-track" value="${esc(o.tracking || "")}" autocomplete="off"></div>${o.tracking ? `<div style="font-size:12.5px">🚚 ${esc(COURIER_LABEL[courierOf(o)])} ${esc(o.tracking)}</div>` : ""}` : ""}
     <div id="sheet-err" class="confirm" hidden></div>
     <div class="sheet-foot"><button class="btn" type="button" data-act="close">${editable ? "Cancel" : "Close"}</button>${editable ? `<button class="btn primary" type="submit">Save changes</button>` : ""}</div>
-    ${oLogHtml(o.log, "o:" + o.id)}`,
+    ${billCopiesHtml(o.bills)}${oLogHtml(o.log, "o:" + o.id)}`,
   editable ? async () => {
     const ch = {};
     if (cs) { const tr = val("d-track").trim(); if (tr !== (o.tracking || "")) Object.assign(ch, { tracking: tr, trackingAt: tr ? Date.now() : 0 }); }
