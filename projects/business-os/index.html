@@ -1100,6 +1100,7 @@ select.status:not([multiple]), select.lcell:not([multiple]) { background-positio
 .subtabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 0 7px; margin-bottom: -1px; color: var(--muted, #8a8090); font-size: 13px; cursor: pointer; }
 .subtabs button:hover { color: var(--fg); }
 .subtabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--dc, var(--brand)); font-weight: 600; }
+.cx-seg .tab-arrange { color: var(--muted); background: none; border-style: dashed; font-weight: 500; }
 .tabs.pills .tab-arrange { margin-left: auto; color: var(--muted); background: none; border-style: dashed; font-weight: 500; }
 @media (max-width: 720px) { .tabs.pills { flex-wrap: nowrap; overflow-x: auto; } }
 .fixedtbl td { vertical-align: middle; padding-top: 9px; padding-bottom: 9px; } .fixedtbl td.l .ied { padding-left: 8px; } .fixedtbl select.ied { width: auto; margin: 0 auto; } .fixedtbl .fx-name { font-weight: 600; } .fixedtbl .fx-amt { font-weight: 600; }
@@ -4506,6 +4507,21 @@ function openTabsArrange(dep) {
     await save("colprefs", tabKey(dep), { table: "tabs", dept: dep, order, by: actor(), at: Date.now() }); closeSheet(); toast("Tabs arranged."); });
   colDragInit(document.getElementById("colrows"));
 }
+// Orders tabs (K, Dec 21, 2026): default = most used first; each person arranges their own (saved per person in colprefs, others unaffected).
+const ORDER_TAB_DEFAULT = ["all", "pending", "payconf", "bill", "manual", "bdo", "refund", "cx", "ret", "shipped", "arch"];
+const ORDER_TAB_NAMES = { all: "ALL", pending: "PENDING", payconf: "Payment conf", bill: "To bill", manual: "Manual Processing", bdo: "BDO link requests", refund: "For refund", cx: "Cancellation requests", ret: "Returns", shipped: "Shipped", arch: "Cancelled" };
+const orderTabIds = () => tabOrder("ordertabs", ORDER_TAB_DEFAULT);
+function openOrderTabsArrange() {
+  const tabs = orderTabIds();
+  openSheet(`<h3>Arrange order tabs</h3>
+    <div style="font-size:13px;color:var(--muted)">Drag ⠿ to move. Saved for you only; other staff keep their own order.</div>
+    <div id="colrows" class="colrows">${tabs.map(t => `<div class="colrow" data-ck="${t}"><label>${esc(ORDER_TAB_NAMES[t] || t)}</label><span class="col-grip" title="Drag to move" aria-label="Drag to move">⠿</span></div>`).join("")}</div>
+    <button class="btn ghost sm" type="button" data-act="tabs-reset" data-dept="ordertabs" style="align-self:flex-start">Reset to default</button>
+    <div class="sheet-foot"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn primary" type="submit">Save</button></div>`,
+  async () => { const order = [...document.querySelectorAll("#colrows .colrow")].map(r => r.dataset.ck);
+    await save("colprefs", tabKey("ordertabs"), { table: "tabs", dept: "ordertabs", order, by: actor(), at: Date.now() }); closeSheet(); toast("Tabs arranged."); });
+  colDragInit(document.getElementById("colrows"));
+}
 function colOrder(table) {
   const T = TABLE_COLS[table], pr = colPref(table);
   const show = (T.byDept && T.byDept[ctxDept()]) || T.show;
@@ -4739,7 +4755,21 @@ function viewOrders() {
       <button class="btn ghost sm" type="button" data-bulk="clear">Clear</button>
       ${canShip() ? `<button class="btn sm primary" type="button" data-act="jnt-file" style="margin-left:auto">J&T booking file</button>` : ""}</div>` : "";
   const arT = canAll(), cxOn = S.cx.show === true && S.site, arOn = S.cx.show === "arch" && arT, bdOn = S.cx.show === "bdo" && S.site && canPay(), rtOn = S.cx.show === "ret" && S.site, mpOn = S.cx.show === "manual" && S.site && canPay(), shOn = S.cx.show === "shipped", rfOn = S.cx.show === "refund" && canPay(), pdOn = S.cx.show === "pending", blOn = S.cx.show === "bill" && canPay();
-  const cxTabs = S.site || arT ? `<div class="seg cx-seg" role="group" aria-label="Orders, cancellation requests or cancelled orders"><button type="button" data-cx="0" aria-pressed="${!cxOn && !arOn && !bdOn && !rtOn && !mpOn && !shOn && !blOn && !pdOn && !rfOn}">ALL</button><button type="button" data-cx="pending" aria-pressed="${pdOn}">PENDING <span style="color:var(--muted)">${allOrderRows().filter(isPendingOrder).length}</span></button>${canPay() ? `<button type="button" data-cx="bill" aria-pressed="${blOn}">To bill${billBadge()}</button><button type="button" data-cx="refund" aria-pressed="${rfOn}">For refund${rfBadge()}</button>` : ""}<button type="button" data-cx="shipped" aria-pressed="${shOn}">Shipped <span style="color:var(--muted)">${allOrderRows().filter(o => o.fulfillment === "fulfilled" && !o.archived).length}</span></button>${S.site ? `<button type="button" data-cx="1" aria-pressed="${!!cxOn}">Cancellation requests${cxBadge()}</button><button type="button" data-cx="ret" aria-pressed="${!!rtOn}">Returns${retBadge()}</button>` : ""}${S.site && canPay() ? `<button type="button" data-cx="manual" aria-pressed="${!!mpOn}">Manual Processing${manualBadge()}</button><button type="button" data-cx="bdo" aria-pressed="${!!bdOn}">BDO link requests${bdoBadge()}</button>` : ""}${arT ? `<button type="button" data-cx="arch" aria-pressed="${arOn}">Cancelled <span style="color:var(--muted)">${archivedCount()}</span></button>` : ""}</div>` : "";
+  const none = !cxOn && !arOn && !bdOn && !rtOn && !mpOn && !shOn && !blOn && !pdOn && !rfOn;
+  const otDefs = {
+    all: [true, `<button type="button" data-cx="0" aria-pressed="${none}">ALL</button>`],
+    pending: [true, `<button type="button" data-cx="pending" aria-pressed="${pdOn}">PENDING <span style="color:var(--muted)">${allOrderRows().filter(isPendingOrder).length}</span></button>`],
+    bill: [canPay(), `<button type="button" data-cx="bill" aria-pressed="${blOn}">To bill${billBadge()}</button>`],
+    manual: [S.site && canPay(), `<button type="button" data-cx="manual" aria-pressed="${!!mpOn}">Manual Processing${manualBadge()}</button>`],
+    bdo: [S.site && canPay(), `<button type="button" data-cx="bdo" aria-pressed="${!!bdOn}">BDO link requests${bdoBadge()}</button>`],
+    refund: [canPay(), `<button type="button" data-cx="refund" aria-pressed="${rfOn}">For refund${rfBadge()}</button>`],
+    cx: [S.site, `<button type="button" data-cx="1" aria-pressed="${!!cxOn}">Cancellation requests${cxBadge()}</button>`],
+    ret: [S.site, `<button type="button" data-cx="ret" aria-pressed="${!!rtOn}">Returns${retBadge()}</button>`],
+    shipped: [true, `<button type="button" data-cx="shipped" aria-pressed="${shOn}">Shipped <span style="color:var(--muted)">${allOrderRows().filter(o => o.fulfillment === "fulfilled" && !o.archived).length}</span></button>`],
+    arch: [arT, `<button type="button" data-cx="arch" aria-pressed="${arOn}">Cancelled <span style="color:var(--muted)">${archivedCount()}</span></button>`]
+  };
+  const otIds = orderTabIds().filter(id => otDefs[id] && otDefs[id][0]);
+  const cxTabs = S.site || arT ? `<div class="seg cx-seg" role="group" aria-label="Order tabs">${otIds.map(id => otDefs[id][1]).join("")}<button type="button" class="tab-arrange" data-act="ordertabs-arrange" title="Arrange these tabs for you only" aria-label="Arrange tabs">⠿ Arrange</button></div>` : "";
   if (cxOn) return `${webErrNotice()}${cxTabs}${cancelPanel()}`;
   if (rtOn) return `${webErrNotice()}${cxTabs}${returnsPanel()}`;
   if (arOn) return `${cxTabs}${viewArchived()}`;
@@ -10331,6 +10361,7 @@ document.addEventListener("click", guard(async ev => {
     case "columns": return openColumns(b.dataset.table);
     case "web-retry": S.web.err = ""; render(); await webLoad(true); return;
     case "tabs-arrange": openTabsArrange(b.dataset.dept); return;
+    case "ordertabs-arrange": openOrderTabsArrange(); return;
     case "tabs-reset": await remove("colprefs", tabKey(b.dataset.dept)).catch(() => {}); closeSheet(); toast("Tabs back to default."); return;
     case "col-up": case "col-down": { const r = b.closest(".colrow"); if (b.dataset.act === "col-up" && r.previousElementSibling) r.parentNode.insertBefore(r, r.previousElementSibling); if (b.dataset.act === "col-down" && r.nextElementSibling) r.parentNode.insertBefore(r.nextElementSibling, r); return; }
     case "col-reset": { const pr = colPref(b.dataset.table); if (pr) await remove("colprefs", pr.id); closeSheet(); toast("Columns reset to default."); return; }
