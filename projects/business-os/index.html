@@ -8517,6 +8517,43 @@ function invStatus(v) {
 const invMismatch = v => v.monthlyOverride && v.rate && Math.abs(Number(v.monthlyOverride) - Math.round((Number(v.amount) || 0) * Number(v.rate)) / 100) > 0.5;
 const fmtLong = d => d ? new Date(d + "T12:00:00").toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }) : "";
 
+/* Investors status summary (K, Dec 21, 2026): top of the Investors tab. Per ongoing investor: is interest up to date, and is the capital due / overdue. Live from the payout schedule (Mark paid). */
+const dayDiff = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
+function invHealth(v) {
+  const t = mToday(), s = invSchedule(v), mo = invMonthly(v), end = invEnd(v);
+  const late = s.filter(p => p.date <= t && !p.paid), intLate = late.length * mo;
+  const fin = s.find(p => p.final), capOver = v.kind !== "loan" && fin && !fin.paid && end && end < t, capToday = v.kind !== "loan" && fin && !fin.paid && end === t;
+  const dEnd = end ? dayDiff(t, end) : null;
+  let cap = "–", capCls = "";
+  if (v.kind !== "loan" && end) {
+    if (fin && fin.paid) { cap = "Returned"; capCls = "good"; }
+    else if (capOver) { cap = `Overdue ${-dEnd}d (since ${fmtLong(end)})`; capCls = "bad"; }
+    else if (capToday) { cap = "Due today"; capCls = "bad"; }
+    else if (dEnd <= 30) { cap = `Due ${fmtLong(end)} (in ${dEnd}d)`; capCls = "warn"; }
+    else { cap = `Not yet due · ${fmtLong(end)}`; capCls = "good"; }
+  }
+  const intTxt = !s.length ? "No schedule" : !late.length ? "Up to date" : `${late.length} month${late.length > 1 ? "s" : ""} unpaid · ${peso(intLate)}`;
+  const intCls = !s.length ? "warn" : !late.length ? "good" : "bad";
+  const owe = intLate + (capOver || capToday ? Number(v.amount) || 0 : 0);
+  const rank = capOver || capToday ? 0 : late.length ? 1 : dEnd !== null && dEnd <= 30 ? 2 : 3;
+  const nextP = s.find(p => !p.paid && p.date > t);
+  return { intTxt, intCls, cap, capCls, owe, rank, late: late.length, capOver: capOver || capToday, soon: !capOver && !capToday && dEnd !== null && dEnd >= 0 && dEnd <= 30, nextP };
+}
+function invSummaryPanel(list) {
+  if (!list.length) return "";
+  const rows = list.map(v => ({ v, h: invHealth(v) })).sort((a, b) => a.h.rank - b.h.rank || b.h.owe - a.h.owe);
+  const nOk = rows.filter(r => r.h.rank === 3).length, nLate = rows.filter(r => r.h.late).length, nCap = rows.filter(r => r.h.capOver).length, nSoon = rows.filter(r => r.h.soon).length;
+  const intOwed = rows.reduce((a, r) => a + r.h.late * invMonthly(r.v), 0), capOwed = rows.filter(r => r.h.capOver).reduce((a, r) => a + (Number(r.v.amount) || 0), 0);
+  const pill = (n, label, cls) => `<span class="chip ${n ? cls : "good"}" style="font-size:13px">${n} ${label}</span>`;
+  return `<section class="panel" id="inv-summary"><div class="head"><h2>Investors' status · as of ${fmtLong(mToday())}</h2></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">${pill(nCap, "capital overdue / due today", "bad")}${pill(nLate, "behind on interest", "bad")}${pill(nSoon, "capital due within 30 days", "warn")}<span class="chip good" style="font-size:13px">${nOk} all good</span></div>
+    <div style="font-size:14px;margin-bottom:10px"><b>Owed now:</b> interest ${peso(intOwed)} + capital ${peso(capOwed)} = <b>${peso(intOwed + capOwed)}</b></div>
+    <div class="table-wrap" style="border:0"><table class="otable"><thead><tr><th class="l">Investor</th><th class="r">Capital</th><th>Interest payments</th><th>Capital (principal)</th><th class="r">Owed now</th><th>Next payout</th><th class="l">Notes</th></tr></thead>
+    <tbody>${rows.map(({ v, h }) => `<tr data-act="edit-inv" data-id="${v.id}"><td class="l" style="font-weight:700">${esc(v.code ? v.code + " · " : "")}${esc(v.name)}</td><td class="r num nowrap">${peso(v.amount)}</td><td><span class="chip ${h.intCls}">${esc(h.intTxt)}</span></td><td><span class="chip ${h.capCls}">${esc(h.cap)}</span></td><td class="r num nowrap" style="font-weight:700">${h.owe ? peso(h.owe) : "–"}</td><td class="nowrap">${h.nextP ? `${fmtLong(h.nextP.date)} · ${peso(h.nextP.amount)}` : "–"}</td><td class="l" style="font-size:12px;color:var(--muted);max-width:260px">${esc(String(v.notes || "").slice(0, 160))}</td></tr>`).join("")}</tbody></table></div>
+    <div style="font-size:12px;color:var(--muted);margin-top:6px">From the payout schedule below: tap <b>Mark paid</b> when a payout is sent so this stays right. Penalties and side agreements (holds, extensions) go in each investor's Notes.</div>
+  </section>`;
+}
+
 function viewInvestors() {
   const finished = S.investments.filter(v => v.kind !== "loan" && v.closed);
   const inv = S.investments.filter(v => v.kind !== "loan" && !v.closed).sort((a, b) => String(a.code || "~").localeCompare(String(b.code || "~")));
@@ -8541,7 +8578,7 @@ function viewInvestors() {
     <td class="nowrap end-col">${iedP("investments", v.id, "end", invEnd(v), "date", "End date", { ro: !can })}</td>
     <td class="r num nowrap" style="font-weight:700">${invMonths(v) ? peso2(invDue(v)) : "–"}</td>
     <td class="nowrap"><span class="chip ${st.cls}">${st.name}</span>${s.length ? `<div class="s">${paidN}/${s.length} paid</div>` : ""}</td>${recHistTd("investments", v)}</tr>`; };
-  return `<div class="kpis">
+  return `${invSummaryPanel(inv)}<div class="kpis">
       <div class="kpi"><span class="label">Total investments</span><span class="value">${peso(inv.reduce((a, v) => a + (Number(v.amount) || 0), 0))}</span><span class="sub">${inv.filter(v => v.code).length} coded · ${inv.length} total</span></div>
       <div class="kpi"><span class="label">Interest / month</span><span class="value">${peso(live.filter(v => invStatus(v).id === "active").reduce((a, v) => a + invMonthly(v), 0))}</span><span class="sub">Active investments now</span></div>
       <div class="kpi"><span class="label">Still to pay this month</span><span class="value" style="color:${dueLeft ? "var(--warn)" : "inherit"}">${peso(dueLeft)}</span><span class="sub">${thisMonth.filter(x => !x.p.paid).length} of ${thisMonth.length} payouts</span></div>
