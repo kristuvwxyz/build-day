@@ -3580,26 +3580,27 @@ function manualAlert() {
 function manualPanel() {
   if (!S.web.loaded) return `<div class="panel"><div class="empty">Loading website orders…</div></div>`;
   const all = webAsOrders().filter(o => isManualWeb(o) && o.fulfillment !== "cancelled" && o.payment === "pending").sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-  if (!all.length) return `<div class="panel"><div class="empty">No Manual Processing orders waiting. 🎉</div></div>`;
   // The 24 h starts when the Royal Receipt is sent; before that the order waits (it never auto-cancels unsent).
   const left = o => { const at = o.receipt && o.receipt.at; if (!at) return `<span class="badge grey">24 h starts when sent</span>`; const dl = payDeadline(at), h = (dl - Date.now()) / 36e5, ext = dl > at + PAY_WINDOW; return h <= 0 ? `<span class="badge red">Over time</span>` : `<span class="badge ${h < 6 ? "amber" : "grey"}">${Math.floor(h)} h left to pay${ext ? " · day-off extension" : ""}</span>`; };
-  return `<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">Website orders placed with <b>Manual Processing</b>. Step 1: tap <b>👑 Send Royal Receipt</b>, pick how the buyer pays (BDO BNPL, Maya, or e-wallet / bank QR) and email it. Step 2: when the payment comes in, set Payment to Fully paid in Orders. The buyer has 24 hours to pay from when the receipt is sent, then the order cancels by itself. Oldest first.</div>
-  <div class="cx-list">${all.map(o => { const sent = o.receipt && o.receipt.at;
-    return `<div class="panel cx-card${sent ? "" : " pend"}"><div class="cx-top"><button type="button" class="onum linkish" data-webopen="${esc(o.ref)}">#${esc(o.num)}</button><span>${esc(o.customer || "")}</span><span class="cx-when">${esc(relTime(o.createdAt))} · ${peso(total(o))}</span>${left(o)}</div>
-      <div class="cx-foot">${sent ? `<span class="badge green">Receipt sent ${esc(relTime(o.receipt.at))}${o.payVia ? " · " + esc((PAYVIA.find(x => x[0] === o.payVia) || [, o.payVia])[1]) : ""}</span>` : `<span class="badge amber">Royal Receipt not sent</span>`}${o.email ? "" : ` <span class="badge red">No email: copy the receipt for chat</span>`}
-      <span style="flex:1"></span><button class="btn ${sent ? "" : "primary "}sm" type="button" data-act="receipt" data-id="${esc(o.id)}">👑 ${sent ? "Open Royal Receipt" : "Send Royal Receipt"}</button></div></div>`; }).join("")}</div>`;
+  return `<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">Website orders placed with <b>Manual Processing</b>. Tap <b>👑 Send Royal Receipt</b>, pick how the buyer pays (BDO BNPL, Maya, or e-wallet / bank QR) and email it. The buyer has 24 hours to pay from when it's sent. Oldest first.</div>` +
+  secTable(all, [
+    { label: "Royal Receipt", cell: o => { const sent = o.receipt && o.receipt.at; return (sent ? `<span class="badge green">Sent ${esc(relTime(o.receipt.at))}${o.payVia ? " · " + esc((PAYVIA.find(x => x[0] === o.payVia) || [, o.payVia])[1]) : ""}</span>` : `<span class="badge amber">Not sent</span>`) + (o.email ? "" : ` <span class="badge red">No email</span>`); } },
+    { label: "Time to pay", cell: left },
+    { label: "", cell: o => secBtns(`<button class="btn ${o.receipt && o.receipt.at ? "" : "primary "}sm" type="button" data-act="receipt" data-id="${esc(o.id)}">👑 ${o.receipt && o.receipt.at ? "Open" : "Send"} Royal Receipt</button>`) },
+  ], "No Manual Processing orders waiting. 🎉");
 }
 // BDO link requests: website orders paying by BDO with no link yet, plus RS OS orders set to BDO BNPL with no link.
 const rsBdoNeeds = () => S.orders.filter(o => o.payVia === "bdo" && rrPayable(o) && !/bdo\.com\.ph/i.test(o.payLink || ""));
 const bdoCount = () => (S.web.loaded ? S.web.orders.filter(bdoNeeds).length : 0) + rsBdoNeeds().length;
 const bdoBadge = () => { const n = bdoCount(); return n ? `<span class="badge red cx-n" title="${n} BDO link${n > 1 ? "s" : ""} needed">${n}</span>` : ""; };
 function bdoPanel() {
-  const web = S.web.loaded ? S.web.orders.filter(bdoNeeds).sort((a, b) => webOMs(a) - webOMs(b)) : [], rs = rsBdoNeeds();
+  const web = S.web.loaded ? S.web.orders.filter(bdoNeeds).sort((a, b) => webOMs(a) - webOMs(b)).map(webRow) : [], rs = rsBdoNeeds();
   if (!S.web.loaded && !rs.length) return `<div class="panel"><div class="empty">Loading website orders…</div></div>`;
-  if (!web.length && !rs.length) return `<div class="panel"><div class="empty">No BDO links needed. 🎉</div></div>`;
-  return `<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">Make each link in BDO Checkout (copy the fields), paste it and Save: the buyer is emailed the link. Oldest first.</div>
-  <div class="cx-list">${web.map(o => `<div class="panel cx-card"><div class="cx-top"><button type="button" class="onum linkish" data-webopen="${esc(o.ref)}">#${esc(String(o.ref || "").replace(/^#/, ""))}</button><span>${esc(o.name || "")}</span><span class="cx-when">${esc(webTime(o.date, o))} · Website</span></div>${bdoBox(o)}</div>`).join("")}
-  ${rs.map(o => `<div class="panel cx-card"><div class="cx-top"><button type="button" class="onum linkish" data-open="${o.id}">${esc(onum(o))}</button><span>${esc(o.customer || "")}</span><span class="cx-when">${esc(relTime(o.createdAt))} · RS OS · ${peso(rrDue(o))}</span></div><div class="bdo-act" style="padding:0 14px 12px"><button class="btn sm primary" type="button" data-act="receipt" data-id="${o.id}">Make BDO link</button></div></div>`).join("")}</div>`;
+  return `<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">Tap <b>🏦 Make BDO link</b>: copy the fields into BDO Checkout, paste the link and Save; the buyer is emailed the link. Oldest first.</div>` +
+  secTable([...web, ...rs], [
+    { label: "BDO link", cell: () => `<span class="badge amber">Link needed</span>` },
+    { label: "", cell: o => secBtns(o.web ? `<button class="btn primary sm" type="button" data-webopen="${esc(o.ref)}">🏦 Make BDO link</button>` : `<button class="btn primary sm" type="button" data-act="receipt" data-id="${esc(o.id)}">🏦 Make BDO link</button>`) },
+  ], "No BDO links needed. 🎉");
 }
 function cancelPanel() {
   const all = S.web.orders.filter(o => o.cancel && o.cancel.status), f = S.cx.f;
@@ -3607,12 +3608,12 @@ function cancelPanel() {
   const nP = all.filter(o => o.cancel.status === "Pending").length, can = canPay() || canFul();
   return `<div class="seg" role="group" aria-label="Request filter" style="margin:4px 0 10px"><button type="button" data-cxf="pending" aria-pressed="${f === "pending"}">Pending (${nP})</button><button type="button" data-cxf="decided" aria-pressed="${f === "decided"}">Decided (${all.length - nP})</button></div>
   ${!S.web.loaded ? `<div class="panel"><div class="empty">Loading website orders…</div></div>` : !list.length ? `<div class="panel"><div class="empty">${f === "pending" ? "No cancellation requests waiting." : "No decided requests yet."}</div></div>` :
-  `<div class="cx-list">${list.map(o => { const c = o.cancel, pend = c.status === "Pending";
-    return `<div class="panel cx-card${pend ? " pend" : ""}"><div class="cx-top"><button type="button" class="onum linkish" data-webopen="${esc(o.ref)}">#${esc(String(o.ref || "").replace(/^#/, ""))}</button><span>${esc(o.name || "")}</span><span class="cx-when">Requested ${esc(c.date ? webTime(c.date) : "")}</span>
-      ${pend ? `<span class="badge red">Pending</span>` : `<span class="badge ${c.status === "Approved" ? "green" : ""}">${c.status === "Approved" ? "Cancelled" : "Declined"}${c.by ? " · " + esc(c.by) : ""}</span>`}</div>
-      <div class="cx-reason">${c.reason ? esc(c.reason) : `<span style="color:var(--muted)">No reason given</span>`}</div>
-      <div class="cx-foot"><span class="num">${peso(o.total)}</span> ${webBadge(o)}${o.paid && pend ? ` <span class="badge amber">Paid — refund needed</span>` : ""}
-      ${pend && can ? `<span style="flex:1"></span><button class="btn sm" type="button" data-cxdec="Declined" data-ref="${esc(o.ref)}">Decline</button><button class="btn primary sm" type="button" data-cxdec="Approved" data-ref="${esc(o.ref)}">Approve cancellation</button>` : ""}</div></div>`; }).join("")}</div>`}`;
+  secTable(list.map(w => { const o = webRow(w); return o ? { ...o, _w: w } : null; }), [
+    { label: "Requested", cell: o => esc(o._w.cancel.date ? webTime(o._w.cancel.date) : "") },
+    { label: "Reason", cell: o => o._w.cancel.reason ? esc(o._w.cancel.reason) : `<span style="color:var(--muted)">No reason given</span>` },
+    { label: "Status", cell: o => { const c = o._w.cancel, pend = c.status === "Pending"; return (pend ? `<span class="badge red">Pending</span>` : `<span class="badge ${c.status === "Approved" ? "green" : ""}">${c.status === "Approved" ? "Cancelled" : "Declined"}${c.by ? " · " + esc(c.by) : ""}</span>`) + (o._w.paid && pend ? ` <span class="badge amber">Paid — refund needed</span>` : ""); } },
+    { label: "", cell: o => o._w.cancel.status === "Pending" && can ? secBtns(`<button class="btn sm" type="button" data-cxdec="Declined" data-ref="${esc(o.ref)}">Decline</button><button class="btn primary sm" type="button" data-cxdec="Approved" data-ref="${esc(o.ref)}">Approve cancellation</button>`) : "" },
+  ])}`;
 }
 async function cancelDecide(ref, decision, btn) {
   if (!S.site) return; if (btn) btn.disabled = true;
@@ -3638,15 +3639,13 @@ function returnsPanel() {
   const photo = (u, i) => /^https:\/\//i.test(String(u || "")) ? `<a class="btn ghost sm" href="${esc(u)}" target="_blank" rel="noopener">📷 Photo ${i + 1}</a>` : "";
   return `<div class="seg" role="group" aria-label="Return filter" style="margin:4px 0 10px"><button type="button" data-retf="pending" aria-pressed="${f === "pending"}">Pending (${nP})</button><button type="button" data-retf="approved" aria-pressed="${f === "approved"}">Approved · to refund (${nA})</button><button type="button" data-retf="done" aria-pressed="${f === "done"}">Done (${all.length - nP - nA})</button></div>
   ${!S.web.loaded ? `<div class="panel"><div class="empty">Loading website orders…</div></div>` : !list.length ? `<div class="panel"><div class="empty">${f === "pending" ? "No return requests waiting. 🎉" : f === "approved" ? "Nothing waiting for a refund." : "No finished return requests yet."}</div></div>` :
-  `<div class="cx-list">${list.map(o => { const r = retReq(o), pend = r.status === "Pending";
-    const chip = pend ? `<span class="badge red">Pending</span>` : retRefunded(o) ? `<span class="badge">Refunded</span>` : r.status === "Approved" ? `<span class="badge green">Approved${r.by ? " · " + esc(r.by) : ""}</span>` : `<span class="badge">Declined${r.by ? " · " + esc(r.by) : ""}</span>`;
-    return `<div class="panel cx-card${pend ? " pend" : ""}"><div class="cx-top"><button type="button" class="onum linkish" data-webopen="${esc(o.ref)}">#${esc(String(o.ref || "").replace(/^#/, ""))}</button><span>${esc(o.name || "")}</span><span class="cx-when">Requested ${esc(r.at ? webTime(r.at) : "")}</span>${chip}</div>
-      <div class="cx-reason"><b>${esc(r.reason || "Other")}</b>${r.details ? "\n" + esc(r.details) : ""}</div>
-      ${(r.photos || []).length ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${r.photos.slice(0, 3).map(photo).join("")}</div>` : ""}
-      ${r.note ? `<div style="font-size:13px;color:var(--muted)">Team note: ${esc(r.note)}</div>` : ""}
-      <div class="cx-foot"><span class="num">${peso(o.total)}</span> ${webBadge(o)} <span style="font-size:13px;color:var(--muted)">${esc(o.items ? webItems(o) : "")}</span>
-      ${can && pend ? `<span style="flex:1"></span><button class="btn sm" type="button" data-retdec="Declined" data-ref="${esc(o.ref)}">Decline</button><button class="btn primary sm" type="button" data-retdec="Approved" data-ref="${esc(o.ref)}">Approve return</button>` : ""}
-      ${can && r.status === "Approved" && !retRefunded(o) ? `<span style="flex:1"></span><button class="btn primary sm" type="button" data-retdone="${esc(o.ref)}">Mark refunded</button>` : ""}</div></div>`; }).join("")}</div>`}`;
+  secTable(list.map(w => { const o = webRow(w); return o ? { ...o, _w: w } : null; }), [
+    { label: "Requested", cell: o => { const r = retReq(o._w); return esc(r.at ? webTime(r.at) : ""); } },
+    { label: "Reason", cell: o => { const r = retReq(o._w); return `<b>${esc(r.reason || "Other")}</b>${r.details ? `<br><small>${esc(r.details)}</small>` : ""}${r.note ? `<br><small style="color:var(--muted)">Team note: ${esc(r.note)}</small>` : ""}`; } },
+    { label: "Photos", cell: o => secThumbs((retReq(o._w).photos || []).filter(u => /^https:\/\//i.test(String(u || ""))), 3) },
+    { label: "Status", cell: o => { const r = retReq(o._w), pend = r.status === "Pending"; return pend ? `<span class="badge red">Pending</span>` : retRefunded(o._w) ? `<span class="badge">Refunded</span>` : r.status === "Approved" ? `<span class="badge green">Approved${r.by ? " · " + esc(r.by) : ""}</span>` : `<span class="badge">Declined${r.by ? " · " + esc(r.by) : ""}</span>`; } },
+    { label: "", cell: o => { const r = retReq(o._w), pend = r.status === "Pending"; return !can ? "" : pend ? secBtns(`<button class="btn sm" type="button" data-retdec="Declined" data-ref="${esc(o.ref)}">Decline</button><button class="btn primary sm" type="button" data-retdec="Approved" data-ref="${esc(o.ref)}">Approve return</button>`) : r.status === "Approved" && !retRefunded(o._w) ? secBtns(`<button class="btn primary sm" type="button" data-retdone="${esc(o.ref)}">Mark refunded</button>`) : ""; } },
+  ])}`;
 }
 // For Refund (K, Dec 17, 2026: "category sa Dashboard ng For Refund, para mas mabilis mapadaanan ng Finance").
 // One list of every order with payment To refund (RS OS + website) and approved website returns not refunded yet.
@@ -3661,14 +3660,15 @@ function rfAlert() {
 }
 function refundPanel() {
   if (!S.web.loaded && S.site) return `<div class="panel"><div class="empty">Loading website orders…</div></div>`;
-  const rows = refundRows(), open = o => o.web ? `data-webopen="${esc(o.ref)}"` : `data-open="${esc(o.id)}"`, num = o => o.web ? "#" + esc(o.num) : esc(onum(o));
+  const rows = refundRows(), open = o => o.web ? `data-webopen="${esc(o.ref)}"` : `data-open="${esc(o.id)}"`;
   const head = `<div style="font-size:13px;color:var(--muted);margin:4px 0 10px">Orders set to <b>To refund</b> and approved website returns. Open an order and paste the buyer's QR or bank details (⌘V / Ctrl+V, several photos OK) in its Team activity box. After sending the refund, tap <b>Mark refunded</b>.</div>`;
-  if (!rows.length) return head + `<div class="panel"><div class="empty">Nothing to refund. 🎉</div></div>`;
-  return head + `<div class="cx-list">${rows.map(o => { const im = rfImgs(o), ret = rfReturn(o) && o.payment !== "to_refund", w = o.web ? S.web.orders.find(x => x.ref === o.ref) : null, why = ret && w ? retReq(w).reason || "Return" : "";
-    return `<div class="panel cx-card pend"><div class="cx-top"><button type="button" class="onum linkish" ${open(o)}>${num(o)}</button><span>${esc(o.customer || "")}</span><span class="cx-when">${o.web ? "Website" : "RS OS"}${o.phone ? " · " + esc(o.phone) : ""}</span>${ret ? `<span class="badge amber">Return approved</span>` : `<span class="badge red hollow">To refund</span>`}</div>
-      <div style="font-size:13px">${esc((o.items || []).map(i => i.name + (i.qty > 1 ? " ×" + i.qty : "")).join(", "))}${why ? ` · <span style="color:var(--muted)">${esc(why)}</span>` : ""}</div>
-      ${im.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${im.slice(0, 6).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener" title="Open full size"><img src="${esc(u)}" alt="Refund details photo" loading="lazy" referrerpolicy="no-referrer" style="width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line)"></a>`).join("")}</div>` : `<div><span class="badge amber">No QR / bank details yet</span> <span style="font-size:12.5px;color:var(--muted)">Open the order and paste them in Team activity.</span></div>`}
-      <div class="cx-foot"><span style="font-size:13px">Paid <b>${peso(billPaid(o))}</b></span><span style="flex:1"></span><button class="btn ghost sm" type="button" ${open(o)}>📎 Add QR / bank</button>${ret ? `<button class="btn primary sm" type="button" data-retdone="${esc(o.ref)}">✓ Mark refunded</button>` : `<button class="btn primary sm" type="button" data-act="rf-done" data-id="${esc(o.id)}">✓ Mark refunded</button>`}</div></div>`; }).join("")}</div>`;
+  const isRet = o => rfReturn(o) && o.payment !== "to_refund";
+  return head + secTable(rows, [
+    { label: "Why", cell: o => { const w = o.web ? S.web.orders.find(x => x.ref === o.ref) : null; return isRet(o) ? `<span class="badge amber">Return approved</span>${w ? `<br><small style="color:var(--muted)">${esc(retReq(w).reason || "Return")}</small>` : ""}` : `<span class="badge red hollow">To refund</span>`; } },
+    { label: "Paid", cls: "r", cell: o => `<b>${peso(billPaid(o))}</b>` },
+    { label: "QR / bank details", cell: o => secThumbs(rfImgs(o), 3) || `<span class="badge amber">None yet</span>` },
+    { label: "", cell: o => secBtns(`<button class="btn ghost sm" type="button" ${open(o)}>📎 Add QR / bank</button>${isRet(o) ? `<button class="btn primary sm" type="button" data-retdone="${esc(o.ref)}">✓ Mark refunded</button>` : `<button class="btn primary sm" type="button" data-act="rf-done" data-id="${esc(o.id)}">✓ Mark refunded</button>`}`) },
+  ], "Nothing to refund. 🎉");
 }
 async function returnDecide(ref, status, btn) {
   if (!S.site || !S.site.returnSet) return;
@@ -4835,16 +4835,12 @@ function payConfPanel() {
 function payConfList() {
   const rows = pcRows();
   const head = `<div style="font-size:13px;color:var(--muted);margin:4px 0 10px">Manual Processing buyers who sent a payment receipt (BPI / BDO / GCash). Check that the amount shows in our account, then tap <b>Reflected</b> (marks it fully paid) or <b>Not reflected</b>. To add a receipt, open the order and paste the photo in its Team activity box.</div>`;
-  if (!rows.length) return head + `<div class="panel"><div class="empty">No receipts waiting to be checked. 🎉</div></div>`;
-  return head + `<div class="cx-list">${rows.map(o => { const im = rfImgs(o), b = (o.bills || []).slice(-1)[0], no = pcNo(o);
-    return `<div class="panel cx-card${no ? "" : " pend"}"><div class="cx-top"><button type="button" class="onum linkish" data-webopen="${esc(o.ref)}">#${esc(o.num)}</button><span>${esc(o.customer || "")}</span><span class="cx-when">Order total ${peso(total(o))}</span>${no ? `<span class="badge amber">Not reflected · checked ${esc(relTime(no.at))} by ${esc(no.by || "")}</span>` : `<span class="badge red">To check</span>`}</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:start">
-        <div><div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Buyer's receipt</div>
-          <div class="olog" style="border:0;margin:0;padding:0"><div class="olog-imgs">${im.slice(0, 4).map(u => `<img class="olog-img" src="${esc(u)}" alt="Payment receipt" loading="lazy" referrerpolicy="no-referrer" style="width:96px;height:96px">`).join("")}</div></div></div>
-        <div><div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">What we billed</div>
-          ${b ? `<div style="font-size:14px"><b>${peso2(b.amt)}</b> · ${esc(b.via === "maya" ? "Maya link" : "e-wallet / bank")}</div><div style="font-size:12px;color:var(--muted)">Sent ${esc(relTime(b.at))}${b.by ? " by " + esc(b.by) : ""}${b.sf ? " · shipping " + esc(peso2(b.sf)) : ""}</div>` : `<div style="font-size:13px;color:var(--muted)">No saved bill copy (sent before Dec 21). Compare with the order total.</div>`}</div>
-      </div>
-      <div class="cx-foot"><span style="flex:1"></span><button class="btn sm" type="button" data-act="pc-no" data-id="${esc(o.ref)}">✕ Not reflected</button><button class="btn sm primary" type="button" data-act="pc-yes" data-id="${esc(o.ref)}">✓ Reflected, mark paid</button></div></div>`; }).join("")}</div>`;
+  return head + secTable(rows, [
+    { label: "Buyer's receipt", cell: o => secThumbs(rfImgs(o), 4) },
+    { label: "What we billed", cell: o => { const b = (o.bills || []).slice(-1)[0]; return b ? `<b>${peso2(b.amt)}</b> · ${esc(b.via === "maya" ? "Maya link" : "e-wallet / bank")}<br><small style="color:var(--muted)">Sent ${esc(relTime(b.at))}${b.by ? " by " + esc(b.by) : ""}${b.sf ? " · shipping " + esc(peso2(b.sf)) : ""}</small>` : `<small style="color:var(--muted)">No bill copy (before Dec 21): compare with the total</small>`; } },
+    { label: "Check", cell: o => { const no = pcNo(o); return no ? `<span class="badge amber">Not reflected · ${esc(relTime(no.at))}${no.by ? " · " + esc(no.by) : ""}</span>` : `<span class="badge red">To check</span>`; } },
+    { label: "", cell: o => secBtns(`<button class="btn sm" type="button" data-act="pc-no" data-id="${esc(o.ref)}">✕ Not reflected</button><button class="btn sm primary" type="button" data-act="pc-yes" data-id="${esc(o.ref)}">✓ Reflected, mark paid</button>`) },
+  ], "No receipts waiting to be checked. 🎉");
 }
 function viewOrders() {
   let all = filteredOrders();
@@ -6286,6 +6282,19 @@ async function billSend(id, via, copyOnly) {
   await rrPatch(cur, data);
   toast(`Bill for ${peso2(c.amt)} emailed to ${o.email}.`); openBill(id);
 }
+// Orders sections (K, Dec 21, 2026): To bill, Payment conf, For refund, Cancellations, Returns all use the ORDERS table look
+// ("para uniform sa mata when processing"): the same first columns as ORDERS, then the section's own columns and buttons.
+const SEC_COLS = ["num", "date", "customer", "items", "ikind", "total", "payment", "mop"];
+let webRowMap = null, webRowAt = 0;
+const webRow = w => { if (!w) return null; if (!webRowMap || Date.now() - webRowAt > 1000) { webRowMap = new Map(webAsOrders().map(x => [x.ref, x])); webRowAt = Date.now(); } return webRowMap.get(w.ref) || null; };
+function secTable(rows, extra, empty) {
+  rows = rows.filter(Boolean); extra = extra || [];
+  if (!rows.length) return `<div class="panel"><div class="empty">${empty || "Nothing here. 🎉"}</div></div>`;
+  return `<div class="table-wrap lwrap"><table class="otable ordtable sectable"><thead><tr>${SEC_COLS.map(k => `<th class="${ORDER_COLS[k].cls || ""}">${ORDER_COLS[k].label}</th>`).join("")}${extra.map(x => `<th class="${x.cls || ""}">${x.label}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(o => `<tr data-row="${esc(o.id)}">${SEC_COLS.map(k => orderCell(k, o, "orders").replace(/^<td/, `<td data-k="${k}" data-l="${esc(ORDER_COLS[k].label || "")}"`)).join("")}${extra.map(x => `<td class="${x.cls || ""}" data-l="${esc(x.label)}">${x.cell(o)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+const secBtns = h => `<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${h}</div>`;
+const secThumbs = (im, n) => im.length ? `<div style="display:flex;gap:4px;flex-wrap:wrap">${im.slice(0, n || 3).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener" title="Open full size"><img src="${esc(u)}" alt="Photo" loading="lazy" referrerpolicy="no-referrer" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"></a>`).join("")}</div>` : "";
 // TO BILL (K, Dec 21, 2026): every order we still have to collect from, on-hand and pre-order, in one tab.
 // New orders (DP / full payment): Manual Processing Royal Receipts, BDO links to make, Maya payments waiting.
 // Balance (arrived pre-orders): the bill list below. Sub-filter All / New orders / Balance.
@@ -6298,23 +6307,24 @@ const unpaidOtherRows = () => { const skip = new Set([...mayaWaitWeb(), ...mayaW
   return allOrderRows().filter(o => o.payment === "pending" && !isVoid(o) && !o.archived && !["cancelled", "fulfilled"].includes(o.fulfillment) && !ARRIVED_FUL.includes(o.fulfillment)
     && !skip.has(o.id) && !(o.web && (isManualWeb(o) || bdoRefs.has(o.ref))) && !rsBdo.has(o.id)).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); };
 function unpaidOtherPanel() {
-  const rows = unpaidOtherRows(); if (!rows.length) return `<div class="panel"><div class="empty">No other unpaid new orders. 🎉</div></div>`;
-  const days = o => Math.floor((Date.now() - (o.createdAt || 0)) / 864e5);
-  return `<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">Unpaid orders with no Maya / BDO / Manual Processing step. Send the Royal Receipt (pick BDO, Maya or e-wallet / bank) or follow up. Oldest first.</div>
-  <div class="cx-list">${rows.map(o => { const sent = o.receipt && o.receipt.at, d = days(o);
-    return `<div class="panel cx-card${sent ? "" : " pend"}"><div class="cx-top"><button type="button" class="onum linkish" ${o.web ? `data-webopen="${esc(o.ref)}"` : `data-open="${esc(o.id)}"`}>${o.web ? "#" + esc(o.num) : esc(onum(o))}</button><span>${esc(o.customer || "")}</span><span class="cx-when">${esc(relTime(o.createdAt))} · ${o.web ? "Website" : "RS OS"} · ${peso(o.web ? total(o) : rrDue(o))}</span>${d >= 7 ? `<span class="badge red">${d} days unpaid</span>` : ""}</div>
-      <div class="cx-foot">${sent ? `<span class="badge green">Receipt sent ${esc(relTime(sent))}${o.payVia ? " · " + esc((PAYVIA.find(x => x[0] === o.payVia) || [, o.payVia])[1]) : ""}</span>` : `<span class="badge amber">No pay link / receipt yet</span>`}${o.email ? "" : ` <span class="badge red">No email</span>`}
-      <span style="flex:1"></span><button class="btn ${sent ? "" : "primary "}sm" type="button" data-act="receipt" data-id="${esc(o.id)}">👑 ${sent ? "Open Royal Receipt" : "Send Royal Receipt"}</button></div></div>`; }).join("")}</div>`;
+  const rows = unpaidOtherRows(), days = o => Math.floor((Date.now() - (o.createdAt || 0)) / 864e5);
+  return `<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">Unpaid orders with no Maya / BDO / Manual Processing step. Send the Royal Receipt (pick BDO, Maya or e-wallet / bank) or follow up. Oldest first.</div>` +
+  secTable(rows, [
+    { label: "Royal Receipt", cell: o => { const sent = o.receipt && o.receipt.at; return (sent ? `<span class="badge green">Sent ${esc(relTime(sent))}${o.payVia ? " · " + esc((PAYVIA.find(x => x[0] === o.payVia) || [, o.payVia])[1]) : ""}</span>` : `<span class="badge amber">No pay link yet</span>`) + (o.email ? "" : ` <span class="badge red">No email</span>`); } },
+    { label: "Unpaid for", cell: o => { const d = days(o); return `<span class="badge ${d >= 7 ? "red" : "grey"}">${d} day${d === 1 ? "" : "s"}</span>`; } },
+    { label: "", cell: o => secBtns(`<button class="btn ${o.receipt && o.receipt.at ? "" : "primary "}sm" type="button" data-act="receipt" data-id="${esc(o.id)}">👑 ${o.receipt && o.receipt.at ? "Open" : "Send"} Royal Receipt</button>`) },
+  ], "No other unpaid new orders. 🎉");
 }
 const newBillCount = () => (S.site ? manualNeeds().length + bdoCount() + mayaWaitWeb().length : 0) + mayaWaitRs().length + unpaidOtherRows().length;
 const toBillBadge = () => { const n = billRows().length + newBillCount(); return n ? `<span class="badge red cx-n" title="${n} to collect">${n}</span>` : ""; };
 function mayaPanel() {
   const web = mayaWaitWeb().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)), rs = mayaWaitRs().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-  if (!web.length && !rs.length) return `<div class="panel"><div class="empty">No Maya payments waiting. 🎉</div></div>`;
   const hrs = o => Math.floor((Date.now() - (o.createdAt || 0)) / 36e5);
-  return `<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">Buyers who picked Maya (card) but haven't paid yet. Website ones cancel by themselves after 24 hours; RS OS ones: resend the pay link or follow up in chat.</div>
-  <div class="cx-list">${web.map(o => `<div class="panel cx-card"><div class="cx-top"><button type="button" class="onum linkish" data-webopen="${esc(o.ref)}">#${esc(o.num)}</button><span>${esc(o.customer || "")}</span><span class="cx-when">${esc(relTime(o.createdAt))} · Website · ${peso(total(o))}</span><span class="badge ${hrs(o) >= 20 ? "amber" : "grey"}">${Math.max(0, 24 - hrs(o))} h before auto-cancel</span></div></div>`).join("")}
-  ${rs.map(o => `<div class="panel cx-card"><div class="cx-top"><button type="button" class="onum linkish" data-open="${esc(o.id)}">${esc(onum(o))}</button><span>${esc(o.customer || "")}</span><span class="cx-when">${esc(relTime(o.createdAt))} · RS OS · ${peso(rrDue(o))}</span></div><div class="cx-foot"><span style="flex:1"></span><button class="btn sm" type="button" data-act="receipt" data-id="${esc(o.id)}">👑 Open Royal Receipt</button></div></div>`).join("")}</div>`;
+  return `<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">Buyers who picked Maya (card) but haven't paid yet. Website ones cancel by themselves after 24 hours; RS OS ones: resend the pay link or follow up in chat.</div>` +
+  secTable([...web, ...rs], [
+    { label: "Waiting", cell: o => o.web ? `<span class="badge ${hrs(o) >= 20 ? "amber" : "grey"}">${Math.max(0, 24 - hrs(o))} h before auto-cancel</span>` : `<span class="badge grey">${hrs(o)} h since order</span>` },
+    { label: "", cell: o => o.web ? "" : secBtns(`<button class="btn sm" type="button" data-act="receipt" data-id="${esc(o.id)}">👑 Open Royal Receipt</button>`) },
+  ], "No Maya payments waiting. 🎉");
 }
 function toBillPanel() {
   const f = S.cx.bsub || "all", nNew = newBillCount(), nBal = billRows().length;
@@ -6329,16 +6339,19 @@ function billPanel() {
   const by = (a, b) => (a.createdAt || 0) - (b.createdAt || 0), rk = o => ({ forfeit: 0, late: 1 })[billState(o)] ?? 2, rows = billRows().sort((a, b) => rk(a) - rk(b) || by(a, b)), rest = billArrived().filter(o => !(o.toBill || o.fulfillment === "to_bill")).sort(by);
   const open = o => o.web ? `data-webopen="${esc(o.ref)}"` : `data-open="${esc(o.id)}"`, num = o => o.web ? "#" + esc(o.num) : esc(onum(o));
   const line = o => { const c = billCalc(o, billPaid(o), billShip(o)); return { c, txt: `Paid ${peso(c.paid)} · balance ${peso(c.bal)} + shipping ${peso(c.sf)} = <b>${peso(c.amt)}</b>` }; };
-  const ready = rows.length ? rows.map(o => { const { txt } = line(o), sent = o.bill && o.bill.at;
-    return `<div class="panel cx-card${sent ? "" : " pend"}"><div class="cx-top"><button type="button" class="onum linkish" ${open(o)}>${num(o)}</button><span>${esc(o.customer || "")}</span><span class="cx-when">${(o.items || []).length} item${(o.items || []).length === 1 ? "" : "s"} · ${o.web ? "Website" : "RS OS"}</span></div>
-      <div class="cx-foot"><span style="font-size:13px">${txt}</span>${sent ? `<span class="badge green">Billed ${esc(relTime(o.bill.at))}</span>${billDueChip(o)}` : `<span class="badge amber">Not billed</span>`}${o.email ? "" : ` <span class="badge red">No email</span>`}
-      <span style="flex:1"></span>${billState(o) === "forfeit" ? `<button class="btn sm danger" type="button" data-act="bill-forfeit" data-id="${esc(o.id)}">Forfeit DP & cancel</button>` : ""}<button class="btn ghost sm" type="button" data-act="bill-remove" data-id="${esc(o.id)}">Remove</button><button class="btn sm" type="button" data-act="bill-paid" data-id="${esc(o.id)}">✓ Mark fully paid</button><button class="btn ${sent ? "" : "primary "}sm" type="button" data-act="bill" data-id="${esc(o.id)}">🧾 ${sent ? "Bill again" : "Bill"}</button></div></div>`; }).join("") : `<div class="panel"><div class="empty">Nothing on the bill list yet. Check the arrived orders below and tap <b>+ Add to bill list</b>.</div></div>`;
-  const check = rest.length ? rest.map(o => { const { txt } = line(o);
-    return `<div class="panel cx-card"><div class="cx-top"><button type="button" class="onum linkish" ${open(o)}>${num(o)}</button><span>${esc(o.customer || "")}</span><span class="cx-when">${(o.items || []).length} item${(o.items || []).length === 1 ? "" : "s"} · ${o.web ? "Website" : "RS OS"} · ${esc(pay(o.payment).name)}</span></div>
-      <div class="cx-foot"><span style="font-size:13px">${txt}</span><span style="flex:1"></span><button class="btn sm" type="button" data-act="bill-add" data-id="${esc(o.id)}">+ Add to bill list</button></div></div>`; }).join("") : `<div class="panel"><div class="empty">No other arrived orders. 🎉</div></div>`;
+  const bal = o => line(o).txt;
+  const ready = secTable(rows, [
+    { label: "Balance due", cell: bal },
+    { label: "Bill", cell: o => { const sent = o.bill && o.bill.at; return (sent ? `<span class="badge green">Billed ${esc(relTime(o.bill.at))}</span>${billDueChip(o)}` : `<span class="badge amber">Not billed</span>`) + (o.email ? "" : ` <span class="badge red">No email</span>`); } },
+    { label: "", cell: o => { const sent = o.bill && o.bill.at; return secBtns(`${billState(o) === "forfeit" ? `<button class="btn sm danger" type="button" data-act="bill-forfeit" data-id="${esc(o.id)}">Forfeit DP & cancel</button>` : ""}<button class="btn ghost sm" type="button" data-act="bill-remove" data-id="${esc(o.id)}">Remove</button><button class="btn sm" type="button" data-act="bill-paid" data-id="${esc(o.id)}">✓ Mark fully paid</button><button class="btn ${sent ? "" : "primary "}sm" type="button" data-act="bill" data-id="${esc(o.id)}">🧾 ${sent ? "Bill again" : "Bill"}</button>`); } },
+  ], "Nothing on the bill list.");
+  const check = secTable(rest, [
+    { label: "Balance due", cell: bal },
+    { label: "", cell: o => secBtns(`<button class="btn sm" type="button" data-act="bill-add" data-id="${esc(o.id)}">+ Add to bill list</button>`) },
+  ], "No other arrived orders. 🎉");
   return `<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">Step 1: check each <b>arrived</b> order below (is it really unpaid? is the paid amount right?) and tap <b>+ Add to bill list</b>. Step 2: tap <b>🧾 Bill</b> to email the balance + shipping fee with a Pay button. Step 3: when the money is in, tap <b>Mark fully paid</b>. The buyer has <b>${BILL_DUE_DAYS} days</b> to pay; still unpaid after <b>1 week</b> (internal): <b>Forfeit DP & cancel</b>. Nothing is sent by itself.</div>
-  <h3 style="margin:8px 0">Bill list (${rows.length})</h3><div class="cx-list">${ready}</div>
-  <h3 style="margin:18px 0 8px">Arrived orders to check (${rest.length})</h3><div class="cx-list">${check}</div>`;
+  <h3 style="margin:8px 0">Bill list (${rows.length})</h3>${ready}
+  <h3 style="margin:18px 0 8px">Arrived orders to check (${rest.length})</h3>${check}`;
 }
 /* ---------- customer update emails (store Gmail via the website backend opsEmail) ----------
    Sent once per step: payment link ready, order confirmed, pre-order arrived, packing, shipped, cancelled.
@@ -10377,7 +10390,7 @@ document.addEventListener("click", guard(async ev => {
   if (op) return openOrderDetails(op.dataset.open);
   const ct = ev.target.closest("[data-cust]");
   if (ct) return openCustomer(ct.dataset.cust);
-  if (ev.target.closest("tr[data-row]") && ev.target.closest("select, input, label, .wb-cell")) return;
+  if (ev.target.closest("tr[data-row]") && ev.target.closest("select, input, label, .wb-cell, a")) return;
   const tr = ev.target.closest("tr[data-row]");
   if (tr && !ev.target.closest("button")) return openOrderDetails(tr.dataset.row);
   const b = ev.target.closest("[data-act]"); if (!b) return;
