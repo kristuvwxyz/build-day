@@ -3576,6 +3576,7 @@ const cxBadge = () => { const n = S.web.loaded ? (S.web.cancelRequests || cxPend
 // Manual Processing (website checkout option, Oct 13, 2026): the buyer places the order unpaid and staff send the Royal Receipt
 // with the pay options (BDO BNPL / Maya / e-wallet or bank). Pay within 24 hours of the receipt being sent (the website backend cancels unpaid ones).
 const isManualWeb = o => /manual/i.test(o.payMethod || "");
+const manualAll = () => S.web.loaded ? webAsOrders().filter(o => isManualWeb(o) && o.payment === "pending" && o.fulfillment !== "cancelled" && !o.archived) : [];
 const manualNeeds = () => S.web.loaded ? webAsOrders().filter(o => isManualWeb(o) && o.payment === "pending" && o.fulfillment !== "cancelled" && !(o.receipt && o.receipt.at)) : [];
 const manualBadge = () => { const n = manualNeeds().length; return n ? `<span class="badge red cx-n" title="${n} Royal Receipt${n > 1 ? "s" : ""} to send">${n}</span>` : ""; };
 function manualAlert() {
@@ -4880,14 +4881,14 @@ function viewOrders() {
   };
   const otIds = orderTabIds().filter(id => otDefs[id] && otDefs[id][0]);
   const cxTabs = S.site || arT ? `<div class="seg cx-seg" role="group" aria-label="Order tabs">${otIds.map(id => otDefs[id][1]).join("")}<button type="button" class="tab-arrange" data-act="ordertabs-arrange" title="Arrange these tabs for you only" aria-label="Arrange tabs">⠿ Arrange</button></div>` : "";
-  if (cxOn) return `${webErrNotice()}${cxTabs}${cancelPanel()}`;
-  if (rtOn) return `${webErrNotice()}${cxTabs}${returnsPanel()}`;
+  if (cxOn) return `${webErrNotice()}${cxTabs}${bulk}${cancelPanel()}`;
+  if (rtOn) return `${webErrNotice()}${cxTabs}${bulk}${returnsPanel()}`;
   if (arOn) return `${cxTabs}${viewArchived()}`;
   if (bdOn) return `${webErrNotice()}${cxTabs}${bdoPanel()}`;
   if (mpOn) return `${webErrNotice()}${cxTabs}${manualPanel()}`;
-  if (pcOn) return `${webErrNotice()}${cxTabs}${payConfPanel()}`;
-  if (blOn) return `${webErrNotice()}${cxTabs}${toBillPanel()}`;
-  if (rfOn) return `${webErrNotice()}${cxTabs}${refundPanel()}`;
+  if (pcOn) return `${webErrNotice()}${cxTabs}${bulk}${payConfPanel()}`;
+  if (blOn) return `${webErrNotice()}${cxTabs}${bulk}${toBillPanel()}`;
+  if (rfOn) return `${webErrNotice()}${cxTabs}${bulk}${refundPanel()}`;
   return `${webErrNotice()}${cxTabs}
   <div class="shop-slot shop-line">${shopChip()}</div>
   ${S.site && canOrders() ? `<div style="font-size:12.5px;color:var(--muted);margin:-4px 0 4px">Website orders: <span id="web-state">${S.web.loading || !S.web.loaded ? "Loading…" : S.web.at ? "Updated " + new Date(S.web.at).toLocaleTimeString("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }) + (S.web.ms ? ` · ${(S.web.ms / 1e3).toFixed(1)}s` : "") : ""}</span></div>` : ""}
@@ -6295,8 +6296,9 @@ const webRow = w => { if (!w) return null; if (!webRowMap || Date.now() - webRow
 function secTable(rows, extra, empty) {
   rows = rows.filter(Boolean); extra = extra || [];
   if (!rows.length) return `<div class="panel"><div class="empty">${empty || "Nothing here. 🎉"}</div></div>`;
-  return `<div class="table-wrap lwrap"><table class="otable ordtable sectable"><thead><tr>${SEC_COLS.map(k => `<th class="${ORDER_COLS[k].cls || ""}">${ORDER_COLS[k].label}</th>`).join("")}${extra.map(x => `<th class="${x.label ? (x.cls || "") : "sec-act"}">${x.label}</th>`).join("")}</tr></thead>
-    <tbody>${rows.map(o => `<tr data-row="${esc(o.id)}">${SEC_COLS.map(k => orderCell(k, o, "orders").replace(/^<td/, `<td data-k="${k}" data-l="${esc(ORDER_COLS[k].label || "")}"`)).join("")}${extra.map(x => `<td class="${x.label ? "sec-x " + (x.cls || "") : "sec-act"}" data-l="${esc(x.label)}">${x.cell(o)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const pick = canPay() || canShip(), ids = rows.map(o => o.id), allSel = ids.length && ids.every(id => S.sel.has(id));
+  return `<div class="table-wrap lwrap"><table class="otable ordtable sectable"><thead><tr>${pick ? `<th class="cb"><input type="checkbox" data-secall="${esc(ids.join(","))}" aria-label="Select all in this list" ${allSel ? "checked" : ""}></th>` : ""}${SEC_COLS.map(k => `<th class="${ORDER_COLS[k].cls || ""}">${ORDER_COLS[k].label}</th>`).join("")}${extra.map(x => `<th class="${x.label ? (x.cls || "") : "sec-act"}">${x.label}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(o => `<tr data-row="${esc(o.id)}" class="${S.sel.has(o.id) ? "sel" : ""}">${pick ? `<td class="cb"><input type="checkbox" data-sel="${esc(o.id)}" aria-label="Select ${esc(o.num || o.id)}" ${S.sel.has(o.id) ? "checked" : ""}></td>` : ""}${SEC_COLS.map(k => orderCell(k, o, "orders").replace(/^<td/, `<td data-k="${k}" data-l="${esc(ORDER_COLS[k].label || "")}"`)).join("")}${extra.map(x => `<td class="${x.label ? "sec-x " + (x.cls || "") : "sec-act"}" data-l="${esc(x.label)}">${x.cell(o)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 const secBtns = h => `<div style="display:flex;gap:6px;flex-wrap:nowrap;justify-content:flex-end">${h}</div>`;
 const secThumbs = (im, n) => im.length ? `<div style="display:flex;gap:4px;flex-wrap:wrap">${im.slice(0, n || 3).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener" title="Open full size"><img src="${esc(u)}" alt="Photo" loading="lazy" referrerpolicy="no-referrer" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"></a>`).join("")}</div>` : "";
@@ -6320,7 +6322,7 @@ function unpaidOtherPanel() {
     { label: "", cell: o => secBtns(`<button class="btn ${o.receipt && o.receipt.at ? "" : "primary "}sm" type="button" data-act="receipt" data-id="${esc(o.id)}">👑 ${o.receipt && o.receipt.at ? "Open" : "Send"} Royal Receipt</button>`) },
   ], "No other unpaid new orders. 🎉");
 }
-const newBillCount = () => (S.site ? manualNeeds().length + bdoCount() + mayaWaitWeb().length : 0) + mayaWaitRs().length + unpaidOtherRows().length;
+const newBillCount = () => (S.site ? manualAll().length + bdoCount() + mayaWaitWeb().length : 0) + mayaWaitRs().length + unpaidOtherRows().length;
 const toBillBadge = () => { const n = billRows().length + newBillCount(); return n ? `<span class="badge red cx-n" title="${n} to collect">${n}</span>` : ""; };
 function mayaPanel() {
   const web = mayaWaitWeb().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)), rs = mayaWaitRs().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
@@ -6335,7 +6337,7 @@ function toBillPanel() {
   const f = S.cx.bsub || "all", nNew = newBillCount(), nBal = billRows().length;
   const seg = `<div class="seg" role="group" aria-label="To bill filter" style="margin:4px 0 12px"><button type="button" data-bsub="all" aria-pressed="${f === "all"}">All (${nNew + nBal})</button><button type="button" data-bsub="new" aria-pressed="${f === "new"}">New orders · DP / full (${nNew})</button><button type="button" data-bsub="bal" aria-pressed="${f === "bal"}">Balance · arrived (${nBal})</button></div>`;
   const sec = (title, n, body) => `<section style="margin:0 0 22px"><h2 style="font-size:18px;margin:0 0 6px">${title} <span style="color:var(--muted);font-weight:500">(${n})</span></h2>${body}</section>`;
-  const neu = (S.site ? sec("👑 Manual Processing · Royal Receipt to send", manualNeeds().length, manualPanel()) + sec("🏦 BDO links to make", bdoCount(), bdoPanel()) : "") + sec("💳 Maya · waiting for payment", mayaWaitWeb().length + mayaWaitRs().length, mayaPanel()) + sec("🧾 Other unpaid new orders", unpaidOtherRows().length, unpaidOtherPanel());
+  const neu = (S.site ? sec("👑 Manual Processing", manualAll().length, manualPanel()) + sec("🏦 BDO links to make", bdoCount(), bdoPanel()) : "") + sec("💳 Maya · waiting for payment", mayaWaitWeb().length + mayaWaitRs().length, mayaPanel()) + sec("🧾 Other unpaid new orders", unpaidOtherRows().length, unpaidOtherPanel());
   const bal = sec("📦 Balance · arrived orders", nBal, billPanel());
   return seg + (f === "new" ? neu : f === "bal" ? bal : neu + bal);
 }
@@ -10813,6 +10815,7 @@ document.addEventListener("change", guard(async ev => {
   if (t.dataset.lbadge) { const v = t.value, add = t.dataset.lbadge === "add"; if (!v) return;
     await listingsBulk(pr => { const b = add ? [...new Set([...badgesOf(pr), v])] : badgesOf(pr).filter(x => x !== v); return { badges: b, isNew: b.includes("New arrival") }; }, (add ? "added badge " : "removed badge ") + v); return; }
   if (t.id === "l-brand" || t.id === "l-cat") { S[t.id === "l-brand" ? "lbrand" : "lcat"] = t.value; S.lpage = 0; render(); return; }
+  if (t.dataset.secall != null) { t.dataset.secall.split(",").filter(Boolean).forEach(id => t.checked ? S.sel.add(id) : S.sel.delete(id)); render(); return; }
   if (t.id === "sel-all") { const ids = filteredOrders().slice(S.page * PAGE, S.page * PAGE + PAGE).map(o => o.id); ids.forEach(id => t.checked ? S.sel.add(id) : S.sel.delete(id)); render(); return; }
   if (t.id === "imp-file" && t.files[0]) return readImportFile(t.files[0]);
   if (t.id === "p-photo-file" && t.files[0]) { const fs = [...t.files]; t.value = ""; return pgalAddFiles(fs); }
