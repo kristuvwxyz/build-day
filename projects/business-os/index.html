@@ -4534,8 +4534,8 @@ function openTabsArrange(dep) {
   colDragInit(document.getElementById("colrows"));
 }
 // Orders tabs (K, Dec 21, 2026): default = most used first; each person arranges their own (saved per person in colprefs, others unaffected).
-const ORDER_TAB_DEFAULT = ["all", "pending", "payconf", "bill", "manual", "bdo", "refund", "cx", "ret", "shipped", "arch"];
-const ORDER_TAB_NAMES = { all: "ALL", pending: "PENDING", payconf: "Payment conf", bill: "To bill", manual: "Manual Processing", bdo: "BDO link requests", refund: "For refund", cx: "Cancellation requests", ret: "Returns", shipped: "Shipped", arch: "Cancelled" };
+const ORDER_TAB_DEFAULT = ["all", "pending", "payconf", "bill", "refund", "cx", "ret", "shipped", "arch"];
+const ORDER_TAB_NAMES = { all: "ALL", pending: "PENDING", payconf: "Payment conf", bill: "To bill", refund: "For refund", cx: "Cancellation requests", ret: "Returns", shipped: "Shipped", arch: "Cancelled" };
 const orderTabIds = () => tabOrder("ordertabs", ORDER_TAB_DEFAULT);
 function openOrderTabsArrange() {
   const tabs = orderTabIds();
@@ -4862,15 +4862,15 @@ function viewOrders() {
       ${canFul() || canAll() ? `<button class="btn sm cancel-btn" type="button" data-bulk="cancel">✕ Cancel order${S.sel.size === 1 ? "" : "s"}</button>` : ""}
       <button class="btn ghost sm" type="button" data-bulk="clear">Clear</button>
       ${canShip() ? `<button class="btn sm primary" type="button" data-act="jnt-file" style="margin-left:auto">J&T booking file</button>` : ""}</div>` : "";
+  // K (Dec 21, 2026): Manual Processing and BDO link requests live inside To bill now (one place for everything to collect).
+  if (S.cx.show === "manual" || S.cx.show === "bdo") { S.cx.bsub = "new"; S.cx.show = "bill"; }
   const arT = canAll(), cxOn = S.cx.show === true && S.site, arOn = S.cx.show === "arch" && arT, bdOn = S.cx.show === "bdo" && S.site && canPay(), rtOn = S.cx.show === "ret" && S.site, mpOn = S.cx.show === "manual" && S.site && canPay(), shOn = S.cx.show === "shipped", rfOn = S.cx.show === "refund" && canPay(), pdOn = S.cx.show === "pending", blOn = S.cx.show === "bill" && canPay(), pcOn = S.cx.show === "payconf" && S.site && canPay();
   const none = !cxOn && !arOn && !bdOn && !rtOn && !mpOn && !shOn && !blOn && !pdOn && !rfOn && !pcOn;
   const otDefs = {
     all: [true, `<button type="button" data-cx="0" aria-pressed="${none}">ALL</button>`],
     pending: [true, `<button type="button" data-cx="pending" aria-pressed="${pdOn}">PENDING <span style="color:var(--muted)">${allOrderRows().filter(isPendingOrder).length}</span></button>`],
     payconf: [S.site && canPay(), `<button type="button" data-cx="payconf" aria-pressed="${!!pcOn}">Payment conf${pcBadge()}</button>`],
-    bill: [canPay(), `<button type="button" data-cx="bill" aria-pressed="${blOn}">To bill${billBadge()}</button>`],
-    manual: [S.site && canPay(), `<button type="button" data-cx="manual" aria-pressed="${!!mpOn}">Manual Processing${manualBadge()}</button>`],
-    bdo: [S.site && canPay(), `<button type="button" data-cx="bdo" aria-pressed="${!!bdOn}">BDO link requests${bdoBadge()}</button>`],
+    bill: [canPay(), `<button type="button" data-cx="bill" aria-pressed="${blOn}">To bill${toBillBadge()}</button>`],
     refund: [canPay(), `<button type="button" data-cx="refund" aria-pressed="${rfOn}">For refund${rfBadge()}</button>`],
     cx: [S.site, `<button type="button" data-cx="1" aria-pressed="${!!cxOn}">Cancellation requests${cxBadge()}</button>`],
     ret: [S.site, `<button type="button" data-cx="ret" aria-pressed="${!!rtOn}">Returns${retBadge()}</button>`],
@@ -4885,7 +4885,7 @@ function viewOrders() {
   if (bdOn) return `${webErrNotice()}${cxTabs}${bdoPanel()}`;
   if (mpOn) return `${webErrNotice()}${cxTabs}${manualPanel()}`;
   if (pcOn) return `${webErrNotice()}${cxTabs}${payConfPanel()}`;
-  if (blOn) return `${webErrNotice()}${cxTabs}${billPanel()}`;
+  if (blOn) return `${webErrNotice()}${cxTabs}${toBillPanel()}`;
   if (rfOn) return `${webErrNotice()}${cxTabs}${refundPanel()}`;
   return `${webErrNotice()}${cxTabs}
   <div class="shop-slot shop-line">${shopChip()}</div>
@@ -6285,6 +6285,29 @@ async function billSend(id, via, copyOnly) {
   if (!o.web) Object.assign(data, { shipFee: c.sf, ...(free ? { shipFree: true } : {}) });
   await rrPatch(cur, data);
   toast(`Bill for ${peso2(c.amt)} emailed to ${o.email}.`); openBill(id);
+}
+// TO BILL (K, Dec 21, 2026): every order we still have to collect from, on-hand and pre-order, in one tab.
+// New orders (DP / full payment): Manual Processing Royal Receipts, BDO links to make, Maya payments waiting.
+// Balance (arrived pre-orders): the bill list below. Sub-filter All / New orders / Balance.
+const mayaWaitWeb = () => S.web.loaded ? webAsOrders().filter(o => !isManualWeb(o) && /maya|card/i.test(o.payMethod || "") && o.payment === "pending" && o.fulfillment !== "cancelled" && !o.archived) : [];
+const mayaWaitRs = () => S.orders.filter(o => o.payVia === "maya" && o.payment === "pending" && rrPayable(o) && o.fulfillment !== "cancelled");
+const newBillCount = () => (S.site ? manualNeeds().length + bdoCount() + mayaWaitWeb().length : 0) + mayaWaitRs().length;
+const toBillBadge = () => { const n = billRows().length + newBillCount(); return n ? `<span class="badge red cx-n" title="${n} to collect">${n}</span>` : ""; };
+function mayaPanel() {
+  const web = mayaWaitWeb().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)), rs = mayaWaitRs().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  if (!web.length && !rs.length) return `<div class="panel"><div class="empty">No Maya payments waiting. 🎉</div></div>`;
+  const hrs = o => Math.floor((Date.now() - (o.createdAt || 0)) / 36e5);
+  return `<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">Buyers who picked Maya (card) but haven't paid yet. Website ones cancel by themselves after 24 hours; RS OS ones: resend the pay link or follow up in chat.</div>
+  <div class="cx-list">${web.map(o => `<div class="panel cx-card"><div class="cx-top"><button type="button" class="onum linkish" data-webopen="${esc(o.ref)}">#${esc(o.num)}</button><span>${esc(o.customer || "")}</span><span class="cx-when">${esc(relTime(o.createdAt))} · Website · ${peso(total(o))}</span><span class="badge ${hrs(o) >= 20 ? "amber" : "grey"}">${Math.max(0, 24 - hrs(o))} h before auto-cancel</span></div></div>`).join("")}
+  ${rs.map(o => `<div class="panel cx-card"><div class="cx-top"><button type="button" class="onum linkish" data-open="${esc(o.id)}">${esc(onum(o))}</button><span>${esc(o.customer || "")}</span><span class="cx-when">${esc(relTime(o.createdAt))} · RS OS · ${peso(rrDue(o))}</span></div><div class="cx-foot"><span style="flex:1"></span><button class="btn sm" type="button" data-act="receipt" data-id="${esc(o.id)}">👑 Open Royal Receipt</button></div></div>`).join("")}</div>`;
+}
+function toBillPanel() {
+  const f = S.cx.bsub || "all", nNew = newBillCount(), nBal = billRows().length;
+  const seg = `<div class="seg" role="group" aria-label="To bill filter" style="margin:4px 0 12px"><button type="button" data-bsub="all" aria-pressed="${f === "all"}">All (${nNew + nBal})</button><button type="button" data-bsub="new" aria-pressed="${f === "new"}">New orders · DP / full (${nNew})</button><button type="button" data-bsub="bal" aria-pressed="${f === "bal"}">Balance · arrived (${nBal})</button></div>`;
+  const sec = (title, n, body) => `<section style="margin:0 0 22px"><h2 style="font-size:18px;margin:0 0 6px">${title} <span style="color:var(--muted);font-weight:500">(${n})</span></h2>${body}</section>`;
+  const neu = (S.site ? sec("👑 Manual Processing · Royal Receipt to send", manualNeeds().length, manualPanel()) + sec("🏦 BDO links to make", bdoCount(), bdoPanel()) : "") + sec("💳 Maya · waiting for payment", mayaWaitWeb().length + mayaWaitRs().length, mayaPanel());
+  const bal = sec("📦 Balance · arrived orders", nBal, billPanel());
+  return seg + (f === "new" ? neu : f === "bal" ? bal : neu + bal);
 }
 function billPanel() {
   if (!S.web.loaded && S.site) return `<div class="panel"><div class="empty">Loading website orders…</div></div>`;
@@ -10246,6 +10269,7 @@ document.addEventListener("click", guard(async ev => {
   const rtd = ev.target.closest("[data-retdec]"); if (rtd) { await returnDecide(rtd.dataset.ref, rtd.dataset.retdec, rtd); return; }
   const rtr = ev.target.closest("[data-retdone]"); if (rtr) { const ref = rtr.dataset.retdone; if (!confirm(`Mark #${String(ref).replace(/^#/, "")} as Refunded? Do this after the return / refund is finished. The buyer sees it under Cancelled.`)) return; rtr.disabled = true; const r = await S.site.update(ref, { status: "Refunded" }).catch(e => ({ ok: false, error: e && e.message })); if (!r || !r.ok) { toast("Website: " + ((r && r.error) || "couldn't save.")); rtr.disabled = false; return; } toast(`#${String(ref).replace(/^#/, "")} marked Refunded.`); await webLoad(true); return; }
   const cxf = ev.target.closest("[data-cxf]"); if (cxf) { S.cx.f = cxf.dataset.cxf; render(); return; }
+  const bsub = ev.target.closest("[data-bsub]"); if (bsub) { S.cx.bsub = bsub.dataset.bsub; render(); return; }
   const cxd = ev.target.closest("[data-cxdec]"); if (cxd) { const ref = cxd.dataset.ref, d = cxd.dataset.cxdec;
     if (d === "Approved" && !confirm(`Cancel order #${String(ref).replace(/^#/, "")}? The customer will see it as Cancelled.`)) return;
     await cancelDecide(ref, d, cxd); return; }
