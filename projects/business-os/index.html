@@ -343,6 +343,32 @@ select.status { border: 1px solid var(--line); background: var(--surface); borde
 .otable th { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--muted); font-weight: 600; background: var(--surface-2); }
 .otable tbody tr { cursor: pointer; }
 .otable.dir td { vertical-align: top; }
+.inv-top { display: grid; grid-template-columns: 1.7fr 1fr 1fr 1fr; gap: 16px 28px; align-items: end; }
+.inv-top > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.inv-top .l { font-size: 13px; color: var(--muted); }
+.inv-top b { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.inv-top .big b { font-size: 38px; color: var(--bad); line-height: 1.15; }
+.inv-f { display: flex; flex-wrap: wrap; gap: 8px; }
+.inv-f [aria-pressed="true"] { background: var(--fg); color: var(--surface); border-color: var(--fg); }
+.invl-h, .invl-r { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; padding: 14px 6px; width: 100%; text-align: left; }
+.invl-h { padding-block: 8px; font-size: 13px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); }
+.invl-h span:last-child, .invl-r .ow { text-align: right; }
+.invl-r { border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; cursor: pointer; align-items: start; }
+.invl-r[hidden] { display: none; }
+.invl-r:hover { background: var(--surface-2); }
+.invl-r > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.invl-r .nm b { font-size: 16px; font-weight: 700; }
+.invl-r i { font-style: normal; font-weight: 600; }
+.invl-r small { font-size: 13px; color: var(--muted); font-weight: 400; }
+.invl-r .nt { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.invl-r .ow { font-size: 17px; font-weight: 700; display: block; }
+.invl-r .bad { color: var(--bad); } .invl-r .warn { color: var(--warn); } .invl-r .good { color: var(--good); }
+.inv-fold { display: block; } .inv-fold > summary { font-weight: 700; cursor: pointer; } .inv-fold[open] > summary { margin-bottom: 14px; }
+@media (max-width: 860px) {
+  .inv-top { grid-template-columns: 1fr 1fr; } .inv-top .big { grid-column: 1 / -1; } .inv-top .big b { font-size: 32px; } .inv-top > div:last-child { grid-column: 1 / -1; }
+  .invl-h { display: none; } .invl-r { grid-template-columns: 1fr 1fr; gap: 10px 14px; } .invl-r .nm { grid-column: 1 / -1; }
+  .invl-r [data-l]::before { content: attr(data-l); font-size: 12px; color: var(--muted); font-weight: 400; display: block; } .invl-r .ow { text-align: left; }
+}
 .otable.inv td, .otable.inv th { font-size: 12.5px; }
 .otable tfoot td { background: var(--surface-2); border-top: 1px solid var(--line); }
 .sheet h2 { margin-top: 4px; }
@@ -4746,13 +4772,67 @@ const pcLog = o => o.web ? ((S.webmeta.find(d => d.ref === o.ref) || {}).log || 
 const pcRows = () => toPayRows().filter(o => rfImgs(o).length);
 const pcLastImgAt = o => Math.max(0, ...pcLog(o).filter(l => ologImgs(l).length).map(l => l.at || 0));
 const pcNo = o => { const n = [...pcLog(o)].reverse().find(l => l.pc === "no"); return n && n.at > pcLastImgAt(o) ? n : null; };
-const pcBadge = () => { const n = pcRows().filter(o => !pcNo(o)).length; return n ? `<span class="badge red cx-n" title="${n} receipt${n > 1 ? "s" : ""} to check">${n}</span>` : ""; };
+const pcBadge = () => { const n = pcRows().filter(o => !pcNo(o)).length + (S.pinList || []).length; return n ? `<span class="badge red cx-n" title="${n} receipt${n > 1 ? "s" : ""} to check">${n}</span>` : ""; };
 async function pcNote(o, entry) {
   const id = String(o.ref).replace(/[^A-Za-z0-9_-]/g, "_"), cur = S.webmeta.find(d => d.id === id) || {};
   await save("webmeta", id, { ...clean(cur), ref: o.ref, log: [...(cur.log || []), entry].slice(-50), at: Date.now() });
 }
+// GMAIL RECEIPTS (K, Dec 21, 2026, step 4): the shop Gmail's Apps Script (automations/pay-receipts/Code.gs) puts each
+// emailed picture in pay_inbox. A team member with payment rights saves it to photo storage and adds it to the order's
+// Team activity: by the order number in the subject / body, else by the sender's email when that buyer has exactly ONE
+// open unpaid order. Anything else waits in "Needs matching" (Payment conf). Never guesses, never marks anything paid.
+const pinNum = v => (String(v || "").match(/(\d{4,6})/) || [])[1] || "";
+const pinOpenUnpaid = o => !isVoid(o) && !o.archived && o.fulfillment !== "cancelled" && ["pending", "partial"].includes(o.payment);
+const pinFind = num => allOrderRows().filter(o => !isVoid(o) && [o.num, o.ref, ...(o.merged || [])].some(x => pinNum(x) === num));
+async function pinLog(o, entry) {
+  if (o.web) return pcNote(o, entry);
+  const cur = findOrder(o.id) || o; await patch("orders", o.id, { log: [...(cur.log || []), entry].slice(-80) });
+}
+function pinB64Blob(b64, mime) { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: mime || "image/jpeg" }); }
+let pinBusy = false;
+async function payInboxRun() {
+  if (pinBusy || !S.payinbox || !S.photos || !canPay() || S.viewAs || !S.web.loaded || !S.loaded.webmeta) return;
+  pinBusy = true;
+  try {
+    await S.payinbox.stale().catch(() => 0);
+    for (const it of await S.payinbox.list()) {
+      if (!(await S.payinbox.claim(it.id))) continue;
+      let url = "";
+      const isPdf = /pdf/i.test(it.mime || "") || /\.pdf$/i.test(it.fname || "");
+      if (!isPdf && it.data) {
+        try { const d = await resizeImage(pinB64Blob(it.data, it.mime), 1600, false), r = await S.photos.save({ data: d }); if (r && r.ok && r.url) url = r.url; } catch (e) {}
+        if (!url) { await S.payinbox.done(it.id, { status: "unmatched", url: null }).catch(() => {}); continue; }
+      }
+      // 1) order number written in the email; 2) the sender's only open unpaid order. Two or more possible orders = ask staff.
+      const nums = [...new Set((it.refs || []).map(pinNum).filter(Boolean))];
+      let hits = [...new Map(nums.flatMap(pinFind).map(o => [o.id, o])).values()];
+      if (!hits.length && !nums.length && it.from_email) { const e = String(it.from_email).toLowerCase(); hits = allOrderRows().filter(o => pinOpenUnpaid(o) && String(o.email || "").trim().toLowerCase() === e); }
+      if (hits.length !== 1) { await S.payinbox.done(it.id, { status: "unmatched", url: url || null }); continue; }
+      const o = hits[0], how = nums.length ? "order number in the email" : "sender's email (their only unpaid order)";
+      await pinLog(o, { at: Date.now(), by: "Auto · Gmail", msg: isPdf ? `buyer emailed a PDF payment receipt (${how}): open the shop Gmail to see it` : `buyer emailed a payment receipt (${how})`,
+        text: `From: ${it.from_name ? it.from_name + " <" + it.from_email + ">" : it.from_email || "?"}\nSubject: ${it.subject || "(none)"}`.slice(0, 600), ...(url ? { imgs: [url] } : {}) });
+      await S.payinbox.done(it.id, { status: "attached", url: url || null, ref: o.ref || o.num, done_by: "Auto · Gmail" });
+    }
+    S.pinList = await S.payinbox.unmatched().catch(() => S.pinList || []);
+    if (S.view === "orders" && S.cx && S.cx.show === "payconf") render();
+  } catch (e) { console.warn("pay inbox", e); }
+  finally { pinBusy = false; }
+}
+function pinPanel() {
+  const L = S.pinList || []; if (!L.length) return "";
+  return `<section class="panel"><div class="head"><h2>Needs matching · Gmail receipts</h2><span class="s">${L.length}</span></div>
+    <div style="font-size:13px;color:var(--muted);margin:0 0 10px">Receipts emailed to the shop Gmail that couldn't be matched to one order. Type the order number and tap <b>Attach</b>, or <b>Not a receipt</b> to clear it.</div>
+    <div class="cx-list">${L.map(it => `<div class="panel cx-card"><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap">
+      ${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener"><img src="${esc(it.url)}" alt="Emailed receipt" loading="lazy" referrerpolicy="no-referrer" style="width:96px;height:96px;object-fit:cover;border-radius:10px"></a>` : `<div style="width:96px;height:96px;display:grid;place-items:center;border-radius:10px;background:var(--line);font-size:12px;text-align:center">${/pdf/i.test(it.mime || "") ? "PDF<br>open Gmail" : "No picture"}</div>`}
+      <div style="flex:1;min-width:200px;font-size:13px"><b>${esc(it.from_name || it.from_email || "")}</b> <span style="color:var(--muted)">${esc(it.from_email || "")}</span><br>${esc(it.subject || "(no subject)")}<br><span style="color:var(--muted)">${esc(relTime(new Date(it.mail_at || it.at).getTime()))}${(it.refs || []).length ? " · mentions " + esc(it.refs.join(", ")) : ""}</span></div></div>
+      <div class="cx-foot"><input data-pin-ref="${esc(it.id)}" placeholder="Order # e.g. RS10381" aria-label="Order number" style="max-width:170px"><button class="btn sm primary" type="button" data-act="pin-attach" data-id="${esc(it.id)}">Attach</button><span style="flex:1"></span><button class="btn sm" type="button" data-act="pin-dismiss" data-id="${esc(it.id)}">Not a receipt</button></div></div>`).join("")}</div></section>`;
+}
 function payConfPanel() {
   if (!S.web.loaded) return `<div class="panel"><div class="empty">Loading website orders…</div></div>`;
+  const pin = pinPanel();
+  return pin + payConfList();
+}
+function payConfList() {
   const rows = pcRows();
   const head = `<div style="font-size:13px;color:var(--muted);margin:4px 0 10px">Manual Processing buyers who sent a payment receipt (BPI / BDO / GCash). Check that the amount shows in our account, then tap <b>Reflected</b> (marks it fully paid) or <b>Not reflected</b>. To add a receipt, open the order and paste the photo in its Team activity box.</div>`;
   if (!rows.length) return head + `<div class="panel"><div class="empty">No receipts waiting to be checked. 🎉</div></div>`;
@@ -8608,20 +8688,42 @@ function invHealth(v) {
   const nextP = s.find(p => !p.paid && p.date > t);
   return { intTxt, intCls, cap, capCls, owe, rank, late: late.length, capOver: capOver || capToday, soon: !capOver && !capToday && dEnd !== null && dEnd >= 0 && dEnd <= 30, nextP };
 }
-function invSummaryPanel(list) {
+/* Investors layout (K, Dec 21, 2026): one short summary, then one searchable list (name first, 5 facts each). Editing table and loans are folded below. */
+const INV_FILTERS = [["all", "All", () => true], ["cap", "Capital overdue", h => h.capOver], ["late", "Behind on interest", h => h.late > 0], ["soon", "Capital due in 30 days", h => h.soon], ["ok", "Up to date", h => h.rank === 3]];
+function invSummaryPanel(list, live, thisMonth, dueLeft) {
   if (!list.length) return "";
-  const rows = list.map(v => ({ v, h: invHealth(v) })).sort((a, b) => a.h.rank - b.h.rank || b.h.owe - a.h.owe);
-  const nOk = rows.filter(r => r.h.rank === 3).length, nLate = rows.filter(r => r.h.late).length, nCap = rows.filter(r => r.h.capOver).length, nSoon = rows.filter(r => r.h.soon).length;
-  const intOwed = rows.reduce((a, r) => a + r.h.late * invMonthly(r.v), 0), capOwed = rows.filter(r => r.h.capOver).reduce((a, r) => a + (Number(r.v.amount) || 0), 0);
-  const pill = (n, label, cls) => `<span class="chip ${n ? cls : "good"}" style="font-size:13px">${n} ${label}</span>`;
-  return `<section class="panel" id="inv-summary"><div class="head"><h2>Investors' status · as of ${fmtLong(mToday())}</h2></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">${pill(nCap, "capital overdue / due today", "bad")}${pill(nLate, "behind on interest", "bad")}${pill(nSoon, "capital due within 30 days", "warn")}<span class="chip good" style="font-size:13px">${nOk} all good</span></div>
-    <div style="font-size:14px;margin-bottom:10px"><b>Owed now:</b> interest ${peso(intOwed)} + capital ${peso(capOwed)} = <b>${peso(intOwed + capOwed)}</b></div>
-    <div class="table-wrap" style="border:0"><table class="otable"><thead><tr><th class="l">Investor</th><th class="r">Capital</th><th>Interest payments</th><th>Capital (principal)</th><th class="r">Owed now</th><th>Next payout</th><th class="l">Notes</th></tr></thead>
-    <tbody>${rows.map(({ v, h }) => `<tr data-act="edit-inv" data-id="${v.id}"><td class="l" style="font-weight:700">${esc(v.code ? v.code + " · " : "")}${esc(v.name)}</td><td class="r num nowrap">${peso(v.amount)}</td><td><span class="chip ${h.intCls}">${esc(h.intTxt)}</span></td><td><span class="chip ${h.capCls}">${esc(h.cap)}</span></td><td class="r num nowrap" style="font-weight:700">${h.owe ? peso(h.owe) : "–"}</td><td class="nowrap">${h.nextP ? `${fmtLong(h.nextP.date)} · ${peso(h.nextP.amount)}` : "–"}</td><td class="l" style="font-size:12px;color:var(--muted);max-width:260px">${esc(String(v.notes || "").slice(0, 160))}</td></tr>`).join("")}</tbody></table></div>
-    <div style="font-size:12px;color:var(--muted);margin-top:6px">From the payout schedule below: tap <b>Mark paid</b> when a payout is sent so this stays right. Penalties and side agreements (holds, extensions) go in each investor's Notes.</div>
+  const ui = S.invUi || (S.invUi = { f: "all", q: "", sort: "urgent" });
+  const all = list.map(v => ({ v, h: invHealth(v) }));
+  const intOwed = all.reduce((a, r) => a + r.h.late * invMonthly(r.v), 0), capOwed = all.filter(r => r.h.capOver).reduce((a, r) => a + (Number(r.v.amount) || 0), 0);
+  const flt = (INV_FILTERS.find(x => x[0] === ui.f) || INV_FILTERS[0])[2], q = ui.q.trim().toLowerCase();
+  const nm = r => String(r.v.name || "").toLowerCase();
+  const rows = all.filter(r => flt(r.h)).sort((a, b) => ui.sort === "name" ? nm(a).localeCompare(nm(b)) : a.h.rank - b.h.rank || b.h.owe - a.h.owe);
+  const stat = (l, v, sub) => `<div><span class="l">${l}</span><b>${v}</b><span class="l">${sub}</span></div>`;
+  const row = ({ v, h }) => { const end = invEnd(v), d = end ? dayDiff(mToday(), end) : null, key = `${v.name || ""} ${v.code || ""} ${v.fb || ""}`.toLowerCase(), notes = String(v.notes || "").trim();
+    const capSub = (h.capCls === "bad" ? (d === 0 ? "Due today" : `Overdue ${-d} day${d === -1 ? "" : "s"}`) : h.cap === "Returned" ? "Returned" : h.soon ? `In ${d} day${d === 1 ? "" : "s"}` : end ? "Not yet due" : "");
+    return `<button type="button" class="invl-r" data-act="edit-inv" data-id="${v.id}" data-invkey="${esc(key)}"${q && !key.includes(q) ? " hidden" : ""}>
+      <span class="nm"><b>${esc(v.name || "No name")}</b>${v.code ? `<small>${esc(v.code)}</small>` : ""}${notes ? `<small class="nt" title="${esc(notes)}">${esc(notes.slice(0, 160))}</small>` : ""}</span>
+      <span data-l="Capital"><i class="num">${peso(v.amount)}</i><small>${peso(invMonthly(v))} interest / month</small></span>
+      <span data-l="Interest"><i class="${h.intCls}">${h.late ? `${h.late} month${h.late > 1 ? "s" : ""} unpaid` : esc(h.intTxt)}</i>${h.nextP ? `<small>Next: ${fmtLong(h.nextP.date)}</small>` : ""}</span>
+      <span data-l="Capital due"><i>${end ? fmtLong(end) : "No date"}</i>${capSub ? `<small class="${h.capCls === "good" ? "" : h.capCls}">${capSub}</small>` : ""}</span>
+      <span class="ow num" data-l="Owed now">${h.owe ? peso(h.owe) : "₱0"}</span></button>`; };
+  const shown = rows.filter(({ v }) => !q || `${v.name || ""} ${v.code || ""} ${v.fb || ""}`.toLowerCase().includes(q)).length;
+  return `<section class="panel" id="inv-summary">
+    <div class="inv-top"><div class="big"><span class="l">Owed to investors now · ${fmtLong(mToday())}</span><b>${peso(intOwed + capOwed)}</b><span class="l">Unpaid interest ${peso(intOwed)} + overdue capital ${peso(capOwed)}</span></div>
+      ${stat("Left to pay this month", peso(dueLeft), `${thisMonth.filter(x => !x.p.paid).length} of ${thisMonth.length} payouts`)}
+      ${stat("Interest per month", peso(live.filter(v => invStatus(v).id === "active").reduce((a, v) => a + invMonthly(v), 0)), "Active investments")}
+      ${stat("Total capital", peso(list.reduce((a, v) => a + (Number(v.amount) || 0), 0)), `${list.length} investments`)}</div></section>
+  <section class="panel"><div class="head"><h2>Investors</h2><div class="seg"><button type="button" data-invsort="urgent" aria-pressed="${ui.sort !== "name"}">Most urgent</button><button type="button" data-invsort="name" aria-pressed="${ui.sort === "name"}">A–Z</button></div></div>
+    <input type="search" id="inv-q" data-invq value="${esc(ui.q)}" placeholder="Search investor name or code" aria-label="Search investors" style="width:100%;max-width:420px">
+    <div class="inv-f">${INV_FILTERS.map(([k, l, fn]) => { const n = all.filter(r => fn(r.h)).length; return `<button type="button" class="btn sm" data-invf="${k}" aria-pressed="${ui.f === k}">${l} <b>${n}</b></button>`; }).join("")}</div>
+    <div class="invl"><div class="invl-h" aria-hidden="true"><span>Investor</span><span>Capital</span><span>Interest</span><span>Capital due</span><span>Owed now</span></div>${rows.map(row).join("")}
+      <div class="empty" id="inv-none"${shown ? " hidden" : ""}>No investors match.</div></div>
+    <div style="font-size:13px;color:var(--muted)">Tap an investor to see the payment schedule or edit. Mark each payout paid so these numbers stay right.</div>
   </section>`;
 }
+document.addEventListener("input", e => { const t = e.target; if (!t || !t.dataset || !("invq" in t.dataset)) return; S.invUi.q = t.value; const q = t.value.trim().toLowerCase(); let n = 0;
+  document.querySelectorAll("[data-invkey]").forEach(r => { r.hidden = !!q && !r.dataset.invkey.includes(q); if (!r.hidden) n++; }); const no = document.getElementById("inv-none"); if (no) no.hidden = n > 0; });
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-invf],[data-invsort]"); if (!b || !S.invUi) return; if (b.dataset.invf) S.invUi.f = b.dataset.invf; else S.invUi.sort = b.dataset.invsort; render(); });
 
 function viewInvestors() {
   const finished = S.investments.filter(v => v.kind !== "loan" && v.closed);
@@ -8632,7 +8734,6 @@ function viewInvestors() {
   const thisMonth = S.investments.flatMap(v => invSchedule(v).filter(p => p.ym === ym).map(p => ({ v, p }))).sort((a, b) => a.p.date.localeCompare(b.p.date));
   const dueLeft = thisMonth.filter(x => !x.p.paid).reduce((a, x) => a + x.p.amount, 0);
   const past = S.investments.flatMap(v => invSchedule(v).filter(p => p.ym < ym && !p.paid).map(p => ({ v, p })));
-  const next = inv.filter(v => invEnd(v) >= mToday()).sort((a, b) => invEnd(a).localeCompare(invEnd(b)))[0];
   const can = !S.readOnly;
   const row = v => { const st = invStatus(v), s = invSchedule(v), paidN = s.filter(p => p.paid).length; return `<tr data-act="edit-inv" data-id="${v.id}">
     <td class="nowrap" style="font-weight:700">${ied("investments", v, "code", "text", "INV code", { ro: !can })}</td>
@@ -8647,26 +8748,22 @@ function viewInvestors() {
     <td class="nowrap end-col">${iedP("investments", v.id, "end", invEnd(v), "date", "End date", { ro: !can })}</td>
     <td class="r num nowrap" style="font-weight:700">${invMonths(v) ? peso2(invDue(v)) : "–"}</td>
     <td class="nowrap"><span class="chip ${st.cls}">${st.name}</span>${s.length ? `<div class="s">${paidN}/${s.length} paid</div>` : ""}</td>${recHistTd("investments", v)}</tr>`; };
-  return `${invSummaryPanel(inv)}<div class="kpis">
-      <div class="kpi"><span class="label">Total investments</span><span class="value">${peso(inv.reduce((a, v) => a + (Number(v.amount) || 0), 0))}</span><span class="sub">${inv.filter(v => v.code).length} coded · ${inv.length} total</span></div>
-      <div class="kpi"><span class="label">Interest / month</span><span class="value">${peso(live.filter(v => invStatus(v).id === "active").reduce((a, v) => a + invMonthly(v), 0))}</span><span class="sub">Active investments now</span></div>
-      <div class="kpi"><span class="label">Still to pay this month</span><span class="value" style="color:${dueLeft ? "var(--warn)" : "inherit"}">${peso(dueLeft)}</span><span class="sub">${thisMonth.filter(x => !x.p.paid).length} of ${thisMonth.length} payouts</span></div>
-      <div class="kpi"><span class="label">Next maturity</span><span class="value" style="font-size:18px">${next ? fmtLong(invEnd(next)) : "–"}</span><span class="sub">${next ? `${esc(next.code || next.name)} · ${peso(invDue(next))} due` : "None scheduled"}</span></div>
-    </div>
-    ${past.length && can ? `<div class="notice"><span>${past.length} past payout${past.length === 1 ? " isn't" : "s aren't"} marked paid yet. If they were all paid before you started using this app, mark them in one go.</span><span id="past-slot"><button class="btn sm" type="button" data-act="inv-past">Mark all past payouts paid</button></span></div>` : ""}
+  return `${invSummaryPanel(inv, live, thisMonth, dueLeft)}
     <section class="panel"><h2>Payouts in ${monthLabel(ym)}</h2>
       ${thisMonth.length ? `<div class="list">${thisMonth.map(({ v, p }) => `<div class="li"><div class="main"><div class="t">${esc(v.code ? v.code + " · " : "")}${esc(v.name)}</div><div class="s">${fmtLong(p.date)} · payment ${p.i + 1} of ${v.months}${p.final && v.kind !== "loan" ? " · final, includes capital" : ""}${v.kind === "loan" ? " · loan payment" : ""}</div></div>
         <div style="display:flex;gap:8px;align-items:center"><span class="num" style="font-weight:700">${peso2(p.amount)}</span>${p.paid ? `<span class="chip good">Paid</span>${can ? ` <button class="btn ghost sm" type="button" data-invpay="${v.id}" data-ym="${p.ym}" data-paid="0">Undo</button>` : ""}` : can ? `<button class="btn sm primary" type="button" data-invpay="${v.id}" data-ym="${p.ym}" data-paid="1">Mark paid</button>` : `<span class="chip warn">Due</span>`}</div></div>`).join("")}</div>` : `<div class="empty">No payouts scheduled this month.</div>`}
     </section>
+    <details class="panel inv-fold"><summary>Full table: edit amounts, rates and dates</summary>
+    ${past.length && can ? `<div class="notice"><span>${past.length} past payout${past.length === 1 ? " isn't" : "s aren't"} marked paid yet. If they were all paid before you started using this app, mark them in one go.</span><span id="past-slot"><button class="btn sm" type="button" data-act="inv-past">Mark all past payouts paid</button></span></div>` : ""}
     <div class="table-wrap"><table class="otable inv">
       <thead><tr><th>INV Code</th><th class="l">Investor's name</th><th>FB account</th><th>Amount</th><th>% / month</th><th>Interest / month</th><th>Months</th><th>Total interest</th><th>Payment start</th><th>End date</th><th>Amount due</th><th>Status</th><th>History</th></tr></thead>
       <tbody>${inv.map(row).join("")}</tbody>
       <tfoot><tr><td colspan="3" style="font-weight:800">TOTAL INVESTMENTS: ${inv.filter(v => v.code).length}</td><td class="r num" style="font-weight:800">${peso2(inv.reduce((a, v) => a + (Number(v.amount) || 0), 0))}</td><td></td><td class="r num" style="font-weight:800">${peso2(inv.reduce((a, v) => a + invMonthly(v), 0))}</td><td colspan="6"></td></tr></tfoot>
-    </table>${inv.length ? "" : `<div class="empty" style="padding:16px">No investments yet. Click “Add investment”.</div>`}</div>
+    </table>${inv.length ? "" : `<div class="empty" style="padding:16px">No investments yet. Click “Add investment”.</div>`}</div></details>
     ${finishedSection(finished)}
-    <section class="panel"><div class="head"><h2>Others (loans)</h2>${can ? `<button class="btn sm" type="button" data-act="new-inv" data-kind="loan">Add loan</button>` : ""}</div>
+    <details class="panel inv-fold"><summary>Other loans (${loans.length})</summary><div class="head"><span></span>${can ? `<button class="btn sm" type="button" data-act="new-inv" data-kind="loan">Add loan</button>` : ""}</div>
       ${loans.length ? `<div class="table-wrap" style="border:0"><table class="otable"><thead><tr><th>Name</th><th class="r">Amount</th><th class="r">Monthly</th><th class="r">Months</th><th class="r">Total payments</th><th>Start</th><th>End</th><th>Status</th></tr></thead><tbody>${loans.map(v => { const st = invStatus(v), s = invSchedule(v); return `<tr data-act="edit-inv" data-id="${v.id}"><td style="font-weight:600">${esc(v.name)}</td><td class="r num">${peso2(v.amount)}</td><td class="r num">${peso2(invMonthly(v))}</td><td class="r num">${v.months || "–"}</td><td class="r num">${peso2(invTotalInterest(v))}</td><td class="nowrap">${fmtLong(v.start) || "–"}</td><td class="nowrap">${fmtLong(invEnd(v)) || "–"}</td><td><span class="chip ${st.cls}">${st.name}</span>${s.length ? `<div class="s">${s.filter(p => p.paid).length}/${s.length} paid</div>` : ""}</td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">No loans recorded.</div>`}
-    </section>`;
+    </details>`;
 }
 
 function openInvForm(id, kind) {
@@ -10491,6 +10588,18 @@ document.addEventListener("click", guard(async ev => {
       b.disabled = true; await updateOrder(o, { payment: "paid" });
       await pcNote(o, { at: Date.now(), by: actor(), msg: "checked the receipt: payment reflected in our account", pc: "yes" }).catch(() => {});
       toast(`#${o.num} marked fully paid.`); render(); return; }
+    case "pin-attach": { const it = (S.pinList || []).find(x => x.id === b.dataset.id); if (!it || !S.payinbox) return;
+      const inp = document.querySelector(`[data-pin-ref="${CSS.escape(it.id)}"]`), num = pinNum(inp && inp.value);
+      if (!num) { toast("Type the order number first, e.g. RS10381."); if (inp) inp.focus(); return; }
+      const hits = pinFind(num); if (hits.length !== 1) { toast(hits.length ? `More than one order matches ${num}. Open the order and paste the photo there.` : `No order #RS${num} found.`); return; }
+      const o = hits[0]; b.disabled = true;
+      try { await pinLog(o, { at: Date.now(), by: actor(), msg: it.url ? "attached a payment receipt the buyer emailed to the shop Gmail" : "noted a PDF payment receipt in the shop Gmail (open Gmail to see it)", text: `From: ${it.from_email || "?"}\nSubject: ${it.subject || "(none)"}`.slice(0, 600), ...(it.url ? { imgs: [it.url] } : {}) });
+        await S.payinbox.done(it.id, { status: "attached", ref: o.ref || o.num, done_by: actor() }); }
+      catch (e) { toast("Couldn't attach: " + ((e && e.message) || "try again.")); b.disabled = false; return; }
+      S.pinList = S.pinList.filter(x => x.id !== it.id); toast(`Receipt attached to #${o.num}.`); render(); return; }
+    case "pin-dismiss": { const it = (S.pinList || []).find(x => x.id === b.dataset.id); if (!it || !S.payinbox) return;
+      b.disabled = true; try { await S.payinbox.done(it.id, { status: "dismissed", done_by: actor() }); } catch (e) { toast("Couldn't clear it: " + ((e && e.message) || "try again.")); b.disabled = false; return; }
+      S.pinList = S.pinList.filter(x => x.id !== it.id); render(); return; }
     case "pc-no": { const o = pcRows().find(x => x.ref === b.dataset.id); if (!o) return;
       const why = prompt("Not reflected yet. Add a note? (optional, only the team sees it)", ""); if (why === null) return;
       b.disabled = true;
@@ -11245,6 +11354,8 @@ async function startShopSync(c) {
   setTimeout(() => { reviewInvites().catch(() => {}); announceRun().catch(() => {}); }, 20000); setInterval(() => { reviewInvites().catch(() => {}); announceRun().catch(() => {}); }, 5 * 60e3);
   reconcileStages();
   shopHistoryBackfill(c);
+  // Gmail payment receipts (step 4): match every 3 min on devices with payment rights.
+  if (c?.use) Promise.resolve().then(() => c.use("payinbox")).then(pi => { if (!pi || !pi.list) return; S.payinbox = pi; setTimeout(() => payInboxRun(), 15000); setInterval(() => payInboxRun(), 3 * 60e3); }).catch(() => {});
   if (c?.use) Promise.resolve().then(() => c.use("photos")).then(ph => { if (!ph || !ph.save) return; S.photos = ph; const go = () => { if (S.loaded.products) photoCopyRun(); else setTimeout(go, 2000); if (S.loaded.webmeta) payQrUpload(); }; setTimeout(go, 8000); setInterval(() => { photoCopyRun(); payQrUpload(); }, 30 * 60e3); setTimeout(() => tplRun().catch(() => {}), 45000); setInterval(() => tplRun().catch(() => {}), 2 * 60e3); }).catch(() => {});
   if (!SHOPIFY_ON) return;
   S.mcp = c?.use ? await c.use("mcp").catch(() => null) : null;

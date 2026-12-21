@@ -342,6 +342,20 @@
         const r = await fetch("/api/photo", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session && session.access_token) }, body: JSON.stringify(src || {}) });
         const j = await r.json().catch(() => ({})); if (!r.ok && !j.error) j.error = "Photo request failed (" + r.status + ")"; return j; } };
     },
+    // Payment receipts emailed to the shop Gmail (supabase/pay-inbox.sql, filled by automations/pay-receipts/Code.gs).
+    // list(): new rows with their picture data; claim(id): new -> working (false if another device got it first);
+    // done(id, patch): status attached / unmatched / dismissed + url / ref, picture data cleared; unmatched(): the "Needs matching" list.
+    async payinbox() {
+      const { sb } = await ready;
+      const T = () => sb.from("pay_inbox");
+      return {
+        list: async () => { const { data, error } = await T().select("*").eq("status", "new").order("at").limit(10); if (error) throw error; return data || []; },
+        stale: async () => { const { data, error } = await T().update({ status: "new" }).eq("status", "working").lt("done_at", new Date(Date.now() - 15 * 60000).toISOString()).select("id"); if (error) throw error; return (data || []).length; },
+        claim: async id => { const { data, error } = await T().update({ status: "working", done_at: new Date().toISOString() }).eq("id", id).eq("status", "new").select("id"); if (error) throw error; return !!(data && data.length); },
+        done: async (id, patch) => { const { error } = await T().update({ ...(patch || {}), data: null, done_at: new Date().toISOString() }).eq("id", id); if (error) throw error; return true; },
+        unmatched: async () => { const { data, error } = await T().select("id,at,mail_at,from_email,from_name,subject,snippet,refs,fname,mime,url,status").eq("status", "unmatched").order("at", { ascending: false }).limit(100); if (error) throw error; return data || []; },
+      };
+    },
     // Christmas party vote (supabase/party.sql): former team members read and vote here; RS OS shows them only the party card.
     async party() {
       const { sb } = await ready;
