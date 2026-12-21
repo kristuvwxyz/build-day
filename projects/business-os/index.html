@@ -4738,6 +4738,34 @@ function toPayPanel() {
       return `<div class="panel cx-card"><div class="cx-top"><button type="button" class="onum linkish" data-webopen="${esc(o.ref)}">#${esc(o.num)}</button><span>${esc(o.customer || "")}</span><span class="cx-when">${peso(total(o))}</span>${at ? (over ? `<span class="badge red">${h} h since receipt · over time</span>` : `<span class="badge grey">${h} h since receipt${ext ? " · day-off extension to Tue 11:59 PM" : ""}</span>`) : `<span class="badge amber">Receipt not sent yet</span>`}</div>
       <div class="cx-foot">${at ? `<span class="badge green">Receipt sent ${esc(relTime(at))}</span>` : ""}<span style="flex:1"></span><button class="btn sm primary" type="button" data-act="topay-paid" data-id="${esc(o.ref)}">Mark fully paid</button><button class="btn sm cancel-btn" type="button" data-act="topay-cancel" data-id="${esc(o.ref)}">Cancel order</button></div></div>`; }).join("")}</div></section>`;
 }
+// PAYMENT CONF (K, Dec 21, 2026): Manual Processing buyers who paid by BPI / BDO / GCash and sent their receipt.
+// The receipt photo is in the order's Team activity (pasted by staff now; auto-attached from the shop Gmail later).
+// Ate Gi checks the bank / e-wallet: "Reflected" marks it fully paid, "Not reflected" only logs the check.
+// Nothing here ever marks an order paid by itself.
+const pcLog = o => o.web ? ((S.webmeta.find(d => d.ref === o.ref) || {}).log || []) : (o.log || []);
+const pcRows = () => toPayRows().filter(o => rfImgs(o).length);
+const pcLastImgAt = o => Math.max(0, ...pcLog(o).filter(l => ologImgs(l).length).map(l => l.at || 0));
+const pcNo = o => { const n = [...pcLog(o)].reverse().find(l => l.pc === "no"); return n && n.at > pcLastImgAt(o) ? n : null; };
+const pcBadge = () => { const n = pcRows().filter(o => !pcNo(o)).length; return n ? `<span class="badge red cx-n" title="${n} receipt${n > 1 ? "s" : ""} to check">${n}</span>` : ""; };
+async function pcNote(o, entry) {
+  const id = String(o.ref).replace(/[^A-Za-z0-9_-]/g, "_"), cur = S.webmeta.find(d => d.id === id) || {};
+  await save("webmeta", id, { ...clean(cur), ref: o.ref, log: [...(cur.log || []), entry].slice(-50), at: Date.now() });
+}
+function payConfPanel() {
+  if (!S.web.loaded) return `<div class="panel"><div class="empty">Loading website orders…</div></div>`;
+  const rows = pcRows();
+  const head = `<div style="font-size:13px;color:var(--muted);margin:4px 0 10px">Manual Processing buyers who sent a payment receipt (BPI / BDO / GCash). Check that the amount shows in our account, then tap <b>Reflected</b> (marks it fully paid) or <b>Not reflected</b>. To add a receipt, open the order and paste the photo in its Team activity box.</div>`;
+  if (!rows.length) return head + `<div class="panel"><div class="empty">No receipts waiting to be checked. 🎉</div></div>`;
+  return head + `<div class="cx-list">${rows.map(o => { const im = rfImgs(o), b = (o.bills || []).slice(-1)[0], no = pcNo(o);
+    return `<div class="panel cx-card${no ? "" : " pend"}"><div class="cx-top"><button type="button" class="onum linkish" data-webopen="${esc(o.ref)}">#${esc(o.num)}</button><span>${esc(o.customer || "")}</span><span class="cx-when">Order total ${peso(total(o))}</span>${no ? `<span class="badge amber">Not reflected · checked ${esc(relTime(no.at))} by ${esc(no.by || "")}</span>` : `<span class="badge red">To check</span>`}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:start">
+        <div><div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Buyer's receipt</div>
+          <div class="olog" style="border:0;margin:0;padding:0"><div class="olog-imgs">${im.slice(0, 4).map(u => `<img class="olog-img" src="${esc(u)}" alt="Payment receipt" loading="lazy" referrerpolicy="no-referrer" style="width:96px;height:96px">`).join("")}</div></div></div>
+        <div><div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">What we billed</div>
+          ${b ? `<div style="font-size:14px"><b>${peso2(b.amt)}</b> · ${esc(b.via === "maya" ? "Maya link" : "e-wallet / bank")}</div><div style="font-size:12px;color:var(--muted)">Sent ${esc(relTime(b.at))}${b.by ? " by " + esc(b.by) : ""}${b.sf ? " · shipping " + esc(peso2(b.sf)) : ""}</div>` : `<div style="font-size:13px;color:var(--muted)">No saved bill copy (sent before Dec 21). Compare with the order total.</div>`}</div>
+      </div>
+      <div class="cx-foot"><span style="flex:1"></span><button class="btn sm" type="button" data-act="pc-no" data-id="${esc(o.ref)}">✕ Not reflected</button><button class="btn sm primary" type="button" data-act="pc-yes" data-id="${esc(o.ref)}">✓ Reflected, mark paid</button></div></div>`; }).join("")}</div>`;
+}
 function viewOrders() {
   let all = filteredOrders();
   const dq = squash(S.of.q || "").replace(/^rs/, "");
@@ -4754,11 +4782,12 @@ function viewOrders() {
       ${canFul() || canAll() ? `<button class="btn sm cancel-btn" type="button" data-bulk="cancel">✕ Cancel order${S.sel.size === 1 ? "" : "s"}</button>` : ""}
       <button class="btn ghost sm" type="button" data-bulk="clear">Clear</button>
       ${canShip() ? `<button class="btn sm primary" type="button" data-act="jnt-file" style="margin-left:auto">J&T booking file</button>` : ""}</div>` : "";
-  const arT = canAll(), cxOn = S.cx.show === true && S.site, arOn = S.cx.show === "arch" && arT, bdOn = S.cx.show === "bdo" && S.site && canPay(), rtOn = S.cx.show === "ret" && S.site, mpOn = S.cx.show === "manual" && S.site && canPay(), shOn = S.cx.show === "shipped", rfOn = S.cx.show === "refund" && canPay(), pdOn = S.cx.show === "pending", blOn = S.cx.show === "bill" && canPay();
-  const none = !cxOn && !arOn && !bdOn && !rtOn && !mpOn && !shOn && !blOn && !pdOn && !rfOn;
+  const arT = canAll(), cxOn = S.cx.show === true && S.site, arOn = S.cx.show === "arch" && arT, bdOn = S.cx.show === "bdo" && S.site && canPay(), rtOn = S.cx.show === "ret" && S.site, mpOn = S.cx.show === "manual" && S.site && canPay(), shOn = S.cx.show === "shipped", rfOn = S.cx.show === "refund" && canPay(), pdOn = S.cx.show === "pending", blOn = S.cx.show === "bill" && canPay(), pcOn = S.cx.show === "payconf" && S.site && canPay();
+  const none = !cxOn && !arOn && !bdOn && !rtOn && !mpOn && !shOn && !blOn && !pdOn && !rfOn && !pcOn;
   const otDefs = {
     all: [true, `<button type="button" data-cx="0" aria-pressed="${none}">ALL</button>`],
     pending: [true, `<button type="button" data-cx="pending" aria-pressed="${pdOn}">PENDING <span style="color:var(--muted)">${allOrderRows().filter(isPendingOrder).length}</span></button>`],
+    payconf: [S.site && canPay(), `<button type="button" data-cx="payconf" aria-pressed="${!!pcOn}">Payment conf${pcBadge()}</button>`],
     bill: [canPay(), `<button type="button" data-cx="bill" aria-pressed="${blOn}">To bill${billBadge()}</button>`],
     manual: [S.site && canPay(), `<button type="button" data-cx="manual" aria-pressed="${!!mpOn}">Manual Processing${manualBadge()}</button>`],
     bdo: [S.site && canPay(), `<button type="button" data-cx="bdo" aria-pressed="${!!bdOn}">BDO link requests${bdoBadge()}</button>`],
@@ -4775,6 +4804,7 @@ function viewOrders() {
   if (arOn) return `${cxTabs}${viewArchived()}`;
   if (bdOn) return `${webErrNotice()}${cxTabs}${bdoPanel()}`;
   if (mpOn) return `${webErrNotice()}${cxTabs}${manualPanel()}`;
+  if (pcOn) return `${webErrNotice()}${cxTabs}${payConfPanel()}`;
   if (blOn) return `${webErrNotice()}${cxTabs}${billPanel()}`;
   if (rfOn) return `${webErrNotice()}${cxTabs}${refundPanel()}`;
   return `${webErrNotice()}${cxTabs}
@@ -10114,7 +10144,7 @@ document.addEventListener("click", guard(async ev => {
   const cpy = ev.target.closest("[data-copy]"); if (cpy) { const t = cpy.dataset.copy; try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (e2) {} ta.remove(); } const was = cpy.textContent; cpy.textContent = "Copied ✓"; setTimeout(() => { cpy.textContent = was; }, 1200); return; }
   const bv = ev.target.closest("[data-bdoview]"); if (bv) { S.cx.show = false; S.of.view = "bdo"; S.of.month = ""; S.page = 0; render(); return; }
   const rvt = ev.target.closest("[data-rvtab]"); if (rvt) { S.rv.status = rvt.dataset.rvtab; render(); return; }
-  const cxt = ev.target.closest("[data-cx]"); if (cxt) { S.cx.show = cxt.dataset.cx === "arch" ? "arch" : cxt.dataset.cx === "bdo" ? "bdo" : cxt.dataset.cx === "manual" ? "manual" : cxt.dataset.cx === "shipped" ? "shipped" : cxt.dataset.cx === "pending" ? "pending" : cxt.dataset.cx === "bill" ? "bill" : cxt.dataset.cx === "refund" ? "refund" : cxt.dataset.cx === "ret" ? "ret" : cxt.dataset.cx === "1"; S.page = 0; if (S.cx.show && !S.web.loaded) webLoad(); render(); return; }
+  const cxt = ev.target.closest("[data-cx]"); if (cxt) { S.cx.show = cxt.dataset.cx === "arch" ? "arch" : cxt.dataset.cx === "bdo" ? "bdo" : cxt.dataset.cx === "manual" ? "manual" : cxt.dataset.cx === "payconf" ? "payconf" : cxt.dataset.cx === "shipped" ? "shipped" : cxt.dataset.cx === "pending" ? "pending" : cxt.dataset.cx === "bill" ? "bill" : cxt.dataset.cx === "refund" ? "refund" : cxt.dataset.cx === "ret" ? "ret" : cxt.dataset.cx === "1"; S.page = 0; if (S.cx.show && !S.web.loaded) webLoad(); render(); return; }
   const rtf = ev.target.closest("[data-retf]"); if (rtf) { S.cx.rf = rtf.dataset.retf; render(); return; }
   const rtd = ev.target.closest("[data-retdec]"); if (rtd) { await returnDecide(rtd.dataset.ref, rtd.dataset.retdec, rtd); return; }
   const rtr = ev.target.closest("[data-retdone]"); if (rtr) { const ref = rtr.dataset.retdone; if (!confirm(`Mark #${String(ref).replace(/^#/, "")} as Refunded? Do this after the return / refund is finished. The buyer sees it under Cancelled.`)) return; rtr.disabled = true; const r = await S.site.update(ref, { status: "Refunded" }).catch(e => ({ ok: false, error: e && e.message })); if (!r || !r.ok) { toast("Website: " + ((r && r.error) || "couldn't save.")); rtr.disabled = false; return; } toast(`#${String(ref).replace(/^#/, "")} marked Refunded.`); await webLoad(true); return; }
@@ -10456,6 +10486,17 @@ document.addEventListener("click", guard(async ev => {
     case "l-clear": S.lfilter = "all"; S.liq = ""; S.lbrand = ""; S.lcat = ""; S.lbadge = ""; S.lstat = ""; S.lpage = 0; render(); return;
     case "web-refresh": webLoad(); return;
     case "web-paid": return webUpdate(b.dataset.ref, { paid: b.dataset.paid === "1" }, b);
+    case "pc-yes": { const o = pcRows().find(x => x.ref === b.dataset.id); if (!o) return;
+      if (!confirm(`Mark #${o.num} as fully paid?\n\nOnly if the payment shows in our account.`)) return;
+      b.disabled = true; await updateOrder(o, { payment: "paid" });
+      await pcNote(o, { at: Date.now(), by: actor(), msg: "checked the receipt: payment reflected in our account", pc: "yes" }).catch(() => {});
+      toast(`#${o.num} marked fully paid.`); render(); return; }
+    case "pc-no": { const o = pcRows().find(x => x.ref === b.dataset.id); if (!o) return;
+      const why = prompt("Not reflected yet. Add a note? (optional, only the team sees it)", ""); if (why === null) return;
+      b.disabled = true;
+      try { await pcNote(o, { at: Date.now(), by: actor(), msg: "checked the receipt: payment NOT reflected yet", pc: "no", ...(why.trim() ? { text: why.trim().slice(0, 500) } : {}) }); }
+      catch (e) { toast("Couldn't save: " + ((e && e.message) || "try again.")); b.disabled = false; return; }
+      toast(`#${o.num}: marked not reflected.`); render(); return; }
     case "topay-paid": { const o = toPayRows().find(x => x.ref === b.dataset.id); if (o) await updateOrder(o, { payment: "paid" }); render(); return; }
     case "topay-cancel": { const o = toPayRows().find(x => x.ref === b.dataset.id); if (!o || !confirm(`Cancel order #${o.num}? The buyer will get a cancellation email.`)) return; await updateOrder(o, { fulfillment: "cancelled" }); render(); return; }
     case "bdo-save": { const inp = (b.closest(".bdo-box") || document).querySelector(".bdo-link, #bdo-link"), v = ((inp && inp.value) || "").trim(); if (!/^https:\/\/([a-z0-9-]+\.)*bdo\.com\.ph\//i.test(v)) return !$("#scrim").hidden ? sheetError("Paste the link from BDO Checkout (it starts with https:// and has bdo.com.ph).") : toast("Paste the link from BDO Checkout (it starts with https:// and has bdo.com.ph).");
