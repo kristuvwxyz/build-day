@@ -336,6 +336,11 @@ select.status { border: 1px solid var(--line); background: var(--surface); borde
 .spark line { stroke: var(--line); stroke-dasharray: 2 2; }
 
 .otable td, .otable th { padding: 7px 10px; }
+/* Orders sections (To bill, Payment conf…): compact rows like ORDERS; the buttons column stays in view on the right. */
+.sectable td.sec-x { white-space: nowrap; }
+.sectable td.sec-x .badge { margin: 1px 0; }
+.sectable td.sec-act, .sectable th.sec-act { position: sticky; right: 0; background: var(--surface); box-shadow: -8px 0 8px -8px rgba(0,0,0,.18); white-space: nowrap; z-index: 1; }
+.sectable tr:hover td.sec-act { background: var(--surface-2); }
 #shopfind-slot:empty { display: none; }
 .otable td.cust-td { white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .otable td .tags { flex-wrap: nowrap; }
@@ -6290,10 +6295,10 @@ const webRow = w => { if (!w) return null; if (!webRowMap || Date.now() - webRow
 function secTable(rows, extra, empty) {
   rows = rows.filter(Boolean); extra = extra || [];
   if (!rows.length) return `<div class="panel"><div class="empty">${empty || "Nothing here. 🎉"}</div></div>`;
-  return `<div class="table-wrap lwrap"><table class="otable ordtable sectable"><thead><tr>${SEC_COLS.map(k => `<th class="${ORDER_COLS[k].cls || ""}">${ORDER_COLS[k].label}</th>`).join("")}${extra.map(x => `<th class="${x.cls || ""}">${x.label}</th>`).join("")}</tr></thead>
-    <tbody>${rows.map(o => `<tr data-row="${esc(o.id)}">${SEC_COLS.map(k => orderCell(k, o, "orders").replace(/^<td/, `<td data-k="${k}" data-l="${esc(ORDER_COLS[k].label || "")}"`)).join("")}${extra.map(x => `<td class="${x.cls || ""}" data-l="${esc(x.label)}">${x.cell(o)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  return `<div class="table-wrap lwrap"><table class="otable ordtable sectable"><thead><tr>${SEC_COLS.map(k => `<th class="${ORDER_COLS[k].cls || ""}">${ORDER_COLS[k].label}</th>`).join("")}${extra.map(x => `<th class="${x.label ? (x.cls || "") : "sec-act"}">${x.label}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(o => `<tr data-row="${esc(o.id)}">${SEC_COLS.map(k => orderCell(k, o, "orders").replace(/^<td/, `<td data-k="${k}" data-l="${esc(ORDER_COLS[k].label || "")}"`)).join("")}${extra.map(x => `<td class="${x.label ? "sec-x " + (x.cls || "") : "sec-act"}" data-l="${esc(x.label)}">${x.cell(o)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
-const secBtns = h => `<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${h}</div>`;
+const secBtns = h => `<div style="display:flex;gap:6px;flex-wrap:nowrap;justify-content:flex-end">${h}</div>`;
 const secThumbs = (im, n) => im.length ? `<div style="display:flex;gap:4px;flex-wrap:wrap">${im.slice(0, n || 3).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener" title="Open full size"><img src="${esc(u)}" alt="Photo" loading="lazy" referrerpolicy="no-referrer" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"></a>`).join("")}</div>` : "";
 // TO BILL (K, Dec 21, 2026): every order we still have to collect from, on-hand and pre-order, in one tab.
 // New orders (DP / full payment): Manual Processing Royal Receipts, BDO links to make, Maya payments waiting.
@@ -6339,10 +6344,10 @@ function billPanel() {
   const by = (a, b) => (a.createdAt || 0) - (b.createdAt || 0), rk = o => ({ forfeit: 0, late: 1 })[billState(o)] ?? 2, rows = billRows().sort((a, b) => rk(a) - rk(b) || by(a, b)), rest = billArrived().filter(o => !(o.toBill || o.fulfillment === "to_bill")).sort(by);
   const open = o => o.web ? `data-webopen="${esc(o.ref)}"` : `data-open="${esc(o.id)}"`, num = o => o.web ? "#" + esc(o.num) : esc(onum(o));
   const line = o => { const c = billCalc(o, billPaid(o), billShip(o)); return { c, txt: `Paid ${peso(c.paid)} · balance ${peso(c.bal)} + shipping ${peso(c.sf)} = <b>${peso(c.amt)}</b>` }; };
-  const bal = o => line(o).txt;
+  const bal = o => { const c = line(o).c; return `<b>${peso(c.amt)}</b><br><small style="color:var(--muted)">paid ${peso(c.paid)} · SF ${peso(c.sf)}</small>`; };
   const ready = secTable(rows, [
     { label: "Balance due", cell: bal },
-    { label: "Bill", cell: o => { const sent = o.bill && o.bill.at; return (sent ? `<span class="badge green">Billed ${esc(relTime(o.bill.at))}</span>${billDueChip(o)}` : `<span class="badge amber">Not billed</span>`) + (o.email ? "" : ` <span class="badge red">No email</span>`); } },
+    { label: "Bill", cell: o => { const sent = o.bill && o.bill.at; return (sent ? `<span class="badge green">Billed ${esc(relTime(o.bill.at))}</span><br>${billDueChip(o)}` : `<span class="badge amber">Not billed</span>`) + (o.email ? "" : ` <span class="badge red">No email</span>`); } },
     { label: "", cell: o => { const sent = o.bill && o.bill.at; return secBtns(`${billState(o) === "forfeit" ? `<button class="btn sm danger" type="button" data-act="bill-forfeit" data-id="${esc(o.id)}">Forfeit DP & cancel</button>` : ""}<button class="btn ghost sm" type="button" data-act="bill-remove" data-id="${esc(o.id)}">Remove</button><button class="btn sm" type="button" data-act="bill-paid" data-id="${esc(o.id)}">✓ Mark fully paid</button><button class="btn ${sent ? "" : "primary "}sm" type="button" data-act="bill" data-id="${esc(o.id)}">🧾 ${sent ? "Bill again" : "Bill"}</button>`); } },
   ], "Nothing on the bill list.");
   const check = secTable(rest, [
