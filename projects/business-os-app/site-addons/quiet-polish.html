@@ -1,0 +1,50 @@
+<!-- Regal Spritz PH: quiet polish for phones (2026-12-21, K approved). One slim top bar, shorter shop header, price higher on product pages, larger small text; Best Sellers second on home (all sizes). -->
+<style>
+@media (max-width:860px){
+  body:has(.rs-clrbar) .ribbon-bar{display:none!important}
+  .rs-clrbar{font-size:10.5px!important;letter-spacing:.04em!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;padding:7px 10px!important}
+  .rs-clrbar .rs-ph-x{display:none!important}
+  .card .badge.po{white-space:nowrap!important;letter-spacing:.06em!important;padding-left:8px!important;padding-right:8px!important}
+  .shop-head{padding:14px 0 10px!important}
+  .shop-head h1{font-size:28px!important;line-height:1.2!important;margin:0!important}
+  .toolbar{gap:8px!important;padding-top:10px!important;padding-bottom:10px!important}
+  .po-note{padding:8px 12px!important;margin:10px 0!important;align-items:center!important}
+  .po-note b{display:none!important}
+  .po-note span{font-size:13px!important;line-height:1.45!important}
+  .count-row{margin-top:8px!important;margin-bottom:8px!important}
+  .pdp{gap:14px!important}
+  .pdp .thumbs:not(:has(button:nth-child(2))){display:none!important}
+  .pdp .pdp-price{margin-top:8px!important;margin-bottom:10px!important}
+  .npb-it small,.trio-t small,.trio-t span,.bp-in small,.bp-fine,.ftx-follow small,.ftx-pay small{font-size:11px!important}
+  .badge,.court-label span,.btn-royal,.ftx-acc summary{font-size:11.5px!important}
+  .hs-link,.npb-cta a{display:inline-flex!important;align-items:center;min-height:40px!important}
+}
+@media (max-width:520px){
+  .pdp .main-img,.pdp .main-img .mi{height:270px!important;aspect-ratio:auto!important}
+  .pdp .main-img img{height:100%!important;width:100%!important;object-fit:cover!important;object-position:center 70%!important}
+  /* scent card and other photos keep the full square */
+  .pdp .thumbs:has(button:nth-child(2)):not(:has(button:first-child.on)) ~ .main-img,.pdp .thumbs:has(button:nth-child(2)):not(:has(button:first-child.on)) ~ .main-img .mi{height:calc(100vw - 32px)!important}
+}
+</style>
+<script>
+(function(){
+  /* phones: hide 'on-hand pieces' so the sale bar fits one line */
+  function bar(){
+    var a=document.querySelector('.rs-clrbar');if(!a||a.querySelector('.rs-ph-x'))return;
+    [].slice.call(a.childNodes).forEach(function(n){
+      if(n.nodeType!==3||n.data.indexOf(' on-hand pieces')<0)return;
+      var x=document.createElement('span'),t=n.splitText(n.data.indexOf(' on-hand pieces'));t.splitText(' on-hand pieces'.length);
+      x.className='rs-ph-x';x.textContent=t.data;t.replaceWith(x);
+    });
+  }
+  function move(){
+    bar();
+    var s=[].slice.call(document.querySelectorAll('main#app > section.hs')).filter(function(e){var h=e.querySelector('h2');return h&&/^\s*Best Sellers/i.test(h.textContent)})[0];
+    var first=document.querySelector('main#app > section.npb');
+    if(s&&first&&first.nextElementSibling!==s)first.after(s);
+  }
+  var q=false;function soon(){if(!q){q=true;setTimeout(function(){q=false;move()},100)}}
+  function start(){move();new MutationObserver(soon).observe(document.querySelector('main#app')||document.body,{childList:true})}
+  if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
+})();
+</script>
