@@ -1,0 +1,54 @@
+<!--
+  Regal Spritz PH: sold-out pieces leave the cart (2026-12-21, K).
+  The site counted a cart item that had sold out but showed no row for it (badge "1", empty cart, no way to remove it).
+  Removes it through the cart's own Remove button code, and tells the buyer which piece it was.
+-->
+<style>
+.rs-gone{margin:0 0 16px;padding:12px 14px;border:1px solid #e3d5b4;background:#f6f0e4;color:#2a1a4a;font-size:14px;line-height:1.5}
+</style>
+<script>
+(function () {
+  var gone = [], queued = false, ready = false;
+  function products() { return window.RS_PRODUCTS || window.PRODUCTS || []; }
+  function clean() {
+    var body = document.querySelector('.drawer-body'), badge = document.querySelector('.bag-count');
+    if (!body || !badge) return;
+    var map = {}, live = 0;
+    products().forEach(function (p) { map[p.id] = p; if (p.kind === 'onhand' || p.kind === 'preorder') live++; });
+    if (live < 10) return; /* product list did not load properly: leave the cart alone */
+    for (var guard = 0; guard < 30; guard++) {
+      var bag;
+      try { bag = JSON.parse(localStorage.getItem('rs-bag') || '[]'); } catch (e) { return; }
+      if (!Array.isArray(bag)) return;
+      bag = bag.filter(function (l) { return map[l.id]; });
+      var qty = bag.reduce(function (s, l) { return s + l.qty; }, 0);
+      if (qty !== (+badge.textContent || 0)) return; /* cart changed in another tab: positions may differ */
+      var i = bag.findIndex(function (l) { return map[l.id].kind === 'soldout'; });
+      if (i < 0) return;
+      var p = map[bag[i].id], b = document.createElement('button');
+      b.hidden = true; b.dataset.rm = i; body.appendChild(b); b.click(); b.remove();
+      gone.push((p.brand ? p.brand + ' ' : '') + p.name);
+    }
+  }
+  function note() {
+    var body = document.querySelector('.drawer-body');
+    if (!body || !gone.length || body.querySelector('.rs-gone')) return;
+    var d = document.createElement('div');
+    d.className = 'rs-gone';
+    d.textContent = gone.join(', ') + (gone.length > 1 ? ' have' : ' has') + ' sold out and left your cart.';
+    body.insertBefore(d, body.firstChild);
+  }
+  function run() { queued = false; if (ready) clean(); note(); }
+  function soon() { if (!queued) { queued = true; setTimeout(run, 60); } }
+  function start() {
+    var body = document.querySelector('.drawer-body');
+    if (!body) return void setTimeout(start, 500);
+    new MutationObserver(soon).observe(body, { childList: true });
+    /* wait for the account cart to sync first */
+    setTimeout(function () { ready = true; soon(); }, 4000);
+    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-action="bag"]')) { ready = true; soon(); } });
+    addEventListener('hashchange', soon);
+  }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+</script>
