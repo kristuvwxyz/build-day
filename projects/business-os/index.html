@@ -4528,7 +4528,10 @@ const colPref = table => S.colprefs.find(p => p.id === colKey(table));
 // Department tabs (K, Oct 15, 2026): each person can drag them into their own order (saved in colprefs).
 const tabKey = dep => `u_${myMemberId() || S.uid || "me"}_tabs_${dep}`;
 function tabOrder(dep, tabs) { const pr = S.colprefs.find(p => p.id === tabKey(dep)); if (!pr || !Array.isArray(pr.order)) return tabs;
-  const known = pr.order.filter(t => tabs.includes(t)); return [...known, ...tabs.filter(t => !known.includes(t))]; }
+  // A tab added later goes right after its neighbour in the default order, not at the end (K, Dec 22, 2026).
+  const out = pr.order.filter(t => tabs.includes(t));
+  tabs.forEach((t, i) => { if (out.includes(t)) return; const prev = tabs.slice(0, i).reverse().find(p => out.includes(p)); out.splice(prev ? out.indexOf(prev) + 1 : 0, 0, t); });
+  return out; }
 function openTabsArrange(dep) {
   const d = dept(dep), tabs = tabOrder(dep, d.tabs.filter(tabAllowed));
   openSheet(`<h3>Arrange tabs · ${esc(d.name)}</h3>
@@ -4541,7 +4544,7 @@ function openTabsArrange(dep) {
   colDragInit(document.getElementById("colrows"));
 }
 // Orders tabs (K, Dec 21, 2026): default = most used first; each person arranges their own (saved per person in colprefs, others unaffected).
-const ORDER_TAB_DEFAULT = ["all", "pending", "toship", "payconf", "bill", "refund", "cx", "ret", "shipped", "arch"];
+const ORDER_TAB_DEFAULT = ["all", "pending", "payconf", "toship", "bill", "refund", "cx", "ret", "shipped", "arch"];
 const ORDER_TAB_NAMES = { all: "ALL", pending: "PENDING", toship: "To ship", payconf: "Payment conf", bill: "To bill", refund: "For refund", cx: "Cancellation requests", ret: "Returns", shipped: "Shipped", arch: "Cancelled" };
 const orderTabIds = () => tabOrder("ordertabs", ORDER_TAB_DEFAULT);
 function openOrderTabsArrange() {
