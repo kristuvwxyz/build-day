@@ -4419,7 +4419,8 @@ function filteredOrders() {
   const rows = allOrderRows().filter(o => {
     if (o.web && o.fulfillment === "cancelled" && S.of.ful !== "cancelled") return false; // shown in Cancelled orders
     if (S.cx.show === "shipped" && (o.fulfillment !== "fulfilled" || o.archived)) return false;   // Shipped tab
-    if (S.cx.show === "pending" && !isPendingOrder(o)) return false;   // Pending tab (K, Nov 25, 2026)
+    if (S.cx.show === "pending" && !isPendingOrder(o)) return false;
+    if (S.cx.show === "toship" && (o.fulfillment !== "unfulfilled" || o.archived || isVoid(o))) return false;   // To ship tab (K, Dec 22, 2026)   // Pending tab (K, Nov 25, 2026)
     if (S.of.ful !== "all" && o.fulfillment !== S.of.ful) return false;
     if (S.of.sup && S.of.sup !== "all" && !(o.tags || []).some(t => t.toUpperCase() === S.of.sup)) return false;
     if (S.of.pay !== "all" && o.payment !== S.of.pay) return false;
@@ -4540,8 +4541,8 @@ function openTabsArrange(dep) {
   colDragInit(document.getElementById("colrows"));
 }
 // Orders tabs (K, Dec 21, 2026): default = most used first; each person arranges their own (saved per person in colprefs, others unaffected).
-const ORDER_TAB_DEFAULT = ["all", "pending", "payconf", "bill", "refund", "cx", "ret", "shipped", "arch"];
-const ORDER_TAB_NAMES = { all: "ALL", pending: "PENDING", payconf: "Payment conf", bill: "To bill", refund: "For refund", cx: "Cancellation requests", ret: "Returns", shipped: "Shipped", arch: "Cancelled" };
+const ORDER_TAB_DEFAULT = ["all", "pending", "toship", "payconf", "bill", "refund", "cx", "ret", "shipped", "arch"];
+const ORDER_TAB_NAMES = { all: "ALL", pending: "PENDING", toship: "To ship", payconf: "Payment conf", bill: "To bill", refund: "For refund", cx: "Cancellation requests", ret: "Returns", shipped: "Shipped", arch: "Cancelled" };
 const orderTabIds = () => tabOrder("ordertabs", ORDER_TAB_DEFAULT);
 function openOrderTabsArrange() {
   const tabs = orderTabIds();
@@ -4866,11 +4867,12 @@ function viewOrders() {
       ${canShip() ? `<button class="btn sm primary" type="button" data-act="jnt-file" style="margin-left:auto">J&T booking file</button>` : ""}</div>` : "";
   // K (Dec 21, 2026): Manual Processing and BDO link requests live inside To bill now (one place for everything to collect).
   if (S.cx.show === "manual" || S.cx.show === "bdo") { S.cx.bsub = "new"; S.cx.show = "bill"; }
-  const arT = canAll(), cxOn = S.cx.show === true && S.site, arOn = S.cx.show === "arch" && arT, bdOn = S.cx.show === "bdo" && S.site && canPay(), rtOn = S.cx.show === "ret" && S.site, mpOn = S.cx.show === "manual" && S.site && canPay(), shOn = S.cx.show === "shipped", rfOn = S.cx.show === "refund" && canPay(), pdOn = S.cx.show === "pending", blOn = S.cx.show === "bill" && canPay(), pcOn = S.cx.show === "payconf" && S.site && canPay();
-  const none = !cxOn && !arOn && !bdOn && !rtOn && !mpOn && !shOn && !blOn && !pdOn && !rfOn && !pcOn;
+  const arT = canAll(), cxOn = S.cx.show === true && S.site, arOn = S.cx.show === "arch" && arT, bdOn = S.cx.show === "bdo" && S.site && canPay(), rtOn = S.cx.show === "ret" && S.site, mpOn = S.cx.show === "manual" && S.site && canPay(), shOn = S.cx.show === "shipped", tsOn = S.cx.show === "toship", rfOn = S.cx.show === "refund" && canPay(), pdOn = S.cx.show === "pending", blOn = S.cx.show === "bill" && canPay(), pcOn = S.cx.show === "payconf" && S.site && canPay();
+  const none = !cxOn && !arOn && !bdOn && !rtOn && !mpOn && !shOn && !tsOn && !blOn && !pdOn && !rfOn && !pcOn;
   const otDefs = {
     all: [true, `<button type="button" data-cx="0" aria-pressed="${none}">ALL</button>`],
     pending: [true, `<button type="button" data-cx="pending" aria-pressed="${pdOn}">PENDING <span style="color:var(--muted)">${allOrderRows().filter(isPendingOrder).length}</span></button>`],
+    toship: [true, `<button type="button" data-cx="toship" aria-pressed="${tsOn}">To ship <span style="color:var(--muted)">${allOrderRows().filter(o => o.fulfillment === "unfulfilled" && !o.archived && !isVoid(o)).length}</span></button>`],
     payconf: [S.site && canPay(), `<button type="button" data-cx="payconf" aria-pressed="${!!pcOn}">Payment conf${pcBadge()}</button>`],
     bill: [canPay(), `<button type="button" data-cx="bill" aria-pressed="${blOn}">To bill${toBillBadge()}</button>`],
     refund: [canPay(), `<button type="button" data-cx="refund" aria-pressed="${rfOn}">For refund${rfBadge()}</button>`],
@@ -10299,7 +10301,7 @@ document.addEventListener("click", guard(async ev => {
   const cpy = ev.target.closest("[data-copy]"); if (cpy) { const t = cpy.dataset.copy; try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (e2) {} ta.remove(); } const was = cpy.textContent; cpy.textContent = "Copied ✓"; setTimeout(() => { cpy.textContent = was; }, 1200); return; }
   const bv = ev.target.closest("[data-bdoview]"); if (bv) { S.cx.show = false; S.of.view = "bdo"; S.of.month = ""; S.page = 0; render(); return; }
   const rvt = ev.target.closest("[data-rvtab]"); if (rvt) { S.rv.status = rvt.dataset.rvtab; render(); return; }
-  const cxt = ev.target.closest("[data-cx]"); if (cxt) { S.cx.show = cxt.dataset.cx === "arch" ? "arch" : cxt.dataset.cx === "bdo" ? "bdo" : cxt.dataset.cx === "manual" ? "manual" : cxt.dataset.cx === "payconf" ? "payconf" : cxt.dataset.cx === "shipped" ? "shipped" : cxt.dataset.cx === "pending" ? "pending" : cxt.dataset.cx === "bill" ? "bill" : cxt.dataset.cx === "refund" ? "refund" : cxt.dataset.cx === "ret" ? "ret" : cxt.dataset.cx === "1"; S.page = 0; if (S.cx.show && !S.web.loaded) webLoad(); render(); return; }
+  const cxt = ev.target.closest("[data-cx]"); if (cxt) { S.cx.show = cxt.dataset.cx === "arch" ? "arch" : cxt.dataset.cx === "bdo" ? "bdo" : cxt.dataset.cx === "manual" ? "manual" : cxt.dataset.cx === "payconf" ? "payconf" : cxt.dataset.cx === "shipped" ? "shipped" : cxt.dataset.cx === "toship" ? "toship" : cxt.dataset.cx === "pending" ? "pending" : cxt.dataset.cx === "bill" ? "bill" : cxt.dataset.cx === "refund" ? "refund" : cxt.dataset.cx === "ret" ? "ret" : cxt.dataset.cx === "1"; S.page = 0; if (S.cx.show && !S.web.loaded) webLoad(); render(); return; }
   const rtf = ev.target.closest("[data-retf]"); if (rtf) { S.cx.rf = rtf.dataset.retf; render(); return; }
   const rtd = ev.target.closest("[data-retdec]"); if (rtd) { await returnDecide(rtd.dataset.ref, rtd.dataset.retdec, rtd); return; }
   const rtr = ev.target.closest("[data-retdone]"); if (rtr) { const ref = rtr.dataset.retdone; if (!confirm(`Mark #${String(ref).replace(/^#/, "")} as Refunded? Do this after the return / refund is finished. The buyer sees it under Cancelled.`)) return; rtr.disabled = true; const r = await S.site.update(ref, { status: "Refunded" }).catch(e => ({ ok: false, error: e && e.message })); if (!r || !r.ok) { toast("Website: " + ((r && r.error) || "couldn't save.")); rtr.disabled = false; return; } toast(`#${String(ref).replace(/^#/, "")} marked Refunded.`); await webLoad(true); return; }
