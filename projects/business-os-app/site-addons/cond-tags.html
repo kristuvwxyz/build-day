@@ -1,0 +1,83 @@
+<!--
+  Regal Spritz PH: clear condition tags (K, 2026-12-23: "All NO BOX, put no box talaga sa listing. A little emphasize
+  na rin sa TESTER or SEALED. Para hindi misleading sa buyers").
+  The website groups options under one title and drops "(No Box)" from it, so buyers missed it. This add-on:
+  - product page: the "100ml · Tester" line gets a TESTER / SEALED pill and a NO BOX pill for no-box listings,
+    and the condition box says the piece comes without a box;
+  - option buttons and single-option cards: "· No Box" is added after the condition.
+  No-box = the listing name in RS OS has "(No Box)" (window.RS_PRODUCTS).
+-->
+<style>
+.rs-ct{display:inline-block;font:600 11px/1 Jost,sans-serif;letter-spacing:.14em;text-transform:uppercase;padding:6px 10px;border-radius:2px;margin:0 6px 0 0;vertical-align:middle}
+.rs-ct-t{background:#f3e6c9;color:#6b4a12;border:1px solid #c9a45c}
+.rs-ct-s{background:#1f4d3a;color:#fff;border:1px solid #1f4d3a}
+.rs-ct-o{background:#efe9ef;color:#4a2545;border:1px solid #c7b6c5}
+.rs-ct-nb{background:#fff;color:#7a1f2b;border:1px solid #7a1f2b}
+.pdp-sub.rs-ct-on{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 0}
+.pdp-sub.rs-ct-on .rs-ct-sz{margin-right:10px}
+.rs-nb-txt{color:#7a1f2b;font-weight:600}
+.rs-nb-note{display:block;margin-top:4px;color:#7a1f2b;font-weight:600}
+</style>
+<script>
+(function () {
+  function list() { var l = window.RS_PRODUCTS || window.PRODUCTS; return l && l.length ? l : null; }
+  var map = null, mapN = 0;
+  function byId() {
+    var l = list(); if (!l) return null;
+    if (!map || mapN !== l.length) { map = {}; mapN = l.length; for (var i = 0; i < l.length; i++) if (l[i]) map[l[i].id] = l[i]; }
+    return map;
+  }
+  function noBox(p) { return !!p && /\(\s*no\s*box\s*\)/i.test(p.name || ''); }
+  function idFromHref(h) { var m = /#\/p\/([^?&#\/]+)/.exec(h || ''); return m ? decodeURIComponent(m[1]) : ''; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function pill(cond) {
+    var c = String(cond || '').trim(); if (!c) return '';
+    var k = /^tester$/i.test(c) ? 't' : /^sealed$/i.test(c) ? 's' : 'o';
+    return '<span class="rs-ct rs-ct-' + k + '">' + esc(c) + '</span>';
+  }
+  function fix() {
+    var M = byId(); if (!M) return;
+    if (/^#\/(account|cart|checkout|orders?)\b/i.test(location.hash)) return;
+    var cur = idFromHref(location.hash), p = M[cur];
+    // Product page: size + condition pill (+ NO BOX pill)
+    var sub = document.querySelector('.pdp-info .pdp-sub');
+    if (sub && p && sub.getAttribute('data-rs-ct') !== cur) {
+      var raw = sub.textContent, parts = raw.split('·').map(function (x) { return x.trim(); });
+      var size = parts.length > 1 ? parts[0] : (p.size || ''), cond = parts.length > 1 ? parts.slice(1).join(' · ') : (p.cond || raw);
+      sub.innerHTML = (size ? '<span class="rs-ct-sz">' + esc(size) + '</span>' : '') + pill(cond) + (noBox(p) ? '<span class="rs-ct rs-ct-nb">No Box</span>' : '');
+      sub.classList.add('rs-ct-on'); sub.setAttribute('data-rs-ct', cur);
+    }
+    var cb = document.querySelector('.pdp-info .cond-box');
+    if (cb && p) {
+      var b = cb.querySelector('b'), note = cb.querySelector('.rs-nb-note');
+      if (noBox(p)) {
+        if (b && !b.querySelector('.rs-nb-txt')) b.insertAdjacentHTML('beforeend', ' <span class="rs-nb-txt">· No Box</span>');
+        if (!note) { var sp = cb.querySelector('div > span'); if (sp) sp.insertAdjacentHTML('afterbegin', '<span class="rs-nb-note">This piece comes without a box.</span>'); }
+      } else {
+        if (b) { var x = b.querySelector('.rs-nb-txt'); if (x) x.remove(); }
+        if (note) note.remove();
+      }
+    }
+    // Option buttons on the product page
+    var opts = document.querySelectorAll('.ps-opt[data-ps]');
+    for (var i = 0; i < opts.length; i++) {
+      var o = opts[i], op = M[o.getAttribute('data-ps')];
+      if (!noBox(op) || o.querySelector('.rs-nb-txt')) continue;
+      var spans = o.querySelectorAll(':scope > span:not(.rs-so-tag)'), lab = spans[0];
+      if (lab) lab.insertAdjacentHTML('beforeend', ' <span class="rs-nb-txt">· No Box</span>');
+    }
+    // Single-option cards: "100ml · Tester" → add "· No Box"
+    var metas = document.querySelectorAll('.card .card-meta');
+    for (var j = 0; j < metas.length; j++) {
+      var m = metas[j], f = m.firstElementChild; if (!f || f.querySelector('.rs-nb-txt') || !/·/.test(f.textContent)) continue;
+      var a = m.parentElement.querySelector('a[href*="#/p/"]'), cp = a && M[idFromHref(a.getAttribute('href'))];
+      if (noBox(cp)) f.insertAdjacentHTML('beforeend', ' <span class="rs-nb-txt">· No Box</span>');
+    }
+  }
+  var t = 0;
+  function soon() { clearTimeout(t); t = setTimeout(fix, 150); }
+  new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('hashchange', soon);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', soon); else soon();
+})();
+</script>
