@@ -309,7 +309,9 @@ document.addEventListener('input',function(e){var i=e.target;if(!i.matches||!i.m
  b.addEventListener('click',function(){i.value=g;i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()})});
 /* no "Earn 0 Royal Points" on items too low to earn */
 function zero(){all('.pdp-perks li').forEach(function(l){if(/Earn 0 /.test(l.textContent))l.style.display='none'})}
-var w=0;function tick(){try{view();find();orders();cake();zero()}catch(e){}}
+/* BDO 0% promo ends Dec 31, 2026: from Jan 1 checkout keeps BDO but drops the 0% words (K, Dec 24) */
+function bdo0(){if(Date.now()<Date.parse('2027-01-01T00:00:00+08:00'))return;all('[data-pay=bdo] span').forEach(function(e){if(!e.children.length&&/0%/.test(e.textContent))e.textContent=e.textContent.replace(/\s*0%[^.]*\./,'').trim()||'For BDO credit card holders only.'})}
+var w=0;function tick(){try{view();find();orders();cake();zero();bdo0()}catch(e){}}
 function soon(){if(!w)w=setTimeout(function(){w=0;tick()},50)}
 function start(){tick();new MutationObserver(function(){try{view()}catch(e){}soon()}).observe($('main#app')||document.body,{childList:true,subtree:true});addEventListener('hashchange',soon)}
 if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
