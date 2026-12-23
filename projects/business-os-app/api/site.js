@@ -66,7 +66,9 @@ export default async function handler(req, res) {
     if (!/^[A-Za-z0-9#_-]{1,40}$/.test(ref)) return res.status(400).json({ ok: false, error: "Missing order number." });
     const me = await fetch(`${SB}/rest/v1/rpc/my_member`, { method: "POST", headers: head, body: "{}" }).then(r => r.ok ? r.json() : null).catch(() => null);
     const user = await who.json().catch(() => ({}));
-    call = { action: "opsUpdate", key: KEY, ref, by: String((me && (me.nickname || me.name)) || user.email || "RS OS").slice(0, 60) };
+    call = { action: "opsUpdate", key: KEY, ref };
+    // "by" makes the backend add " | Updated in RS OS by <name>" to the order note each time (a huge note, K Dec 23, 2026), so it is only sent for a cancellation decision, which records who decided.
+    if (body.cancel === "Approved" || body.cancel === "Declined") call.by = String((me && (me.nickname || me.name)) || user.email || "RS OS").slice(0, 60);
     if (typeof body.paid === "boolean") call.paid = body.paid;
     if (STATUSES.has(body.status)) call.status = body.status;
     if (typeof body.tracking === "string") call.tracking = body.tracking.trim().slice(0, 80);

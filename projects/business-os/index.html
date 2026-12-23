@@ -3299,6 +3299,8 @@ const webBadge = o => o.paid ? `<span class="badge green">Paid${o.mayaPaid ? " v
 const webTime = (d, o) => { const ms = d || o ? webMs(d, o) : 0, t = ms ? new Date(ms) : null; return t && !isNaN(t) ? t.toLocaleString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""; };
 const webItems = o => (o.items || []).map(i => `${i.qty > 1 ? i.qty + "× " : ""}${i.title || ""}${i.variant ? " (" + i.variant + ")" : ""}`).join(", ");
 let webBusy = false;
+// The website backend adds " | Updated in RS OS by <name>" to the order note on every change (K, Dec 23, 2026: long yellow box, no use).
+const webNoteClean = n => String(n || "").split(/\s*\|\s*/).filter(x => x && !/^Updated in RS OS by /i.test(x)).join(" | ");
 // Moving between pages quietly re-reads the latest data (team data + website orders), at most every 15s.
 let navRefreshAt = 0;
 function navRefresh() {
@@ -3416,7 +3418,7 @@ function webAsOrders() {
       supOrdered: m.supOrdered, itemFul: m.itemFul || null, items: (o.items || []).map(i => ({ productId: (webItemProduct(i) || {}).id || "", name: [i.title, i.variant].filter(Boolean).join(" | "), qty: Number(i.qty) || 1, price: Number(i.price) || 0, kind: i.kind === "preorder" || i.preorder === true ? "preorder" : i.kind === "onhand" ? "onhand" : "" })),
       shipFee: Number(o.shipping) || 0, dueRaw: Number(o.due) || 0, dpBal, bill: m.bill || null, bills: m.bills || [], paidAmt: m.paidAmt, toBill: !!m.toBill, adjust: (Number(o.total) || 0) - (Number(o.shipping) || 0) - (o.items || []).reduce((a, i) => a + (Number(i.qty) || 1) * (Number(i.price) || 0), 0),
       payment, fulfillment, tracking: o.tracking || "", courier: m.courier || "J&T", assignee: m.assignee || (cancel || webDone(o) ? "" : ownerOf({ phone: o.mobile, email: o.email, customer: o.name })),
-      tags: m.tags || [], note: m.note || "", siteNote: o.note || "", platform: "website", payMethod: o.payment || "", payVia: m.payVia || (/manual/i.test(o.payment || "") ? "" : undefined), payLink: m.payLink || "", mayaId: m.mayaId || "", receipt: m.receipt || null, cancel: o.cancel || null, shipPref: o.shipPref || "",
+      tags: m.tags || [], note: m.note || "", siteNote: webNoteClean(o.note), platform: "website", payMethod: o.payment || "", payVia: m.payVia || (/manual/i.test(o.payment || "") ? "" : undefined), payLink: m.payLink || "", mayaId: m.mayaId || "", receipt: m.receipt || null, cancel: o.cancel || null, shipPref: o.shipPref || "",
       log: [{ at: t, by: "Website", msg: "order placed on the website" + (o.mayaPaid ? " · paid via Maya" : "") }, ...(m.log || [])] };
   });
   webRowsMemo = { at: S.web.at, n: S.web.orders.length, m: S.webmeta, rows }; return rows;
@@ -3716,7 +3718,7 @@ function openWebOrder(ref) {
       <tr><td><b>Total</b></td><td class="r num"><b>${peso(o.total)}</b></td></tr>
       ${Number(o.due) && Number(o.due) !== Number(o.total) ? `<tr><td>Due now</td><td class="r num">${peso(o.due)}</td></tr>` : ""}
       ${(w => w && w.dpBal ? `<tr><td>Balance on arrival (50% down)${w.payment === "paid" ? " · settled" : ""}</td><td class="r num">${peso(w.dpBal)}</td></tr>` : "")(webAsOrders().find(x => x.ref === o.ref))}</tbody></table></div>
-    ${o.note ? `<div class="notice" style="white-space:pre-wrap">${esc(o.note)}</div>` : ""}
+    ${webNoteClean(o.note) ? `<div class="notice" style="white-space:pre-wrap">${esc(webNoteClean(o.note))}</div>` : ""}
     ${bdoBox(o)}
     <p style="margin:0;font-size:12.5px;color:var(--muted)">Before shipping, check the amount paid matches <b>${peso(Number(o.due) || o.total)}</b>.</p>
     ${canPay() ? `<div class="btns" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn ${o.paid ? "" : "primary"}" type="button" data-act="web-paid" data-ref="${esc(o.ref)}" data-paid="${o.paid ? "0" : "1"}">${o.paid ? "Mark unpaid" : "Mark paid"}</button>${(w => w && rrPayable(w) && w.payment === "partial" ? `<button class="btn${ARRIVED_FUL.includes(w.fulfillment) || w.fulfillment === "to_bill" ? " primary" : ""}" type="button" data-act="bill" data-id="${esc(w.id)}">🧾 ${w.bill && w.bill.at ? "Bill again" : "Bill balance + SF"}</button>${w.bill && w.bill.at ? `<span class="badge green">Billed ${esc(relTime(w.bill.at))} · ${peso2(w.bill.amt)}</span>${billDueChip(w)}` : ""}${billState(w) === "forfeit" ? `<button class="btn danger" type="button" data-act="bill-forfeit" data-id="${esc(w.id)}">Forfeit DP & cancel</button>` : ""}` : "")(webAsOrders().find(x => x.ref === o.ref))}</div>` : ""}
