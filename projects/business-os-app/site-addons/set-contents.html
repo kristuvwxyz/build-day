@@ -1,0 +1,46 @@
+<!-- What's Inside (K, Dec 23, 2026): the pieces in each set, under Buy it now on the product page.
+     Texts: the original Shopify descriptions kept in the Dec 4 RS OS backup, checked against our own box photos.
+     Key = website id without "preorder-". Leave a set out if its contents are not confirmed. -->
+<style>
+.rs-inside{margin:14px 0 0;padding:12px 14px;background:#f6eff5;color:var(--ink,#2a1a2d);font-family:Jost,sans-serif}
+.rs-inside b{display:block;font-weight:500;font-size:15px;margin:0 0 4px}
+.rs-inside ul{list-style:none;margin:0;padding:0}
+.rs-inside li{display:flex;justify-content:space-between;gap:14px;font-size:14.5px;line-height:1.4;padding:5px 0}
+.rs-inside li+li{border-top:1px solid rgba(90,35,99,.12)}
+.rs-inside li span:last-child{white-space:nowrap;color:#6b6275}
+.rs-inside p{margin:6px 0 0;font-size:13.5px;line-height:1.4;color:#6b6275}
+</style>
+<script>
+(function(){
+var S={
+'kayali-musk-obsessions-minis-set-4x10ml':[['Freedom Musk Santal 34','10ml'],['Freedom Musk Matcha 45','10ml'],['Freedom Musk Latte 41','10ml'],['Freedom Musk Bouquet 27','10ml']],
+'kayali-freedom-discovery-layering-set-4x1-5ml':[['Freedom Musk Santal 34','1.5ml'],['Freedom Musk Matcha 45','1.5ml'],['Freedom Musk Latte 41','1.5ml'],['Freedom Musk Bouquet 27','1.5ml']],
+'kayali-vanilla-musk-minis-set-2x5ml':[['Vanilla 28','5ml'],['Freedom Musk Santal 34','5ml']],
+'bvlgari-man-minis-set':[['Man Wood Essence EDP','15ml'],['Man In Black EDP','15ml'],['Man Rain Essence EDP','15ml']],
+'jo-malone-discovery-set-missing-myrrh-tonka':[['Scarlet Poppy','1.5ml'],['Velvet Rose & Oud','1.5ml'],['Oud & Bergamot','1.5ml'],['Cypress & Grapevine','1.5ml']],
+'sol-de-janeiro-bum-bum-set':[['Brazilian Bum Bum Cream','25ml'],['Brazilian Play Body Wash','90ml']],
+'le-labo-amenity-kit-pouch-lip-balm-face-mist-hand-pomade':[['Pouch','1 pc'],['Lip Balm','1 pc'],['Face Mist','1 pc'],['Hand Pomade','1 pc']],
+'dior-addict-lip-duo-travel-collection-lip-maxi-001-6ml-lip-glow-001-3-2g-sealed':[['Dior Addict Lip Maximizer 001','6ml'],['Dior Addict Lip Glow 001','3.2g']],
+'mfk-duo-set-baccarat-rouge-540-edp-br540-250ml-body-cream-70ml-body-oil':[['Baccarat Rouge 540 Body Cream','250ml'],['Baccarat Rouge 540 Body Oil','70ml']],
+'phlur-decadent-layering-mist-set-3x90ml':[['Vanilla Smoke Mist','90ml'],['Vanilla Skin Mist','90ml'],['Heavy Cream Mist','90ml']],
+'chloe-edp-75ml-20ml-set':[['Chloe EDP','75ml'],['Chloe EDP','20ml']],
+'elizabeth-arden-green-tea-duo-set-2-x-30ml-30ml-sealed':[['Green Tea','2 x 30ml']]
+};
+var NOTE={'jo-malone-discovery-set-missing-myrrh-tonka':'Myrrh & Tonka is not included.'};
+function go(){
+ var m=/^#\/p\/([^?&#\/]+)/.exec(location.hash),old=document.querySelector('.rs-inside'),id=m&&decodeURIComponent(m[1]).replace(/^preorder-/,''),L=id&&S.hasOwnProperty(id)&&S[id];
+ var at=document.querySelector('.pdp-info .pdp-perks')||document.querySelector('.pdp-info .cond-box');
+ if(!L||!at){if(old)old.remove();return}
+ if(old&&old.getAttribute('data-id')===id&&old.nextElementSibling===at)return;
+ if(old)old.remove();
+ var d=document.createElement('div');d.className='rs-inside';d.setAttribute('data-id',id);
+ var b=document.createElement('b');b.textContent='What\u2019s Inside';d.appendChild(b);
+ var u=document.createElement('ul');L.forEach(function(x){var li=document.createElement('li');x.forEach(function(t){var s=document.createElement('span');s.textContent=t;li.appendChild(s)});u.appendChild(li)});d.appendChild(u);
+ if(NOTE[id]){var p=document.createElement('p');p.textContent=NOTE[id];d.appendChild(p)}
+ at.parentNode.insertBefore(d,at);
+}
+var t;function soon(){clearTimeout(t);t=setTimeout(go,60)}
+new MutationObserver(soon).observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
+addEventListener('hashchange',soon);go();
+})();
+</script>
