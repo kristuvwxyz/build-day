@@ -1400,6 +1400,21 @@ select.status:not([multiple]), select.lcell:not([multiple]) { background-positio
   table { font-size: 13.5px; }
   .jnt-info td { padding: 6px 12px !important; }
 }
+
+details.o-filt > summary { display: none; list-style: none; }
+.o-filt-in { display: contents; }
+@media (max-width: 640px) {
+  details.o-filt { flex: 1 1 100%; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  details.o-filt > summary { display: block; padding: 7px 12px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
+  details.o-filt[open] > .o-filt-in { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 0 10px 10px; }
+  #view .head > label.btn, #view .head > .btn:not(.primary) { flex: 0 0 auto; padding: 2px 10px; font-size: 11.5px; border-radius: 7px; line-height: 1.3; min-height: 0; background: var(--surface-2); }
+  #view .head > .btn.primary { background: linear-gradient(120deg, var(--brand), #6b2f5e); box-shadow: 0 4px 14px rgba(74,37,69,.35), inset 0 0 0 1px color-mix(in srgb, var(--gold) 60%, transparent); font-size: 15px; font-weight: 800; padding: 10px 12px; letter-spacing: .02em; }
+}
+@media (min-width: 641px) { .o-filt-in { display: contents; } details.o-filt > .o-filt-in { display: contents; } .o-filt-in .mobile-only { display: none !important; } }
+.ss-counts { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.ss-counts .live-pill { margin: 0; }
+@media (max-width: 640px) { .ro-box { display: block; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; min-height: 30px; background: var(--surface); } }
+@media (max-width: 640px) { .ltable tbody tr[data-lrow] td[data-k="price"] .pbox input.lcell, .ltable tbody tr[data-lrow] td[data-k="cost"] .pbox input.lcell { border: 0 !important; background: transparent !important; padding: 2px 2px !important; min-height: 0; } }
 </style>
 
 <div class="app">
@@ -3054,8 +3069,9 @@ function stockWatch() {
 function shiftScents() {
   const day = mToday();
   const on = activeTeam().filter(m => { const r = attRec(day, m.id); return r && r.in && !r.out; }).sort((a, b) => String(a.idNumber || "zzz").localeCompare(String(b.idNumber || "zzz")));
-  if (!on.length) return "";
-  return `<section class="panel shiftstage"><div class="head"><h2>On shift now · what we're wearing</h2><span style="font-size:12px;color:var(--muted)">${on.length} timed in</span></div>
+  const live = canOrders() && S.live != null ? `<button type="button" class="live-pill" data-act="live-now" title="People on regalspritz.com right now (updates every 30 seconds)"><span class="live-dot"></span><b class="num" id="live-n">${S.live}</b> live on website</button>` : "";
+  return `<section class="panel shiftstage"><div class="head"><h2>On shift now · what we're wearing</h2><span class="ss-counts"><span class="live-pill"><span class="live-dot" style="background:var(--gold)"></span><b class="num">${on.length}</b> staff online</span>${live}</span></div>
+    ${on.length ? "" : `<div style="font-size:13px;color:var(--muted)">Nobody is timed in yet.</div>`}
     <div class="ss-row">${on.map((m, i) => { const sc = scentOf(m.id), img = scentImgOf(m.id), br = onBreak(attRec(day, m.id));
       return `<div class="ss-card${br ? " brk" : ""}" style="--d:${(i * 0.7).toFixed(1)}s"><div class="ss-bottle"><i class="ss-mist"></i><i class="ss-mist m2"></i><i class="ss-mist m3"></i><span class="ss-glow"></span>${img ? `<img src="${esc(img)}" alt="">` : `<span class="ss-svg">${BOTTLE}</span>`}</div>
         <strong>${esc(m.nickname || m.name)}</strong><span class="ss-sc">${sc ? esc(sc) : "<em>No favorite yet</em>"}</span>${br ? `<small>☕ on break</small>` : ""}</div>`; }).join("")}</div></section>`;
@@ -3527,7 +3543,7 @@ function viewHome() {
   // Home (K, Oct 14, 2026): greeting widget always on top, then today's numbers, then what needs attention, then tasks and goals.
   return `<section class="hero hero-w" aria-label="Welcome">
     <div class="hero-l"><span class="hero-date">${new Date(mToday() + "T12:00:00+08:00").toLocaleDateString("en-PH", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</span><h2 class="hero-greet">${greeting()}${fn ? ", " + esc(fn) : ""}!</h2>
-      ${showOrders && S.live != null ? `<button type="button" class="live-pill" data-act="live-now" title="People on regalspritz.com right now (updates every 30 seconds)"><span class="live-dot"></span><b class="num" id="live-n">${S.live}</b> live on website</button>` : ""}
+      ${false ? `<button type="button" class="live-pill" data-act="live-now" title="People on regalspritz.com right now (updates every 30 seconds)"><span class="live-dot"></span><b class="num" id="live-n">${S.live}</b> live on website</button>` : ""}
       <figure class="hero-q" title="${esc(q)}${who ? " — " + esc(who) : ""}"><blockquote>“${esc(q)}”</blockquote>${who ? `<figcaption>${esc(who)}</figcaption>` : ""}</figure></div>
     ${att}
   </section>
@@ -5053,7 +5069,7 @@ function ordersTable(rows, table, st, attr, selAllId) {
   // To ship tab (K, Dec 23, 2026): fixed order Courier · Order · Customer · Qty · Items · Note · Lalamove pic · Total · Fulfillment · Payment · Mode of payment · History · Tracking #
   const cols = lalaCol(table) ? [...["courier", "num", "customer", "items", "ikind", "note", "lala", "total", "fulfillment", "payment", "mop", "activity", "tracking"].filter(k => k === "lala" || ORDER_COLS[k]), ...(visCols(table).includes("actions") ? ["actions"] : [])] : visCols(table), selectable = canPay() || canShip();
   const allSel = rows.length && rows.every(o => S.sel.has(o.id));
-  const mbar = selAllId === "sel-all" ? `<div class="o-mbar mobile-only">${selectable ? `<label class="o-mall"><input type="checkbox" id="sel-all-m" ${allSel ? "checked" : ""}> Select all</label>` : "<span></span>"}<select id="o-sort-m" aria-label="Sort orders">${[["date:desc", "Newest first"], ["date:asc", "Oldest first"], ["num:desc", "Order # high to low"], ["num:asc", "Order # low to high"], ["customer:asc", "Customer A to Z"], ["customer:desc", "Customer Z to A"], ["total:desc", "Total high to low"], ["total:asc", "Total low to high"], ["fulfillment:asc", "Fulfillment status"], ["payment:asc", "Payment status"]].map(([v, l]) => `<option value="${v}" ${v === st.sort + ":" + st.dir ? "selected" : ""}>Sort: ${l}</option>`).join("")}</select></div>` : "";
+  const mbar = selAllId === "sel-all" ? `<div class="o-mbar mobile-only">${selectable ? `<label class="o-mall"><input type="checkbox" id="sel-all-m" ${allSel ? "checked" : ""}> Select all</label>` : "<span></span>"}</div>` : "";
   return mbar + `<div class="table-wrap lwrap"><table class="otable ordtable" data-own="1">
     <thead><tr>${selectable ? `<th class="cb"><input type="checkbox" id="${selAllId}" aria-label="Select all" ${allSel ? "checked" : ""}></th>` : ""}${cols.map(k => k === "lala" ? `<th>Lalamove pic</th>` : ORDER_COLS[k].nosort ? `<th>${ORDER_COLS[k].label}</th>` : sortTh(k, ORDER_COLS[k].label, ORDER_COLS[k].cls || "", st, attr)).join("")}</tr></thead>
     <tbody>${rows.map(o => { const v = isVoid(o) && o.payment === "voided"; const done = !v && (isVoid(o) || (o.payment === "paid" && !OPEN_FUL.has(o.fulfillment)));
@@ -5241,6 +5257,8 @@ function viewOrders() {
   ${ctxDept() === "PACKING" ? packTools() : ""}
   <div class="toolbar">
     <div class="osearch big">${svg("search")}<input id="of-q" type="search" placeholder="Order # (e.g. 9978), name, phone, tag or tracking #" value="${esc(S.of.q)}" aria-label="Search orders" autocomplete="off"></div>
+    <details class="o-filt" ${innerWidth > 640 || ofActive() ? "open" : ""}><summary>⇅ Sort &amp; filter${ofActive() ? " · on" : ""}</summary><div class="o-filt-in">
+    <select id="o-sort-m" class="mobile-only" aria-label="Sort orders">${[["date:desc", "Sort: Newest first"], ["date:asc", "Sort: Oldest first"], ["num:desc", "Sort: Order # high to low"], ["num:asc", "Sort: Order # low to high"], ["customer:asc", "Sort: Customer A to Z"], ["customer:desc", "Sort: Customer Z to A"], ["total:desc", "Sort: Total high to low"], ["total:asc", "Sort: Total low to high"], ["fulfillment:asc", "Sort: Fulfillment status"], ["payment:asc", "Sort: Payment status"]].map(([v, l]) => `<option value="${v}" ${v === S.of.sort + ":" + S.of.dir ? "selected" : ""}>${l}</option>`).join("")}</select>
     ${monthSelect()}
     <select id="of-view" aria-label="Order view">${ORDER_VIEWS.map(v => `<option value="${v.id}" ${S.of.view === v.id ? "selected" : ""}>${v.name}</option>`).join("")}</select>
     <select id="of-ful" aria-label="Fulfillment status"><option value="all">All fulfillment</option>${FUL_PICK.filter(f => !f.tag || S.of.ful === f.id).map(f => `<option value="${f.id}" ${S.of.ful === f.id ? "selected" : ""}>${f.name} (${S.orders.filter(o => o.fulfillment === f.id).length})</option>`).join("")}</select>
@@ -5248,6 +5266,7 @@ function viewOrders() {
     ${(() => { const rows = allOrderRows(), mops = [...new Set(rows.map(o => mopOf(o) || "–"))].sort((a, b) => (a === "–") - (b === "–") || a.localeCompare(b));
       return `<select id="of-mop" aria-label="Mode of payment"><option value="all">All modes of payment</option>${mops.map(m => `<option value="${esc(m)}" ${S.of.mop === m ? "selected" : ""}>${esc(m === "–" ? "Not set" : m)} (${rows.filter(o => (mopOf(o) || "–") === m).length})</option>`).join("")}</select>
     <select id="of-cour" aria-label="Courier"><option value="all">All couriers</option>${COURIERS.map(c => `<option value="${c}" ${S.of.cour === c ? "selected" : ""}>${c === "SDD" ? "SDD / Pickup" : c} (${rows.filter(o => courierOf(o) === c).length})</option>`).join("")}</select>`; })()}
+    </div></details>
     ${ofActive() ? `<button class="btn ghost" type="button" data-act="of-clear">✕ Clear filters</button>` : ""}
     <button class="btn" type="button" data-act="columns" data-table="orders">⚙︎ Columns</button>
   </div>
@@ -7581,7 +7600,6 @@ function eiSuggest(inp) {
   box.hidden = false;
 }
 document.addEventListener("input", e => { const el = e.target; if (el && el.classList && el.classList.contains("ei-name")) { el.dataset.pid = ""; eiSuggest(el); } });
-document.addEventListener("focusin", e => { const el = e.target; if (el && el.classList && el.classList.contains("ei-name") && el.value) eiSuggest(el); });
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-eipick]");
   if (b) { const p = S.products.find(x => x.id === b.dataset.eipick), row = b.closest(".ei-row"); if (p && row) { const inp = row.querySelector(".ei-name"); inp.value = prodLabel(p); inp.dataset.pid = p.id; const pr = row.querySelector(".ei-p"); if (pr && !pr.value) pr.value = moneyFmt(Number(p.price) || ""); else if (pr) pr.value = moneyFmt(Number(p.price) || ""); row.querySelector(".ei-sug").hidden = true; eiTotal(); } return; }
@@ -7633,8 +7651,10 @@ function openItemsEdit(id) {
       items.forEach(i => { if (i.productId) by[i.productId] = (by[i.productId] || 0) - i.qty; });
       for (const [pid, d] of Object.entries(by)) if (d) await adjustStock(pid, d);
     }
-    await patch("orders", o.id, { items, ...(!o.noStock && o.stockTaken && !isVoid(o) ? { stockTaken: stockTake(items) } : {}), shipFee: numv("ei-sf"), adjust: numv("ei-adj"), discount, discountNote: val("ei-dnote"), editedItemsAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "", log: logAdd(o, [`edited items/prices (total ${peso2(total(o))} → ${peso2(sub + numv("ei-sf") + numv("ei-adj") - discount)})`]) });
-    closeSheet(); toast(`#${o.num} updated · total ${peso2(sub + numv("ei-sf") + numv("ei-adj") - discount)}`);
+    const upd = { items, ...(!o.noStock && o.stockTaken && !isVoid(o) ? { stockTaken: stockTake(items) } : {}), shipFee: numv("ei-sf"), adjust: numv("ei-adj"), discount, discountNote: val("ei-dnote"), editedItemsAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "", log: logAdd(o, [`edited items/prices (total ${peso2(total(o))} → ${peso2(sub + numv("ei-sf") + numv("ei-adj") - discount)})`]) };
+    await patch("orders", o.id, upd);
+    Object.assign(o, upd);   // K, Dec 23, 2026: Save keeps the sheet open (later saves must compare with these items, not the old ones)
+    toast(`#${o.num} updated · total ${peso2(sub + numv("ei-sf") + numv("ei-adj") - discount)}`);
   });
   eiTotal();
 }
@@ -8195,12 +8215,12 @@ function viewListings() {
         cat: () => `<td class="nowrap">${(() => { const c = p.category || "unisex", opts = [...WEB_CATS, ...(WEB_CATS.some(x => x[0] === c) ? [] : [[c, c]])]; return can ? `<select class="lcell" data-lset="category" data-id="${p.id}" aria-label="Collection">${opts.map(([k, l]) => `<option value="${esc(k)}" ${c === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>` : esc((opts.find(x => x[0] === c) || [c, c])[1]); })()}</td>`,
         barcode: () => `<td class="nowrap">${can ? `<span class="bc-cell"><input class="lcell num" data-lset="barcode" data-id="${p.id}" value="${esc(p.barcode || "")}" placeholder="–" inputmode="numeric" aria-label="Barcode" style="width:128px"><button type="button" class="btn ghost sm" data-act="l-bc-scan" data-id="${p.id}" title="Scan this item's barcode" aria-label="Scan barcode">📷</button></span>` : esc(p.barcode || "–")}</td>`,
         kind: () => `<td class="nowrap">${can ? `<select class="status ${poOut(p) ? "st-red" : p.kind === "preorder" ? "st-blue" : "st-grey"}" data-lset="kind" data-id="${p.id}" aria-label="On hand or pre-order"><option value="onhand" ${p.kind !== "preorder" ? "selected" : ""}>On hand</option><option value="preorder" ${p.kind === "preorder" ? "selected" : ""}>Pre-order</option></select>${poOut(p) ? `<div class="s" style="color:var(--bad,#b3261e);font-size:11px">Sold out · qty 0</div>` : ""}` : poOut(p) ? `<span class="chip bad">Sold out (pre-order)</span>` : p.kind === "preorder" ? `<span class="chip info">Pre-order</span>` : `<span class="chip">On hand</span>`}</td>`,
-        eta: () => `<td>${p.kind === "preorder" ? (can ? `<select class="status st-blue" data-lset="eta" data-id="${p.id}" aria-label="ETA">${etaOpts(p)}</select>` : esc(p.eta || "–")) : `<span style="color:var(--muted)">–</span>`}</td>`,
+        eta: () => `<td>${p.kind === "preorder" ? (can ? `<select class="status st-blue" data-lset="eta" data-id="${p.id}" aria-label="ETA">${etaOpts(p)}</select>` : esc(p.eta || "–")) : `<span class="ro-box" style="color:var(--muted)">–</span>`}</td>`,
         price: () => `<td class="r num nowrap pcell">${can ? `<span class="pbox"><span>₱</span><input class="lcell num money" inputmode="decimal" data-lset="price" data-id="${p.id}" value="${moneyFmt(p.price)}" placeholder="SRP" aria-label="SRP"></span>` : peso(p.price)}</td>`,
         compare: () => `<td class="r num nowrap pcell">${can ? `<span class="pbox"><span>₱</span><input class="lcell num money" inputmode="decimal" data-lset="compareAt" data-id="${p.id}" value="${Number(p.compareAt) ? moneyFmt(p.compareAt) : ""}" placeholder="Compare" aria-label="Compare-at price"></span>` : p.compareAt ? peso(p.compareAt) : "–"}</td>`,
         cost: () => `<td class="r num nowrap pcell">${can ? `<span class="pbox"><span>₱</span><input class="lcell num money" inputmode="decimal" data-lset="cost" data-id="${p.id}" value="${Number(p.cost) ? moneyFmt(p.cost) : ""}" placeholder="Cost" aria-label="Cost"></span>` : p.cost ? peso(p.cost) : "–"}</td>`,
         stock: () => `<td class="r num nowrap">${can ? `<input class="lcell num" type="number" step="1" data-lset="stock" data-id="${p.id}" min="0" value="${Math.max(0, Number(p.stock) || 0)}" aria-label="Units in stock" style="width:62px;text-align:right;${out ? "color:var(--bad)" : ""}">` : `<span style="color:${out ? "var(--bad)" : "inherit"}">${Number(p.stock) || 0}</span>`}</td>`,
-        committed: () => `<td class="r num nowrap">${(() => { const c = committedOf(p); return c ? `<button type="button" class="linkish num" data-commit="${p.id}" title="See the orders holding these" style="font-weight:700">${c}</button>` : `<span style="color:var(--muted)">0</span>`; })()}</td>`,
+        committed: () => `<td class="r num nowrap">${(() => { const c = committedOf(p); return c ? `<button type="button" class="linkish num ro-box" data-commit="${p.id}" title="See the orders holding these" style="font-weight:700;text-align:left;width:100%">${c}</button>` : `<span class="ro-box" style="color:var(--muted)">0</span>`; })()}</td>`,
         status: () => `<td>${can ? `<select class="status st-${(p.status || "active") === "active" ? "green" : (p.status === "hidden" ? "red" : "grey")}" data-lset="status" data-id="${p.id}" aria-label="Status">${Object.entries(LIST_STATUS).map(([k, st]) => `<option value="${k}" ${(p.status || "active") === k ? "selected" : ""}>${k === "hidden" ? "Inactive" : st.name}</option>`).join("")}</select>` : esc((LIST_STATUS[p.status || "active"] || {}).name)}</td>`,
         web: () => `<td class="nowrap">${p.webSync === "pending" ? `<span class="chip info">Sending…</span>` : onSite(p) ? `<a class="site-link" href="${esc(webUrl(p))}" target="_blank" rel="noopener" title="Open this product on regalspritz.com">View on site ↗</a>` : `<span style="color:var(--muted);font-size:12px">Not on site</span>`}</td>`
       })[k]().replace(/^<td/, `<td data-k="${k}" data-l="${esc(TABLE_COLS.listings.labels[k].label)}"`)).join("")}</tr>`; }).join("")).join("")}</tbody></table>
