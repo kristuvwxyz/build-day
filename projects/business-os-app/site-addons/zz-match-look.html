@@ -258,6 +258,9 @@ html body main#app .pdp-insp{font:400 14px/1.5 Jost,sans-serif!important;color:#
 @media(max-width:899px){html body main#app>.page-head~.prose,html body main#app>.page-head~.po-form{padding-left:16px!important;padding-right:16px!important}}
 html body main#app .ab-page>:first-child,html body main#app .ab-page p{text-align:left!important}
 html body main#app .page-head~* p{font-style:normal!important}
+/* computer: text lines up under its title */
+@media(min-width:900px){html body main#app>.page-head,html body main#app>.sr-hero{padding-left:28px!important}
+html body main#app>.page-head~.prose,html body main#app>.page-head~.po-form,html body main#app>.page-head~.contact-list{max-width:760px!important;margin:0 0 0 max(28px,calc((100% - 1240px)/2 + 28px))!important;padding-left:0!important;padding-right:0!important}}
 </style>
 <script>
 (function(){
