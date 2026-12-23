@@ -1286,6 +1286,41 @@ select.status:not([multiple]), select.lcell:not([multiple]) { background-positio
   #view > * { margin-top: 0; margin-bottom: 0; }
   .seg { margin: 0; }
 }
+
+/* Listings on phones, compact + aligned (K, Dec 23, 2026): 12-column card, SRP highlighted, Cost / SRP / In stock / Committed on one row; variations grouped under their scent */
+@media (max-width: 640px) {
+  .ltable tbody tr[data-lrow] { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px 8px; padding: 8px 10px; margin: 0 0 6px; }
+  .ltable tbody tr[data-lrow] td { grid-column: span 3; font-size: 13px; order: 5; }
+  .ltable tbody tr[data-lrow] td.cb { order: 0; }
+  .ltable tbody tr[data-lrow] td.lthumb { grid-column: 1 / 3; order: 0; }
+  .ltable tbody tr[data-lrow] td.lthumb img, .ltable tbody tr[data-lrow] td.lthumb svg { width: 36px; height: 36px; }
+  .ltable tbody tr[data-lrow] td.lthumb + td, .ltable tbody tr[data-lrow] td.lvar { grid-column: 3 / 13; order: 0; align-self: center; }
+  .ltable tbody td[data-k]::before { font-size: 9.5px; margin-bottom: 0; letter-spacing: .05em; }
+  .ltable tbody td[data-k="size"] { order: 10 !important; } .ltable tbody td[data-k="type"] { order: 11 !important; } .ltable tbody td[data-k="kind"] { order: 12 !important; } .ltable tbody td[data-k="eta"] { order: 13 !important; }
+  .ltable tbody td[data-k="price"] { order: 20 !important; } .ltable tbody td[data-k="cost"] { order: 21 !important; } .ltable tbody td[data-k="stock"] { order: 22 !important; } .ltable tbody td[data-k="committed"] { order: 23 !important; display: block !important; }
+  .ltable tbody td[data-k="barcode"] { order: 30 !important; grid-column: span 8 !important; } .ltable tbody td[data-k="web"] { order: 31 !important; grid-column: span 4 !important; }
+  .ltable tbody td[data-k="price"] .pbox { background: color-mix(in srgb, var(--gold) 16%, var(--surface)); border-color: var(--gold); font-weight: 700; }
+  .ltable tbody td[data-k="price"]::before { color: var(--gold); font-weight: 700; }
+  .ltable tbody td[data-k] input.lcell, .ltable tbody td[data-k] select.lcell { padding-top: 1px !important; padding-bottom: 1px !important; font-size: 13px; }
+  .ltable tbody td[data-k="stock"], .ltable tbody td[data-k="committed"] { text-align: left !important; }
+  .ltable tbody td[data-k="stock"] input.lcell, .ltable tbody td[data-k="committed"] .linkish { padding-left: 6px; }
+  /* a scent with variations: strong group header, options indented under it */
+  .ltable tbody tr.lgrp { border-left: 4px solid var(--gold); background: color-mix(in srgb, var(--gold) 9%, var(--surface)); margin-bottom: 2px; padding: 8px 12px; }
+  .ltable tbody tr.lsub { margin-left: 14px; border-left: 3px solid var(--gold); border-radius: 0 10px 10px 0; }
+  .ltable tbody tr.lsub td.lvar { font-weight: 700; }
+}
+
+@media (max-width: 640px) {
+  /* Home on phones (K, Dec 23, 2026) */
+  .hero { padding: 14px 16px; gap: 8px; border-radius: 16px; }
+  .hero h2, .hero .hero-t { font-size: 24px; }
+  .hero blockquote, .hero .quote { font-size: 14px; margin: 0; }
+  .hero .hero-att { padding: 10px 12px; }
+  .hero .live-pill { padding: 3px 10px; font-size: 13px; }
+  .party-card, .pv-card { padding: 12px 14px; gap: 6px; border-radius: 14px; }
+  .party-card h2, .pv-card h2 { font-size: 22px; }
+  #view > section, #view > .panel { margin: 0; }
+}
 </style>
 
 <div class="app">
@@ -2533,12 +2568,12 @@ function renderNav() {
     item('data-nav="home"', "home", "Home", S.view === "home") +
     item('data-nav="tasks"', "tasks", "Tasks", S.view === "tasks", myTaskBadge()) +
     (canOrders() ? item('data-nav="orders"', "orders", "Orders", S.view === "orders", cxBadge() + retBadge()) : "") +
-    (canListings() ? item('data-nav="listings"', "tag", "Listings", S.view === "listings", "", "desktop-only") : "") +
+    (canListings() ? item('data-nav="listings"', "tag", "Listings", S.view === "listings") : "") +
     (canListings() ? item('data-nav="gallery"', "image", "Gallery", S.view === "gallery", "", "desktop-only") : "") +
     (rvSees() ? item('data-nav="reviews"', "star", "Reviews", S.view === "reviews", rvBadge(), "desktop-only") : "") +
     item('data-nav="mcal"', "tasks", "Marketing calendar", S.view === "mcal", "", "desktop-only") +
-    (canAttendance() ? item('data-nav="attendance"', "clock", "Attendance", S.view === "attendance") : "") +
-    (isCEO() ? item('data-nav="eom"', "award", "Awards", S.view === "eom") : "") +
+    (canAttendance() ? item('data-nav="attendance"', "clock", "Attendance", S.view === "attendance", "", "desktop-only") : "") +
+    (isCEO() ? item('data-nav="eom"', "award", "Awards", S.view === "eom", "", "desktop-only") : "") +
     item('data-nav="depts"', "depts", "Departments", inDept, "", "mobile-only") +
     `<div class="nav-label desktop-only">Departments</div>` +
     visDepts().map(d => item(`data-dept="${d.id}" style="--dc:${DEPT_COLORS[d.id]}"`, "depts", d.name, S.view === "dept" && S.dept === d.id, (S.isOwner || isUnlocked(d.id) ? "" : svg("lock", "lock-ico")) + (d.id === "FINANCE" ? urgentBadge() : ""), "desktop-only dept-item")).join("") +
@@ -3980,7 +4015,7 @@ function viewAccount() {
 /* ---------- departments ---------- */
 function viewDeptPicker() {
   if (!visDepts().length) return `<div class="panel"><div class="empty">Your account isn't linked to the team directory yet.</div></div>`;
-  return `<div class="dept-grid">${visDepts().map(d => `<button type="button" class="dept-card" data-dept="${d.id}" style="--dc:${DEPT_COLORS[d.id]}"><strong>${d.name}</strong><span>${d.blurb}</span></button>`).join("")}</div>`;
+  return `<div class="dept-grid">${visDepts().map(d => `<button type="button" class="dept-card" data-dept="${d.id}" style="--dc:${DEPT_COLORS[d.id]}"><strong>${d.name}</strong><span>${d.blurb}</span></button>`).join("")}${canAttendance() ? `<button type="button" class="dept-card" data-nav="attendance" style="--dc:#7c3aed"><strong>Attendance</strong><span>Time in / out, leave, daily list</span></button>` : ""}${isCEO() ? `<button type="button" class="dept-card" data-nav="eom" style="--dc:#b8924a"><strong>Awards</strong><span>Employee of the month</span></button>` : ""}</div>`;
 }
 function viewLock(d) {
   const has = S.security && S.security[d.id] && S.security[d.id].hash;
@@ -5099,7 +5134,7 @@ function viewOrders() {
     <div class="osearch big">${svg("search")}<input id="of-q" type="search" placeholder="Order # (e.g. 9978), name, phone, tag or tracking #" value="${esc(S.of.q)}" aria-label="Search orders" autocomplete="off"></div>
     ${monthSelect()}
     <select id="of-view" aria-label="Order view">${ORDER_VIEWS.map(v => `<option value="${v.id}" ${S.of.view === v.id ? "selected" : ""}>${v.name}</option>`).join("")}</select>
-    <select id="of-ful" aria-label="Fulfillment status"><option value="all">All fulfillment</option>${FUL_PICK.filter(f => !f.tag || S.of.ful === f.id || S.orders.some(o => o.fulfillment === f.id)).map(f => `<option value="${f.id}" ${S.of.ful === f.id ? "selected" : ""}>${f.name} (${S.orders.filter(o => o.fulfillment === f.id).length})</option>`).join("")}</select>
+    <select id="of-ful" aria-label="Fulfillment status"><option value="all">All fulfillment</option>${FUL_PICK.filter(f => !f.tag || S.of.ful === f.id).map(f => `<option value="${f.id}" ${S.of.ful === f.id ? "selected" : ""}>${f.name} (${S.orders.filter(o => o.fulfillment === f.id).length})</option>`).join("")}</select>
     <select id="of-pay" aria-label="Payment status"><option value="all">All payment</option>${PAYMENTS.map(f => `<option value="${f.id}" ${S.of.pay === f.id ? "selected" : ""}>${f.name} (${S.orders.filter(o => o.payment === f.id).length})</option>`).join("")}</select>
     ${(() => { const rows = allOrderRows(), mops = [...new Set(rows.map(o => mopOf(o) || "–"))].sort((a, b) => (a === "–") - (b === "–") || a.localeCompare(b));
       return `<select id="of-mop" aria-label="Mode of payment"><option value="all">All modes of payment</option>${mops.map(m => `<option value="${esc(m)}" ${S.of.mop === m ? "selected" : ""}>${esc(m === "–" ? "Not set" : m)} (${rows.filter(o => (mopOf(o) || "–") === m).length})</option>`).join("")}</select>
@@ -8020,6 +8055,7 @@ function viewListings() {
   return `${webPushErr && counts.pending ? `<div class="notice" style="background:var(--info-bg);color:var(--info)"><span><strong>Website:</strong> ${counts.pending} change${counts.pending === 1 ? "" : "s"} couldn’t reach <a href="${SITE}" target="_blank" rel="noopener">your website</a> yet (${esc(webPushErr)}). RS OS keeps trying on its own.</span></div>` : ""}
     <div class="bigsearch">${svg("search")}<input id="liq" type="search" placeholder="Search name, brand, SKU, barcode or ETA" value="${esc(S.liq || "")}" aria-label="Search listings" autocomplete="off"><button type="button" class="btn sm" data-act="liq-scan" title="Find a listing by scanning its barcode" aria-label="Scan barcode to search" style="flex:none">📷 Scan</button><input id="liq-cam" type="file" accept="image/*" capture="environment" hidden><input id="l-bc-cam" type="file" accept="image/*" capture="environment" hidden></div>
     <div class="toolbar"><div class="seg" role="group" aria-label="Filter">${[["all", "All"], ["onhand", "On hand"], ["preorder", "Pre-order"], ["out", "Sold out"], ["hidden", "Archive"], ...(counts.draft ? [["draft", "Draft"]] : [])].map(([k, l]) => `<button type="button" data-lfilter="${k}" aria-pressed="${f === k}">${l} <span style="opacity:.6">${counts[k]}</span></button>`).join("")}</div>
+      <select id="l-sort" aria-label="Sort listings">${[["edited:desc", "Sort: Recently edited"], ["name:asc", "A → Z"], ["name:desc", "Z → A"], ["price:asc", "Price: low to high"], ["price:desc", "Price: high to low"], ["cost:asc", "Cost: low to high"], ["cost:desc", "Cost: high to low"], ["stock:desc", "In stock: most first"], ["stock:asc", "In stock: least first"], ["committed:desc", "Committed: most first"], ["size:asc", "Size"]].map(([v, l]) => `<option value="${v}" ${v === ls.sort + ":" + ls.dir ? "selected" : ""}>${l}</option>`).join("")}</select>
       <select id="l-brand" aria-label="Filter by brand"><option value="">All brands</option>${brands.map(b => `<option ${b === lb ? "selected" : ""}>${esc(b)}</option>`).join("")}</select>
       <select id="l-cat" aria-label="Filter by collection"><option value="">All collections</option>${WEB_CATS.map(([k, l]) => `<option value="${k}" ${k === lc ? "selected" : ""}>${l}</option>`).join("")}</select>
       <select id="l-badge" aria-label="Filter by badge"><option value="">All badges</option><option value="_any" ${lbd === "_any" ? "selected" : ""}>Any badge</option>${BADGES.map(b => `<option ${b === lbd ? "selected" : ""}>${esc(b)}</option>`).join("")}<option value="_none" ${lbd === "_none" ? "selected" : ""}>No badge</option></select>
@@ -11057,6 +11093,7 @@ document.addEventListener("change", guard(async ev => {
   if (t.id === "l-stat") { S.lstat = t.value; S.lpage = 0; render(); return; }
   if (t.dataset.lbadge) { const v = t.value, add = t.dataset.lbadge === "add"; if (!v) return;
     await listingsBulk(pr => { const b = add ? [...new Set([...badgesOf(pr), v])] : badgesOf(pr).filter(x => x !== v); return { badges: b, isNew: b.includes("New arrival") }; }, (add ? "added badge " : "removed badge ") + v); return; }
+  if (t.id === "l-sort") { const [k, d] = t.value.split(":"); S.ls = { sort: k, dir: d }; S.lpage = 0; render(); return; }
   if (t.id === "l-brand" || t.id === "l-cat") { S[t.id === "l-brand" ? "lbrand" : "lcat"] = t.value; S.lpage = 0; render(); return; }
   if (t.dataset.secall != null) { t.dataset.secall.split(",").filter(Boolean).forEach(id => t.checked ? S.sel.add(id) : S.sel.delete(id)); render(); return; }
   if (t.id === "sel-all") { const ids = filteredOrders().slice(S.page * PAGE, S.page * PAGE + PAGE).map(o => o.id); ids.forEach(id => t.checked ? S.sel.add(id) : S.sel.delete(id)); render(); return; }
