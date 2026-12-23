@@ -1104,6 +1104,23 @@ body.no-orders .gs { display: none !important; }
 .sheet .o-items .li { background: color-mix(in srgb, var(--gold) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); border-left: 4px solid var(--gold); border-radius: 10px; padding: 9px 12px; }
 .sheet .o-items .li .t { font-size: 15px; font-weight: 700; }
 .sheet .o-items .li .num:last-child { font-weight: 700; }
+/* Order IDs look clickable and are easy to copy; small Shopify-style buttons (K, Dec 23, 2026) */
+.onum, button[data-open], .sheet-title h3, .linkish[data-open] { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); }
+button[data-open]:hover, .onum:hover { text-decoration-thickness: 2px; }
+.sheet .oactions:not([style]) > .btn.sm { padding: 3px 8px; font-size: 12px; font-weight: 600; border-radius: 6px; line-height: 1.4; }
+.sheet .oactions:not([style]) { gap: 5px; }
+.sheet .sheet-foot .btn { padding: 4px 12px; font-size: 13px; border-radius: 7px; min-height: 0; }
+.sheet .o-items .li { padding: 6px 10px; }
+.sheet .o-items .li .t { font-size: 14px; }
+.sheet .costs .li { padding: 5px 0; font-size: 13px; }
+.sheet .btn.sm.ghost { padding: 2px 6px; font-size: 12px; }
+.ei-row { position: relative; }
+.ei-sug { position: absolute; left: 0; right: 0; top: 100%; z-index: 30; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.14); max-height: 260px; overflow-y: auto; margin-top: 2px; }
+.ei-sug[hidden] { display: none; }
+.ei-sug button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; padding: 6px 10px; border: 0; border-bottom: 1px solid var(--line); background: transparent; font: inherit; font-size: 13px; cursor: pointer; }
+.ei-sug button:hover { background: var(--surface-2); }
+.ei-sug small { color: var(--muted); font-size: 11.5px; }
+.ei-sug .none { padding: 8px 10px; color: var(--muted); font-size: 13px; }
 .sheet .costs { border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px; background: var(--surface); }
 .sheet .costs .li { padding: 8px 0; }
 
@@ -1697,8 +1714,10 @@ const ordTakenAt = o => Number(o.createdAt) || Date.parse(o.date || "") || 0;
 function stockTransition(o, nextPay, nextFul) {
   if (o.noStock) return null;
   const was = isCancelled(o.payment, o.fulfillment), will = isCancelled(nextPay ?? o.payment, nextFul ?? o.fulfillment);
-  if (!was && will && !o.restocked) return { restocked: true, sign: 1 };
+  // K, Dec 23, 2026: cancelling or refunding never puts stock back by itself (the reason may be "out of stock"): staff choose in the order sheet.
+  if (!was && will && !o.restocked) return { restocked: false, sign: 0, pending: true };
   if (was && !will && o.restocked) return { restocked: false, sign: -1 };
+  if (was && !will && o.restockPending) return { restocked: false, sign: 0, clear: true };
   return null;
 }
 let resvCache = { ref: null, n: -1, map: {} };
@@ -1809,7 +1828,7 @@ async function updateOrderCore(o, ch) {
     if (was && !will) upd.voidedAt = 0;
   }
   const tr = stockTransition(o, upd.payment, upd.fulfillment);
-  if (tr) { upd.restocked = tr.restocked; stockDelta = tr.sign; }
+  if (tr) { upd.restocked = tr.restocked; stockDelta = tr.sign; if (tr.pending) { upd.restockPending = true; toast("Items were NOT put back in stock. Open the order to restock or not."); } if (tr.clear) upd.restockPending = false; }
   const L = { payment: ["Payment Status", v => pay(v).name], fulfillment: ["Fulfillment Status", v => ful(v).name], courier: ["Courier", v => v], mop: ["Mode of payment", v => v || "(cleared)"], tracking: ["Tracking #", v => v || "(cleared)"], assignee: ["Assigned to", v => v ? memberName(v) : "Unassigned"] };
   const msgs = [];
   for (const [k, [lab, f]] of Object.entries(L)) if (upd[k] !== undefined && upd[k] !== (o[k] ?? (k === "courier" ? courierOf(o) : undefined))) msgs.push(`changed ${lab} → ${f(upd[k])}`);
@@ -3466,7 +3485,7 @@ function webAsOrders() {
       supOrdered: m.supOrdered, itemFul: m.itemFul || null, items: (o.items || []).map(i => ({ productId: (webItemProduct(i) || {}).id || "", name: [i.title, i.variant].filter(Boolean).join(" | "), qty: Number(i.qty) || 1, price: Number(i.price) || 0, kind: i.kind === "preorder" || i.preorder === true ? "preorder" : i.kind === "onhand" ? "onhand" : "" })),
       shipFee: Number(o.shipping) || 0, dueRaw: Number(o.due) || 0, dpBal, bill: m.bill || null, bills: m.bills || [], paidAmt: m.paidAmt, toBill: !!m.toBill, adjust: (Number(o.total) || 0) - (Number(o.shipping) || 0) - (o.items || []).reduce((a, i) => a + (Number(i.qty) || 1) * (Number(i.price) || 0), 0),
       payment, fulfillment, tracking: o.tracking || "", courier: m.courier || "J&T", assignee: m.assignee || (cancel || webDone(o) ? "" : ownerOf({ phone: o.mobile, email: o.email, customer: o.name })),
-      tags: m.tags || [], note: m.note || "", siteNote: webNoteClean(o.note), platform: "website", payMethod: o.payment || "", payVia: m.payVia || (/manual/i.test(o.payment || "") ? "" : undefined), payLink: m.payLink || "", mayaId: m.mayaId || "", receipt: m.receipt || null, cancel: o.cancel || null, shipPref: o.shipPref || "",
+      tags: m.tags || [], note: m.note || "", siteNote: webNoteClean(o.note), restockPending: !!m.restockPending, stockMapW: m.stockMap || null, platform: "website", payMethod: o.payment || "", payVia: m.payVia || (/manual/i.test(o.payment || "") ? "" : undefined), payLink: m.payLink || "", mayaId: m.mayaId || "", receipt: m.receipt || null, cancel: o.cancel || null, shipPref: o.shipPref || "",
       log: [{ at: t, by: "Website", msg: "order placed on the website" + (o.mayaPaid ? " · paid via Maya" : "") }, ...(m.log || [])] };
   });
   webRowsMemo = { at: S.web.at, n: S.web.orders.length, m: S.webmeta, rows }; return rows;
@@ -3562,7 +3581,9 @@ async function webStockSync() {
       const m = await fresh(o); if (!m || !m.stockClaim || m.stockClaim.by !== me) continue;
       const cancel = webStockCancel(o, m), upd = { ...clean(m), ref: o.ref, stockClaim: null, at: Date.now() };
       let msg;
-      if (!cancel && m.stock === "taken") {   // counted before pre-orders were: take its pre-order items now, once
+      if (!cancel && m.stock === "cancel-pending") {   // cancelled, stock never returned, now live again: nothing to take twice
+        upd.stock = "taken"; upd.restockPending = false; msg = "order is live again · stock was never returned"; }
+      else if (!cancel && m.stock === "taken") {   // counted before pre-orders were: take its pre-order items now, once
         const add = {}; for (const i of o.items || []) { const p = webItemProduct(i); if (p && p.kind === "preorder" && !sjPlaced(o.ref, p) && !(m.stockMap || {})[p.id]) add[p.id] = (add[p.id] || 0) + (Number(i.qty) || 1); }
         const gotA = await applyStockMap(add, -1); const map = { ...(m.stockMap || {}) }; for (const [k, q] of Object.entries(gotA)) map[k] = (map[k] || 0) + q;
         upd.stockMap = map; upd.poTaken = true; Object.assign(m, { stockMap: map });
@@ -3580,8 +3601,8 @@ async function webStockSync() {
         if (short.length) { upd.oversold = short; toast("⚠️ " + o.ref + " has sold-out items: " + short.join(", ")); }
         msg = "stock taken off for " + (Object.keys(map).length ? Object.entries(map).map(([pid, q]) => q + "× " + ((S.products.find(x => x.id === pid) || {}).name || "item")).join(", ") : (o.items || []).length && !miss.length ? "no on-hand items (pre-order only)" : "nothing on hand") + (miss.length ? " · not found in Listings: " + miss.join(", ") : "") + (short.length ? " · ⚠️ OVERSOLD: " + short.join(", ") : "");
       } else {
-        await applyStockMap(m.stockMap || {}, 1, webOMs(o));
-        upd.stock = "returned"; msg = (/refund/i.test(o.status || "") ? "order refunded" : "order cancelled") + " · stock returned";
+        // K, Dec 23, 2026: no automatic restock. Staff choose in the order sheet (the reason may be "out of stock").
+        upd.stock = "cancel-pending"; upd.restockPending = true; msg = (/refund/i.test(o.status || "") ? "order refunded" : "order cancelled") + " · stock NOT returned yet (staff decide)";
       }
       for (const pid of Object.keys(upd.stock === "taken" ? upd.stockMap : m.stockMap || {})) await patch("products", pid, { webSync: "pending" });
       upd.log = [...(m.log || []), { at: Date.now(), by: "RS OS", msg }].slice(-50);
@@ -5224,7 +5245,7 @@ function viewDisputes() {
   ${pickBar("disp", [["✓ Resolved", "disp-ok-sel"]], rows.map(o => o.id))}
   <div class="table-wrap"><table>
     <thead><tr>${pickTh("disp", rows.map(o => o.id))}<th>Order</th><th>Date</th><th>Customer</th><th class="r">Total</th><th>Payment</th><th>Fulfillment</th><th>Note</th><th></th></tr></thead>
-    <tbody>${rows.map(o => `<tr data-row="${o.id}">${pickTd("disp", o.id)}<td class="nowrap"><button type="button" class="linkish" data-open="${o.id}">${esc(onum(o))}</button>${o.archived ? ' <span class="chip">Cancelled</span>' : ""}</td><td class="nowrap" data-sort="${o.createdAt || 0}">${relTime(o.createdAt)}</td><td>${custLink(o)}</td><td class="r num nowrap">${peso2(total(o))}</td>${o.archived ? "<td>–</td>" : orderCell("payment", o)}${o.archived ? "<td>–</td>" : orderCell("fulfillment", o).replace(/<\/td>$/, risky.includes(o) ? " ⚠️</td>" : "</td>")}<td style="font-size:12.5px;max-width:260px">${esc((o.note || "").slice(0, 120))}</td>
+    <tbody>${rows.map(o => `<tr data-row="${o.id}">${pickTd("disp", o.id)}<td class="nowrap"><button type="button" class="linkish" data-open="${o.id}">${esc(onum(o))}</button>${o.restockPending ? ' <span class="chip warn" title="Cancelled: restock or not? Open the order.">Restock?</span>' : ""}${o.archived ? ' <span class="chip">Cancelled</span>' : ""}</td><td class="nowrap" data-sort="${o.createdAt || 0}">${relTime(o.createdAt)}</td><td>${custLink(o)}</td><td class="r num nowrap">${peso2(total(o))}</td>${o.archived ? "<td>–</td>" : orderCell("payment", o)}${o.archived ? "<td>–</td>" : orderCell("fulfillment", o).replace(/<\/td>$/, risky.includes(o) ? " ⚠️</td>" : "</td>")}<td style="font-size:12.5px;max-width:260px">${esc((o.note || "").slice(0, 120))}</td>
       <td class="nowrap">${canAll() || isUnlocked("ADMIN") ? `<button class="btn sm" type="button" data-act="disp-ok" data-id="${o.id}">Resolved</button>` : ""}</td></tr>`).join("")}</tbody>
   </table>${rows.length ? "" : `<div class="empty" style="padding:16px">No disputes. Open an order and tap ⚠️ Mark as dispute to track it here.</div>`}</div>`;
 }
@@ -5755,7 +5776,7 @@ function openCustomer(key) {
       <div class="field"><label for="c-note">Note</label><textarea id="c-note" rows="2">${esc(c.note || "")}</textarea></div>`}
     <h2>Orders in this app</h2>
     ${orders.length ? `<div class="list">${orders.slice(0, 20).map(o => `<div class="li" data-open="${o.id}" style="cursor:pointer"><div class="main"><div class="t">#${esc(o.num)}</div><div class="s">${esc(plat(o.platform))} · ${relTime(o.createdAt)}</div></div><div style="display:flex;gap:6px;align-items:center"><span class="num">${peso2(total(o))}</span>${o.archived ? `<span class="badge red">CANCELLED</span>` : badge(pay(o.payment))}</div></div>`).join("")}</div>` : `<div class="empty">No orders in the app yet${c.base && c.base.orders ? `. Shopify shows ${c.base.orders} order${c.base.orders === 1 ? "" : "s"}; import your orders export to see them here.` : "."}</div>`}
-    <div class="sheet-foot"><button class="btn" type="button" data-act="close">${ro ? "Close" : "Cancel"}</button>${ro ? "" : `<button class="btn primary" type="submit">Save changes</button>`}</div>`,
+    <div class="sheet-foot"><button class="btn" type="button" data-act="close">${ro ? "Close" : "Cancel"}</button>${ro ? "" : `<button class="btn primary" type="submit">Save</button>`}</div>`,
   ro ? null : async () => {
     await patch("customers", c.docId, { tags: parseTags(val("c-tags")), note: val("c-note") });
     closeSheet(); toast("Customer updated.");
@@ -7268,17 +7289,15 @@ function openOrderDetails(id) {
       ${o.adjust ? `<div class="li"><span>${o.shipFee ? "Other charges" : "Shipping fee & other charges"}</span><span class="num">${peso2(o.adjust)}</span></div>` : ""}
       ${o.discount ? `<div class="li"><span>Discount${o.discountNote ? " · " + esc(o.discountNote) : ""}</span><span class="num">−${peso2(o.discount)}</span></div>` : ""}
       <div class="li"><span style="font-weight:700">Total</span><span class="num" style="font-weight:700">${peso2(total(o))}</span></div>
-      <div class="li"><span>Platform fees</span><span class="num">−${peso2(o.fees)}</span></div>
-      <div class="li"><span>Shipping you paid</span><span class="num">−${peso2(o.shipping)}</span></div>
-      <div class="li"><span>Product cost</span><span class="num">−${peso2(cogs(o))}</span></div>
-      <div class="li"><span style="font-weight:700">Profit</span><span class="num" style="font-weight:700;color:${profit(o) < 0 ? "var(--bad)" : "var(--good)"}">${isVoid(o) || arch ? "–" : peso2(profit(o))}</span></div>
+      <div class="li"><span>Cost</span><span class="num">${peso2(cogs(o))}</span></div>
     </div>
     ${o.editedItemsAt ? `<div style="font-size:12px;color:var(--muted)">Items/prices edited internally ${relTime(o.editedItemsAt)}${o.editedBy ? " by " + esc(o.editedBy) : ""}. Not changed in Shopify.</div>` : ""}
     ${all ? `${(o.tags || []).filter(x => normTag(x) !== "DISPUTE").length ? `<div class="notebox"><div><div class="olog-h">Old tags (kept as a note)</div><div>🏷 ${esc(o.tags.filter(x => normTag(x) !== "DISPUTE").join(" · "))}</div></div></div>` : ""}<div><button class="btn sm${isDispute(o) ? "" : " ghost"}" type="button" data-act="dispute-toggle" data-id="${o.id}">${isDispute(o) ? "✓ Dispute resolved" : "⚠️ Mark as dispute"}</button></div>
-    <details style="font-size:12px;color:var(--muted)"><summary style="cursor:pointer">About refunds and cancelling</summary><div style="margin-top:4px">${o.noStock ? "Imported orders don't change inventory." : "Setting payment to Refunded or Voided puts the items back in stock."} Cancel order moves it to Cancelled orders.</div></details>` : ""}
+    <details style="font-size:12px;color:var(--muted)"><summary style="cursor:pointer">About refunds and cancelling</summary><div style="margin-top:4px">${o.noStock ? "Imported orders don't change inventory." : "Cancelling or refunding does not put items back in stock by itself; you choose in this sheet afterwards."} Cancel order moves it to Cancelled orders.</div></details>` : ""}
     ${cs ? `<div class="field"><label for="d-track">Tracking # (waybill) · ${esc(COURIER_LABEL[courierOf(o)] || "")}</label><input id="d-track" value="${esc(o.tracking || "")}" autocomplete="off"></div>${o.tracking ? `<div style="font-size:12.5px">🚚 ${esc(COURIER_LABEL[courierOf(o)])} ${esc(o.tracking)}</div>` : ""}` : ""}
+    ${o.restockPending && canAll() ? `<div class="notice" style="display:flex;flex-direction:column;gap:6px"><div><b>Cancelled / refunded:</b> the items are NOT back in stock yet. Was it because they are out of stock?</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" type="button" data-act="restock-yes" data-id="${o.id}">Put back in stock</button><button class="btn sm ghost" type="button" data-act="restock-no" data-id="${o.id}">Don't restock</button></div></div>` : ""}
     <div id="sheet-err" class="confirm" hidden></div>
-    <div class="sheet-foot"><button class="btn" type="button" data-act="close">${editable ? "Cancel" : "Close"}</button>${editable ? `<button class="btn primary" type="submit">Save changes</button>` : ""}</div>
+    <div class="sheet-foot"><button class="btn" type="button" data-act="close">${editable ? "Cancel" : "Close"}</button>${editable ? `<button class="btn primary" type="submit">Save</button>` : ""}</div>
     ${billCopiesHtml(o.bills)}${oLogHtml(o.log, "o:" + o.id)}`,
   editable ? async () => {
     const ch = {};
@@ -7291,14 +7310,50 @@ function openOrderDetails(id) {
   } : null);
 }
 
+// Staff decide whether a cancelled / refunded order's items go back on the shelf (K, Dec 23, 2026).
+async function restockDecide(id, yes) {
+  const o = findOrder(id); if (!o) return;
+  try {
+    if (o.web) {
+      const mid = webMetaId(o.ref), m = S.webmeta.find(d => d.id === mid) || {};
+      if (yes) { const got = await applyStockMap(m.stockMap || o.stockMapW || {}, 1, webOMs(o)); for (const pid of Object.keys(got || {})) await patch("products", pid, { webSync: "pending" }); }
+      await save("webmeta", mid, { ...clean(m), ref: o.ref, restockPending: false, stock: yes ? "returned" : "cancel-kept", log: [...(m.log || []), { at: Date.now(), by: actor(), msg: yes ? "items put back in stock" : "items NOT restocked (staff decision)" }].slice(-50) });
+      S.web.dirty = true;
+    } else if (yes) {
+      const since = ordTakenAt(o);
+      if (o.stockTaken) await applyStockMap(o.stockTaken, 1, since); else for (const i of o.items || []) if (i.productId) await adjustStock(i.productId, Number(i.qty) || 0, since);
+      await patch("orders", o.id, { restocked: true, restockPending: false, log: logAdd(o, ["put the items back in stock"]) });
+    } else await patch("orders", o.id, { restockPending: false, log: logAdd(o, ["did not restock the items (staff decision)"]) });
+    closeSheet(); toast(yes ? "Items put back in stock." : "Left out of stock."); bgRender();
+  } catch (e) { toast("Couldn't update stock: " + ((e && e.message) || "try again")); }
+}
 /* ---------- internal order edit: items, prices, discount ---------- */
-const editItemRow = (i = {}) => `<div class="ei-row" ${i.from ? `data-from="${esc(i.from)}"` : ""}><input class="ei-name" list="ei-products" value="${esc(i.name || "")}" placeholder="Item name" aria-label="Item"><input class="ei-q num" type="number" min="0" step="1" value="${i.qty ?? 1}" aria-label="Qty"><input inputmode="decimal" class="money ei-p num" value="${moneyFmt(i.price ?? "")}" placeholder="Price" aria-label="Unit price"><button class="btn ghost sm" type="button" data-act="ei-rm" aria-label="Remove item">×</button></div>`;
+const editItemRow = (i = {}) => `<div class="ei-row" ${i.from ? `data-from="${esc(i.from)}"` : ""}><input class="ei-name" autocomplete="off" data-pid="${esc(i.productId || "")}" value="${esc(i.name || "")}" placeholder="Search inventory…" aria-label="Item"><input class="ei-q num" type="number" min="0" step="1" value="${i.qty ?? 1}" aria-label="Qty"><input inputmode="decimal" class="money ei-p num" value="${moneyFmt(i.price ?? "")}" placeholder="Price" aria-label="Unit price"><button class="btn ghost sm" type="button" data-act="ei-rm" aria-label="Remove item">×</button></div>`;
+/* Edit items: pick from the inventory list (type + stock + committed shown) so the exact option is chosen (K, Dec 23, 2026). */
+function eiSuggest(inp) {
+  const row = inp.closest(".ei-row"); if (!row) return;
+  let box = row.querySelector(".ei-sug"); if (!box) { box = document.createElement("div"); box.className = "ei-sug"; row.appendChild(box); }
+  const words = inp.value.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) { box.hidden = true; return; }
+  const hits = S.products.filter(p => p.status !== "draft").map(p => [p, (prodLabel(p) + " " + (p.ptype || "") + " " + (p.sku || "")).toLowerCase()]).filter(([, t]) => words.every(w => t.includes(w)))
+    .sort((a, b) => ((Number(b[0].stock) || 0) > 0) - ((Number(a[0].stock) || 0) > 0) || prodLabel(a[0]).localeCompare(prodLabel(b[0]))).slice(0, 30);
+  box.innerHTML = hits.length ? hits.map(([p]) => { const n = Number(p.stock) || 0, c = committedOf(p), pre = p.kind === "preorder";
+    return `<button type="button" data-eipick="${esc(p.id)}"><span>${esc(prodLabel(p))}${p.ptype ? ` <b class="sug-t">${esc(p.ptype)}</b>` : ""}${pre ? ` <b class="sug-t">Pre-order${p.eta ? " · " + esc(p.eta) : ""}</b>` : ""}</span><small>Stock <b>${n}</b> · Committed <b>${c || 0}</b> · ${peso(p.price)}</small></button>`; }).join("") : `<div class="none">No inventory item matches.</div>`;
+  box.hidden = false;
+}
+document.addEventListener("input", e => { const el = e.target; if (el && el.classList && el.classList.contains("ei-name")) { el.dataset.pid = ""; eiSuggest(el); } });
+document.addEventListener("focusin", e => { const el = e.target; if (el && el.classList && el.classList.contains("ei-name") && el.value) eiSuggest(el); });
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-eipick]");
+  if (b) { const p = S.products.find(x => x.id === b.dataset.eipick), row = b.closest(".ei-row"); if (p && row) { const inp = row.querySelector(".ei-name"); inp.value = prodLabel(p); inp.dataset.pid = p.id; const pr = row.querySelector(".ei-p"); if (pr && !pr.value) pr.value = moneyFmt(Number(p.price) || ""); else if (pr) pr.value = moneyFmt(Number(p.price) || ""); row.querySelector(".ei-sug").hidden = true; eiTotal(); } return; }
+  if (!(e.target.closest && e.target.closest(".ei-row"))) document.querySelectorAll(".ei-sug").forEach(x => x.hidden = true);
+});
 function eiRead() {
   const items = [];
   document.querySelectorAll("#sheet .ei-row").forEach(r => {
     const name = r.querySelector(".ei-name").value.trim(), qty = Number(r.querySelector(".ei-q").value) || 0;
     if (!name || qty <= 0) return;
-    const p = S.products.find(x => (x.name || "").toLowerCase() === name.toLowerCase());
+    const pid = r.querySelector(".ei-name").dataset.pid, p = (pid && S.products.find(x => x.id === pid)) || S.products.find(x => prodLabel(x).toLowerCase() === name.toLowerCase() || (x.name || "").toLowerCase() === name.toLowerCase());
     const pv = r.querySelector(".ei-p").value.replace(/,/g, "");
     items.push({ ...(r.dataset.from ? { from: r.dataset.from } : {}), productId: p ? p.id : "", name, sku: p ? p.sku || "" : "", qty, price: pv === "" ? (p ? Number(p.price) || 0 : 0) : Number(pv) || 0, cost: p ? Number(p.cost) || 0 : 0 });
   });
@@ -7316,7 +7371,6 @@ function openItemsEdit(id) {
   openSheet(`
     <h3>Edit #${esc(o.num)}: items & prices</h3>
     <div style="font-size:12px;color:var(--muted)">Changes stay inside the Business OS. Shopify keeps its own copy.</div>
-    <datalist id="ei-products">${S.products.map(p => `<option value="${esc(p.name)}"></option>`).join("")}</datalist>
     <div class="field"><label>Items <span style="font-weight:400;color:var(--muted)">(name · qty · unit price)</span></label><div id="ei-items" style="display:flex;flex-direction:column;gap:6px">${(o.items || []).map(editItemRow).join("") || editItemRow()}</div>
       <button class="btn sm" type="button" data-act="ei-add" style="align-self:flex-start;margin-top:4px">+ Add item</button></div>
     <div class="row">
@@ -7328,7 +7382,7 @@ function openItemsEdit(id) {
     <div class="total-line"><span>New order total</span><span id="ei-total" class="num">${peso2(total(o))}</span></div>
     ${o.noStock ? "" : `<div style="font-size:12px;color:var(--muted)">Inventory adjusts for added or removed items.</div>`}
     <div id="sheet-err" class="confirm" hidden></div>
-    <div class="sheet-foot"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn primary" type="submit">Save changes</button></div>`,
+    <div class="sheet-foot"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn primary" type="submit">Save</button></div>`,
   async () => {
     const items = eiRead(); if (!items.length) return sheetError("Keep at least one item with a quantity.");
     const sub = items.reduce((a, i) => a + i.qty * i.price, 0), dv = numv("ei-disc");
@@ -10645,6 +10699,8 @@ document.addEventListener("click", guard(async ev => {
     case "del-member": await remove("team", id); closeSheet(); toast("Removed from team."); return;
     case "import": return openImport();
     case "edit-items": return openItemsEdit(id);
+    case "restock-yes": return restockDecide(id, true);
+    case "restock-no": return restockDecide(id, false);
     case "columns": return openColumns(b.dataset.table);
     case "web-retry": S.web.err = ""; render(); await webLoad(true); return;
     case "tabs-arrange": openTabsArrange(b.dataset.dept); return;
