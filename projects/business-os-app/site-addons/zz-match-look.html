@@ -230,6 +230,34 @@ html body main#app .card .card-rv{order:5;margin:4px 0 0!important;font-size:12p
 @media(min-width:900px){html body main#app .card .card-name{font-size:16px!important;line-height:21px!important}html body main#app .card .card-meta>.price{font-size:16px!important}html body main#app .card .card-meta>:not(.price){font-size:13px!important}}
 html.rs-v-pdp main#app .pdp-info .pdp-sizes~.terms{margin-top:16px!important}
 html.rs-v-pdp main#app .pdp-info .acc+.pyramid{margin-top:0!important;padding-top:0!important;border-top:0!important}
+/* info pages, Clearance, Second Reign, Reviews: same plain look as My Orders and Points (phone check, Dec 24) */
+html body main#app{--serif:Jost,sans-serif}
+html body main#app>.page-head,html body main#app>.sr-hero{background:none!important;border:0!important;text-align:left!important;padding:16px 16px 4px!important;margin:0!important;min-height:0!important}
+html body main#app>.sr-hero .wrap{padding:0!important;text-align:left!important;margin:0!important}
+html body main#app>.page-head .eyebrow,html body main#app>.sr-hero .eyebrow{display:none!important}
+html body main#app>.page-head .eyebrow:has(.hc-bdo){display:block!important;font-size:0!important;margin:0 0 8px!important;padding:0!important;text-align:left!important}
+html body main#app>.page-head .hc-bdo{margin:0!important}
+html body main#app>.page-head h1,html body main#app>.sr-hero h1,html body main#app>.sr-hero h1 em{font:400 24px/1.25 Jost,sans-serif!important;letter-spacing:-.01em!important;color:#1d1a20!important;margin:0!important}
+html body main#app>.page-head p,html body main#app>.sr-hero p{font:400 15px/1.5 Jost,sans-serif!important;color:#6b6275!important;text-align:left!important;margin:4px 0 0!important;max-width:none!important;justify-content:flex-start!important;align-items:flex-start!important}
+html body main#app>.page-head+*,html body main#app>.sr-hero+*{padding-top:16px!important;margin-top:0!important}
+html body main#app .prose h2,html body main#app .po-form h2,html body main#app .sr-sub{font:500 18px/1.35 Jost,sans-serif!important;color:#1d1a20!important;letter-spacing:0!important}
+html body main#app .prose h2{margin:24px 0 6px!important}
+html body main#app .prose>:first-child{margin-top:0!important}
+html body main#app .page-head~* h3{font:500 17px/1.35 Jost,sans-serif!important;color:#1d1a20!important}
+html body main#app .page-head~* .num{display:none!important}
+html body main#app .page-head~.contact-list b,html body main#app .prose div>b{font:400 16px/1.4 Jost,sans-serif!important;color:#1d1a20!important}
+html body main#app .rv h4{font:500 16px/1.35 Jost,sans-serif!important}
+html body main#app .hero-ctas .btn{font:500 14px/1.3 Jost,sans-serif!important;letter-spacing:0!important;text-transform:none!important;white-space:nowrap;padding-left:8px!important;padding-right:8px!important}
+html body main#app .card .card-brand{color:#6b6275!important;text-transform:none!important;letter-spacing:0!important}
+html body main#app .card .card-name{font-family:Jost,sans-serif!important;color:#1d1a20!important}
+html body main#app .card .badge{text-transform:none!important;letter-spacing:0!important}
+html body main#app .pdp-insp{font:400 14px/1.5 Jost,sans-serif!important;color:#6b6275!important}
+@media(max-width:899px){html.rs-home body main#app .hs-head h2,html.rs-home body main#app .hx-gifts h2{font-size:22px!important;white-space:nowrap}}
+@media(min-width:900px){html body main#app>.page-head,html body main#app>.sr-hero{max-width:1240px;margin:0 auto!important;padding:32px 24px 8px!important}html body main#app>.page-head h1,html body main#app>.sr-hero h1,html body main#app>.sr-hero h1 em{font-size:30px!important}}
+.toast{width:max-content!important;max-width:calc(100vw - 32px)!important;box-sizing:border-box;letter-spacing:0!important;font-size:14px!important}
+@media(max-width:899px){html body main#app>.page-head~.prose,html body main#app>.page-head~.po-form{padding-left:16px!important;padding-right:16px!important}}
+html body main#app .ab-page>:first-child,html body main#app .ab-page p{text-align:left!important}
+html body main#app .page-head~* p{font-style:normal!important}
 </style>
 <script>
 (function(){
@@ -274,7 +302,9 @@ document.addEventListener('input',function(e){var i=e.target;if(!i.matches||!i.m
  if(!d){d=document.createElement('div');d.className='rs-dym';$('.so-bar',ov).after(d)}
  d.textContent='Did you mean ';var b=document.createElement('button');b.type='button';b.textContent=g;d.append(b,'?');
  b.addEventListener('click',function(){i.value=g;i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()})});
-var w=0;function tick(){try{view();find();orders();cake()}catch(e){}}
+/* no "Earn 0 Royal Points" on items too low to earn */
+function zero(){all('.pdp-perks li').forEach(function(l){if(/Earn 0 /.test(l.textContent))l.style.display='none'})}
+var w=0;function tick(){try{view();find();orders();cake();zero()}catch(e){}}
 function soon(){if(!w)w=setTimeout(function(){w=0;tick()},50)}
 function start(){tick();new MutationObserver(function(){try{view()}catch(e){}soon()}).observe($('main#app')||document.body,{childList:true,subtree:true});addEventListener('hashchange',soon)}
 if(document.body)start();else document.addEventListener('DOMContentLoaded',start);

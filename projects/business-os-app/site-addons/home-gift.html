@@ -18,7 +18,7 @@ var IMG={
  unisex:'https://statics.pancake.vn/web-media-264/71/24/7b/8f/8dc5bad4914d25667390d2ec1377cfd378fb7f924c38787c302389c6-w:1200-h:1500-l:148280-t:image/jpeg.jpg',
  arabian:'https://statics.pancake.vn/web-media-264/dd/f5/83/02/0886dc43ec0f1a33b3545cec42c4becc71cb2d52d5ee96d8f661f673-w:1200-h:1500-l:134358-t:image/jpeg.jpg'};
 var P=[],open=[],beauty,app,E=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
-var peso=function(n){return '₱'+Number(n).toLocaleString('en-US')};
+var peso=function(n){return '₱'+Math.round(Number(n)).toLocaleString('en-US')};
 function pick(lo,hi,n){var seen={};return open.filter(function(p){return p.cat!=='beauty'&&p.price>lo&&p.price<=hi}).sort(function(a,b){return a.rank-b.rank||b.price-a.price}).filter(function(p){return !seen[p.brand]&&(seen[p.brand]=1)}).slice(0,n)}
 var TIERS=[['Under ₱1,500',500,1500],['Under ₱3,000',1500,3000],['Under ₱5,000',3000,5000],['₱5,000 up',5000,1e9]];
 function cards(i){return pick(TIERS[i][1],TIERS[i][2],4).map(function(p){return '<a class="gc" href="#/p/'+E(p.id)+'"><img src="'+E(p.imgs[0])+'" alt="'+E(p.brand+' '+p.name)+'" loading="lazy"><b>'+E(p.name)+'</b><i>'+E(p.brand)+'</i><u>'+peso(p.price)+(p.was?'<s>'+peso(p.was)+'</s>':'')+'</u></a>'}).join('')}
