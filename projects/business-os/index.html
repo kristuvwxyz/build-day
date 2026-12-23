@@ -1039,6 +1039,23 @@ tr.lgrp td { background: var(--surface-2); border-top: 2px solid var(--line); }
 .var-ph svg { padding: 8px; color: var(--gold); }
 .var-ph.busy { opacity: .45; }
 tr.lgrp .lgrp-n { font-size: 12px; color: var(--muted); }
+/* Listings table, compact rows (K, Dec 23, 2026: rows too tall, show more per screen). Desktop only; phones keep their cards. */
+@media (min-width: 641px) {
+  .ltable td, .ltable th { padding-top: 3px; padding-bottom: 3px; }
+  .ltable th { padding-top: 7px; padding-bottom: 7px; }
+  .ltable .lcell { padding-top: 2px; padding-bottom: 2px; }
+  .ltable .lthumb { width: 36px; }
+  .ltable .lthumb img, .ltable .lthumb svg { width: 30px; height: 30px; border-radius: 5px; }
+  .ltable .lthumb svg { padding: 5px; }
+  tr.lsub .lthumb img, tr.lsub .lthumb svg { width: 26px; height: 26px; margin-left: 6px; }
+  .ltable select.status, .ltable select.lcell { padding-top: 2px !important; padding-bottom: 2px !important; }
+  .ltable td .chip, .ltable td .badge { padding-top: 1px; padding-bottom: 1px; }
+  tr.lgrp td { padding-top: 5px; padding-bottom: 5px; border-top-width: 1px; }
+  tr.lgrp td .lgrp-n { margin-left: 6px; }
+  tr.lgrp td[colspan] > div { display: inline-block; margin-right: 8px; vertical-align: baseline; }
+  tr.lgrp td.lthumb + td { line-height: 1.25; }
+}
+
 tr.lsub td.lvar { padding-left: 22px; font-weight: 600; font-size: 13px; white-space: nowrap; }
 tr.lsub .lthumb img, tr.lsub .lthumb svg { width: 34px; height: 34px; margin-left: 8px; }
 tr[data-lrow] { cursor: pointer; } tr[data-lrow]:hover td { background: var(--surface-2); }
