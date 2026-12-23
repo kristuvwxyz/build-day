@@ -862,7 +862,8 @@ th[aria-sort="ascending"] .sarr, th[aria-sort="descending"] .sarr { opacity: 1; 
 .wb-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .wb-row .wb-in { flex: 1; min-width: 160px; }
 .wb-done { width: 100%; font-size: 13px; }
-.ei-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 110px auto; gap: 6px; }
+.ei-row { display: grid; grid-template-columns: minmax(0, 1fr) 54px 84px 76px 76px 26px; gap: 6px; align-items: center; }
+.ei-head { display: grid; grid-template-columns: minmax(0, 1fr) 54px 84px 76px 76px 26px; gap: 6px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 2px 0 -2px; }
 .status.st-orange { background: var(--orange-bg); color: var(--orange); border-color: transparent; }
 .status.st-amber { background: var(--amber-bg); color: var(--amber); border-color: transparent; }
 .status.st-green { background: var(--good-bg); color: var(--good); border-color: transparent; }
@@ -7586,8 +7587,8 @@ async function restockDecide(id, yes) {
 }
 /* ---------- internal order edit: items, prices, discount ---------- */
 const eiProd = (pid, name) => (pid && S.products.find(x => x.id === pid)) || (name && S.products.find(x => prodLabel(x).toLowerCase() === String(name).trim().toLowerCase())) || null;
-const eiRefHtml = p => p ? `Cost <b>${Number(p.cost) ? peso(p.cost) : "–"}</b> · SRP <b>${peso(p.price)}</b>` : "";
-const editItemRow = (i = {}) => `<div class="ei-row" ${i.from ? `data-from="${esc(i.from)}"` : ""}><input class="ei-name" autocomplete="off" data-pid="${esc(i.productId || "")}" value="${esc(i.name || "")}" placeholder="Search inventory…" aria-label="Item"><input class="ei-q num" type="number" min="0" step="1" value="${i.qty ?? 1}" aria-label="Qty"><input inputmode="decimal" class="money ei-p num" value="${moneyFmt(i.price ?? "")}" placeholder="Price" aria-label="Unit price"><button class="btn ghost sm" type="button" data-act="ei-rm" aria-label="Remove item">×</button><div class="ei-ref">${eiRefHtml(eiProd(i.productId, i.name))}</div></div>`;
+const eiRefHtml = p => `<span class="ei-box">${p && Number(p.cost) ? peso(p.cost) : "–"}</span><span class="ei-box">${p ? peso(p.price) : "–"}</span>`;
+const editItemRow = (i = {}) => `<div class="ei-row" ${i.from ? `data-from="${esc(i.from)}"` : ""}><input class="ei-name" autocomplete="off" data-pid="${esc(i.productId || "")}" value="${esc(i.name || "")}" placeholder="Search inventory…" aria-label="Item"><input class="ei-q num" type="number" min="0" step="1" value="${i.qty ?? 1}" aria-label="Qty"><input inputmode="decimal" class="money ei-p num" value="${moneyFmt(i.price ?? "")}" placeholder="Price" aria-label="Unit price"><div class="ei-ref">${eiRefHtml(eiProd(i.productId, i.name))}</div><button class="btn ghost sm" type="button" data-act="ei-rm" aria-label="Remove item">×</button></div>`;
 /* Edit items: pick from the inventory list (type + stock + committed shown) so the exact option is chosen (K, Dec 23, 2026). */
 function eiSuggest(inp) {
   const row = inp.closest(".ei-row"); if (!row) return;
@@ -7600,7 +7601,7 @@ function eiSuggest(inp) {
     return `<button type="button" data-eipick="${esc(p.id)}"><span>${esc(prodLabel(p))}${p.ptype ? ` <b class="sug-t">${esc(p.ptype)}</b>` : ""}${pre ? ` <b class="sug-t">Pre-order${p.eta ? " · " + esc(p.eta) : ""}</b>` : ""}</span><small>Stock <b>${n}</b> · Committed <b>${c || 0}</b> · Cost <b>${Number(p.cost) ? peso(p.cost) : "–"}</b> · SRP <b>${peso(p.price)}</b></small></button>`; }).join("") : `<div class="none">No inventory item matches.</div>`;
   box.hidden = false;
 }
-document.addEventListener("input", e => { const el = e.target; if (el && el.classList && el.classList.contains("ei-name")) { el.dataset.pid = ""; const rf = el.closest(".ei-row").querySelector(".ei-ref"); if (rf) rf.innerHTML = ""; eiSuggest(el); } });
+document.addEventListener("input", e => { const el = e.target; if (el && el.classList && el.classList.contains("ei-name")) { el.dataset.pid = ""; const rf = el.closest(".ei-row").querySelector(".ei-ref"); if (rf) rf.innerHTML = eiRefHtml(null); eiSuggest(el); } });
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-eipick]");
   if (b) { const p = S.products.find(x => x.id === b.dataset.eipick), row = b.closest(".ei-row"); if (p && row) { const inp = row.querySelector(".ei-name"); inp.value = prodLabel(p); inp.dataset.pid = p.id; const rf = row.querySelector(".ei-ref"); if (rf) rf.innerHTML = eiRefHtml(p); const pr = row.querySelector(".ei-p"); if (pr && !pr.value) pr.value = moneyFmt(Number(p.price) || ""); else if (pr) pr.value = moneyFmt(Number(p.price) || ""); row.querySelector(".ei-sug").hidden = true; eiTotal(); } return; }
@@ -7629,7 +7630,7 @@ function openItemsEdit(id) {
   openSheet(`
     <h3>Edit #${esc(o.num)}: items & prices</h3>
     <div style="font-size:12px;color:var(--muted)">Changes stay inside the Business OS. Shopify keeps its own copy.</div>
-    <div class="field"><label>Items <span style="font-weight:400;color:var(--muted)">(name · qty · unit price)</span></label><div id="ei-items" style="display:flex;flex-direction:column;gap:6px">${(o.items || []).map(editItemRow).join("") || editItemRow()}</div>
+    <div class="field"><label>Items</label><div class="ei-head"><span>Item</span><span>Qty</span><span>Price</span><span>Cost</span><span>SRP</span><span></span></div><div id="ei-items" style="display:flex;flex-direction:column;gap:6px">${(o.items || []).map(editItemRow).join("") || editItemRow()}</div>
       <button class="btn sm" type="button" data-act="ei-add" style="align-self:flex-start;margin-top:4px">+ Add item</button></div>
     <div class="row">
       <div class="field"><label for="ei-sf">Shipping fee (₱)</label><input inputmode="decimal" class="money" id="ei-sf" value="${moneyFmt(Number(o.shipFee) || "")}" placeholder="0"></div>
@@ -10474,9 +10475,9 @@ function payslipHTML(c, per) {
   #head-actions > .btn.primary { flex: 0 0 auto; margin-left: auto; font-size: 13px !important; padding: 6px 12px !important; }
 }
 
-.ei-row .ei-ref { grid-column: 1 / -1; font-size: 12px; color: var(--muted); display: flex; gap: 6px; margin: -2px 0 2px 2px; }
-.ei-row .ei-ref:empty { display: none; }
-.ei-row .ei-ref b { color: var(--ink, inherit); }
+.ei-row .ei-ref { display: contents; }
+.ei-box { font-size: 12.5px; padding: 8px 4px; border: 1px dashed var(--line); border-radius: 8px; text-align: center; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.ei-row .ei-sug { grid-column: 1 / -1; }
 </style></head><body><div class="page">
   <div class="hd"><div><h1>Regal Spritz PH</h1><div class="sub">Payslip</div></div><div class="per"><b>Pay period</b>${e(per.label)}</div></div>
   <div class="bd">
