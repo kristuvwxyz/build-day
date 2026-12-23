@@ -1,6 +1,6 @@
 <!--
   Regal Spritz PH: homepage redesign "wrapped gift" (K approved Dec 23, 2026).
-  Christmas look until Dec 29, 2026; New Year look (purple + gold) from Dec 30; the 2027 headline turns neutral on Jan 16, 2027.
+  Christmas look until Dec 29, 2026; from Dec 30 the big 2027 made of perfume photos (K picked B, Dec 24); from Jan 16, 2027 a plain purple top with no New Year words.
   Replaces the slider, New Pre-Orders arches, old collections row, 3-box row, icon trust strip and bottom video banner. If anything fails, the old homepage shows.
 -->
 <script>
@@ -12,8 +12,9 @@ var bdoOver=now>=day('2027-01-01');
 var T=now<day('2026-12-30')
  ?{h:'Gifts, ready<br>to go.',p:'On hand now. Ships within 24 hours.',b:'See what’s on hand',to:'Mom',fr:'me',g:'What’s your budget?',paper:'#8a1622',deep:'#123f30',rib:'#174d3a',ribL:'#26694f',ribD:'#0d3225'}
  :purple;
-if(T===purple)T.h=now<day('2027-01-16')?'Your 2027<br>scent is here.':'Your next<br>scent is here.';
-if(!document.getElementById('rs-hn-f')){var l=document.createElement('link');l.id='rs-hn-f';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Reenie+Beanie&display=swap';document.head.append(l)}
+var look=T!==purple?'gift':now<day('2027-01-16')?'ny':'plain';
+if(T===purple)T.h=look==='ny'?'Pick your scent<br>for the year.':'Your next<br>scent is here.';
+if(!document.getElementById('rs-hn-f')){var l=document.createElement('link');l.id='rs-hn-f';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+(look==='gift'?'Reenie+Beanie':'Jost:wght@700')+'&display=swap';document.head.append(l)}
 var IMG={
  her:'https://statics.pancake.vn/web-media-264/8e/93/bf/8e/3e1cd6b27e023031eadf1d33497111d0e186d58c72553d9b71e3b1a6-w:1200-h:1500-l:148785-t:image/jpeg.jpg',
  him:'https://statics.pancake.vn/web-media-264/80/e0/53/0a/71bb1d561ffbfcc42dcf332af3b1828cde97d781c898876e02e56663-w:1200-h:1500-l:140065-t:image/jpeg.jpg',
@@ -29,7 +30,10 @@ open=P.filter(function(p){return p.kind==='onhand'&&!p.soldOut&&p.max!==0&&p.pri
 beauty=open.filter(function(p){return p.cat==='beauty'&&/lip|blush|rouge/i.test(p.name)})[0]||P.filter(function(p){return p.cat==='beauty'&&p.imgs&&p.imgs[0]})[0]}
 function el(c,h){var d=document.createElement('section');d.className='rs-hn '+c;d.innerHTML=h;return d}
 function build(){
-var hero=el('hx-hero','<div class="in"><i class="rv"></i><i class="rh"></i><a class="ph" href="#/shop?cat=her"><img src="'+IMG.her+'" alt="Perfumes for her"></a><div class="tag" aria-hidden="true"><span>To: '+T.to+'</span><span>From: '+T.fr+'</span></div><div class="tx"><h1>'+T.h+'</h1><p>'+T.p+'</p><a class="go" href="#/shop?avail=on">'+T.b+'</a></div></div>');
+var tx='<div class="tx"><h1>'+T.h+'</h1><p>'+T.p+'</p><a class="go" href="#/shop?avail=on">'+T.b+'</a></div>';
+var hero=look==='ny'?el('hx-hero hx-ny','<div class="in"><div class="yr">'+[['2','her','For Her'],['0','him','For Him'],['2','unisex','Unisex'],['7','arabian','Middle Eastern']].map(function(d,i){return '<a class="d'+i+'" href="#/shop?cat='+d[1]+'" aria-label="'+d[2]+'" style="background-image:url('+IMG[d[1]]+')">'+d[0]+'</a>'}).join('')+'</div>'+tx+'</div>')
+ :look==='plain'?el('hx-hero hx-pl','<div class="in"><a class="ph" href="#/shop?cat=her"><img src="'+IMG.her+'" alt="Perfumes for her"></a>'+tx+'</div>')
+ :el('hx-hero','<div class="in"><i class="rv"></i><i class="rh"></i><a class="ph" href="#/shop?cat=her"><img src="'+IMG.her+'" alt="Perfumes for her"></a><div class="tag" aria-hidden="true"><span>To: '+T.to+'</span><span>From: '+T.fr+'</span></div><div class="tx"><h1>'+T.h+'</h1><p>'+T.p+'</p><a class="go" href="#/shop?avail=on">'+T.b+'</a></div></div>');
 var gifts=el('hx-gifts','<h2>'+T.g+'</h2><div class="tabs" role="tablist">'+TIERS.map(function(t,i){return '<button role="tab" aria-selected="'+(i===1)+'" data-i="'+i+'">'+t[0]+'</button>'}).join('')+'</div><div class="grid">'+cards(1)+'</div>');
 gifts.addEventListener('click',function(e){var b=e.target.closest('[data-i]');if(!b)return;[].forEach.call(gifts.querySelectorAll('[data-i]'),function(x){x.setAttribute('aria-selected',x===b)});gifts.querySelector('.grid').innerHTML=cards(+b.dataset.i)});
 var C=[['For Her','#/shop?cat=her',IMG.her],['For Him','#/shop?cat=him',IMG.him],['Unisex','#/shop?cat=unisex',IMG.unisex],['Middle Eastern','#/shop?cat=arabian',IMG.arabian],['Beauty','#/shop?cat=beauty',beauty&&beauty.imgs[0]]];
@@ -122,6 +126,28 @@ html.rs-home main#app .hs-head h2{font-size:26px!important;color:#1d1a20!importa
 .hx-cols .cg{grid-template-columns:1.4fr 1fr 1fr}
 .hx-cols a,.hx-cols .c3,.hx-cols .c4{height:270px}.hx-cols .c0{height:544px}
 .hx-bdo a{max-width:1212px;margin:auto;padding:26px 16px}
+}
+`;
+if(look!=='gift')css+=`
+.rs-hn.hx-ny{background:#321038}
+.hx-ny .in{padding:6px 12px 28px}
+.hx-ny .yr{display:grid;grid-template-columns:1fr 1fr}
+.hx-ny .yr a{display:block;text-align:center;font:700 min(74vw,420px)/.79 Jost,sans-serif;letter-spacing:-.02em;color:transparent!important;-webkit-text-fill-color:transparent;-webkit-background-clip:text!important;background-clip:text!important;background-repeat:no-repeat;background-size:104%;background-position:50% 74%;text-decoration:none}
+.hx-ny .yr .d0{background-size:120%;background-position:62% 78%}
+.hx-ny .tx{padding:18px 4px 0}
+.hx-ny .go{color:#321038}
+.hx-ny p,.hx-pl p{max-width:none}
+.hx-pl .in{padding:0 0 28px}
+.hx-pl .ph{width:100%;box-shadow:none}.hx-pl .ph img{aspect-ratio:1;object-fit:cover;object-position:50% 72%}
+.hx-pl .tx{padding:24px 16px 0}
+@media(min-width:900px){
+.hx-ny .in{height:auto;padding:26px 16px 40px;max-width:1212px}
+.hx-ny .yr{grid-template-columns:repeat(4,1fr)}
+.hx-ny .yr a{font-size:min(35vw,440px)}
+.hx-ny .tx{position:static;display:grid;grid-template-columns:1fr auto;align-items:end;gap:6px 40px;padding:20px 0 0}
+.hx-ny h1{font-size:48px;grid-row:span 2}.hx-ny p{position:static;font-size:17px;margin:0}.hx-ny .go{position:static;justify-self:start}
+.hx-pl .in{height:520px;padding:0}.hx-pl .ph{left:0;top:0;width:560px}.hx-pl .ph img{height:520px}
+.hx-pl .tx{padding:0;top:150px}.hx-pl p,.hx-pl .go{position:static}.hx-pl p{margin:16px 0 24px}
 }
 `;
 if(bdoOver)css+='a[href="#/bdo-installment"]{display:none!important}';
