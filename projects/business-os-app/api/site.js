@@ -7,6 +7,13 @@ import { cleanRef, payKey } from "./order-pay.js";
 const DEFAULT_URL = "https://script.google.com/macros/s/AKfycbz7R17lKloaq_VaFMK-nDge-9AUXNFmNgaH7WZr2gWJjxRLMn1hEa6HubmeaDbaPzdU4g/exec";
 const STATUSES = new Set(["Placed", "Confirmed", "Packed", "Shipped", "Delivered", "Cancelled", "Refunded"]);
 
+// Speed (K, Dec 23, 2026: dashboard slow for the team). In memory only, never stored anywhere else:
+//  - signed-in team members are remembered for 60 s (saves two database calls on every request),
+//  - the website order list is shared for 10 s between devices (every device asked Apps Script separately, which is slow),
+//    and dropped the moment anyone changes something through this route.
+const AUTH_OK = new Map(), LIST_MEMO = { key: "", at: 0, json: null, flight: null }, AUTH_MS = 60e3, LIST_MS = 10e3;
+let floorSent = 0;
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "POST only" });
@@ -37,9 +44,14 @@ export default async function handler(req, res) {
   if (!auth.startsWith("Bearer ")) return res.status(401).json({ ok: false, error: "Sign in again." });
   const head = { Authorization: auth, apikey: ANON, "Content-Type": "application/json" };
   // Both checks run at the same time (saves a round trip on every load).
-  const [who, mem] = await Promise.all([fetch(`${SB}/auth/v1/user`, { headers: head }), fetch(`${SB}/rest/v1/rpc/is_member`, { method: "POST", headers: head, body: "{}" })]);
-  if (!who.ok) return res.status(401).json({ ok: false, error: "Sign in again." });
-  if (!mem.ok || (await mem.json()) !== true) return res.status(403).json({ ok: false, error: "Only team members can see website orders." });
+  const tokKey = auth.slice(7, 60) + auth.slice(-40);
+  if (!(AUTH_OK.get(tokKey) > Date.now())) {
+    const [who, mem] = await Promise.all([fetch(`${SB}/auth/v1/user`, { headers: head }), fetch(`${SB}/rest/v1/rpc/is_member`, { method: "POST", headers: head, body: "{}" })]);
+    if (!who.ok) return res.status(401).json({ ok: false, error: "Sign in again." });
+    if (!mem.ok || (await mem.json()) !== true) return res.status(403).json({ ok: false, error: "Only team members can see website orders." });
+    if (AUTH_OK.size > 200) AUTH_OK.clear();
+    AUTH_OK.set(tokKey, Date.now() + AUTH_MS);
+  }
 
   // Staff creating an order in RS OS take the next number from the same counter.
   if (body.action === "nextOrderNumber") return nextNumber();
@@ -168,10 +180,20 @@ export default async function handler(req, res) {
   }
 
   // 3. Ask the website backend (Apps Script answers with a redirect, which fetch follows).
+  const isList = call.action === "opsOrders", memoKey = isList ? JSON.stringify(call) : "";
+  if (!isList) { LIST_MEMO.at = 0; LIST_MEMO.json = null; }   // anything else may change an order: next list is fresh
+  if (isList && LIST_MEMO.json && LIST_MEMO.key === memoKey && Date.now() - LIST_MEMO.at < LIST_MS) {
+    res.setHeader("Server-Timing", "memo;dur=0"); return res.status(200).json(LIST_MEMO.json);
+  }
+  if (isList && LIST_MEMO.flight && LIST_MEMO.key === memoKey) {   // another device is already asking: share its answer
+    const j = await LIST_MEMO.flight.catch(() => null); if (j) return res.status(200).json(j);
+  }
   try {
     const t0 = Date.now();
-    const r = await fetch(process.env.RS_BACKEND_URL || DEFAULT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(call), redirect: "follow" });
+    let done; if (isList) { LIST_MEMO.key = memoKey; LIST_MEMO.flight = new Promise(r => { done = r; }); }
+    const r = await fetch(process.env.RS_BACKEND_URL || DEFAULT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(call), redirect: "follow" }).catch(e => { if (done) { LIST_MEMO.flight = null; done(null); } throw e; });
     const j = await r.json().catch(() => null);
+    if (isList) { LIST_MEMO.flight = null; if (j && j.ok) { LIST_MEMO.json = j; LIST_MEMO.at = Date.now(); } done(j && j.ok ? j : null); }
     res.setHeader("Server-Timing", `backend;dur=${Date.now() - t0}`);
     if (j && call.action === "opsOrders") j.backendMs = Date.now() - t0;
     if (!j) return res.status(502).json({ ok: false, error: "The website backend didn't answer (" + r.status + ")." });
@@ -185,7 +207,7 @@ export default async function handler(req, res) {
     // Keep the shared counter above every website order number seen (covers numbers the website made on its own).
     if (call.action === "opsOrders" && j.ok && Array.isArray(j.orders)) {
       const max = j.orders.reduce((m, o) => { const x = /^RS(\d+)$/i.exec(String(o.ref || "")); return x ? Math.max(m, Number(x[1])) : m; }, 0);
-      if (max) await rpc("rs_counter_floor", { p_key: KEY, p_min: max }).catch(() => {});
+      if (max > floorSent) { floorSent = max; await rpc("rs_counter_floor", { p_key: KEY, p_min: max }).catch(() => { floorSent = 0; }); }
     }
     return res.status(200).json(j);
   } catch (e) {
