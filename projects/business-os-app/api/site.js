@@ -65,7 +65,8 @@ export default async function handler(req, res) {
     const ref = String(body.ref || "").trim();
     if (!/^[A-Za-z0-9#_-]{1,40}$/.test(ref)) return res.status(400).json({ ok: false, error: "Missing order number." });
     const me = await fetch(`${SB}/rest/v1/rpc/my_member`, { method: "POST", headers: head, body: "{}" }).then(r => r.ok ? r.json() : null).catch(() => null);
-    const user = await who.json().catch(() => ({}));
+    // Looked up here, not reused from the sign-in check above: that check is skipped while the sign-in is remembered.
+    const user = me ? {} : await fetch(`${SB}/auth/v1/user`, { headers: head }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
     call = { action: "opsUpdate", key: KEY, ref };
     // "by" makes the backend add " | Updated in RS OS by <name>" to the order note each time (a huge note, K Dec 23, 2026), so it is only sent for a cancellation decision, which records who decided.
     if (body.cancel === "Approved" || body.cancel === "Declined") call.by = String((me && (me.nickname || me.name)) || user.email || "RS OS").slice(0, 60);
