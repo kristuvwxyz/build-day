@@ -90,7 +90,7 @@ def build():
   Content-Type: application/javascript; charset=utf-8
 /site-addons.js
   Access-Control-Allow-Origin: *
-  Cache-Control: public, max-age=300
+  Cache-Control: no-cache
   Content-Type: application/javascript; charset=utf-8
 /sw.js
   Cache-Control: no-cache
