@@ -1,0 +1,64 @@
+<!-- Regal Spritz PH: checkout polish (2026-12-23). Email required, shorter form on phones, total bar, no sale bar at checkout. Never submits the order. -->
+<style>
+body.rs-co .rs-clrbar{display:none!important}
+.rs-em-note{display:block;margin-top:6px;font-size:13px;line-height:1.4;color:#6b6275}
+.rs-due{display:none}
+@media (max-width:860px){
+  .co-form .fields{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:12px 12px!important}
+  .co-form .fields>.field{grid-column:1/-1;margin:0!important;min-width:0}
+  .co-form .fields>.field.rs-half{grid-column:auto}
+  .co-form .fields>.field label{letter-spacing:.08em!important;white-space:nowrap}
+  .co-form .panel{padding-top:20px!important;padding-bottom:20px!important}
+  .co-form .opt{padding-top:14px!important;padding-bottom:14px!important}
+  .co-form .opt b{font-size:19px!important;line-height:1.25!important}
+  .co-form .opt span{line-height:1.45!important}
+  body.rs-co .rs-due.on{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#fffefb;border-top:1px solid #e3d5b4;box-shadow:0 -6px 20px rgba(42,26,74,.08)}
+  .rs-due small{display:block;font-size:12px;color:#6b6275}
+  .rs-due b{font-size:20px;font-weight:500;color:#2a1a4a}
+  .rs-due button{min-height:46px;padding:0 20px;border:0;background:#46245f;color:#fff;font:500 13px Jost,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+}
+</style>
+<script>
+(function(){
+  var bar,q=false;
+  function placeBtn(){return [].slice.call(document.querySelectorAll('main#app button')).filter(function(b){return /^\s*Place order/i.test(b.textContent)})[0]}
+  function put(el,t){if(el.textContent!==t)el.textContent=t}
+  function run(){
+    q=false;
+    var f=document.querySelector('form.co-form'),on=!!f&&/^#\/checkout/.test(location.hash);
+    document.body.classList.toggle('rs-co',on);
+    if(!on){if(bar)bar.classList.remove('on');return}
+    var em=f.elements.email;
+    if(em&&!em.required){
+      em.required=true;em.placeholder='name@email.com';
+      var l=em.closest('.field').querySelector('label');if(l)l.textContent='Email';
+      var n=document.createElement('small');n.className='rs-em-note';n.textContent='Your receipt and tracking updates go here.';em.closest('.field').appendChild(n);
+      ['first','last','brgy','zip'].forEach(function(k){var i=f.elements[k];if(i)i.closest('.field').classList.add('rs-half')});
+      var z=f.elements.zip;if(z){var zl=z.closest('.field').querySelector('label');if(zl)zl.textContent='ZIP (optional)'}
+    }
+    var o=f.elements.brgy&&f.elements.brgy.options&&f.elements.brgy.options[0];if(o&&o.textContent==='Select barangay')o.textContent='Select';
+    var b=placeBtn();
+    if(!bar){
+      bar=document.createElement('div');bar.className='rs-due';bar.innerHTML='<div><small></small><b></b></div><button type="button">Review Order</button>';
+      bar.querySelector('button').addEventListener('click',function(){var p=placeBtn(),r=document.querySelector('main#app .receipt')||p;if(r)r.scrollIntoView({behavior:'smooth',block:'start'})});
+      document.body.appendChild(bar);
+    }
+    var amt=b&&(/₱[\d,]+/.exec(b.textContent)||[])[0];
+    if(!amt){bar.classList.remove('on');return}
+    var c=f.elements.city,jt=f.querySelector('.opt.on[data-ship="jt"]');
+    put(bar.querySelector('small'),jt&&c&&!c.value?'Due today, before shipping':'Due today');
+    put(bar.querySelector('b'),amt);
+    var rc=document.querySelector('main#app .receipt')||b,a=document.activeElement;
+    var typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&f.contains(a);
+    bar.classList.toggle('on',rc.getBoundingClientRect().top>innerHeight-120&&!typing);
+  }
+  function soon(){if(!q){q=true;setTimeout(run,120)}}
+  function start(){
+    run();
+    new MutationObserver(soon).observe(document.querySelector('main#app')||document.body,{childList:true,subtree:true,characterData:true});
+    ['scroll','resize','hashchange'].forEach(function(e){addEventListener(e,soon,{passive:true})});
+    ['focusin','focusout','change'].forEach(function(e){document.addEventListener(e,soon)});
+  }
+  if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
+})();
+</script>
