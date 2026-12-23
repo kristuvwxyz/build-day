@@ -1070,6 +1070,17 @@ body.no-orders .gs { display: none !important; }
 @media (min-width: 721px) { .wclock.idle { display: none; } }
 .wclock.idle { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 10%, var(--surface)); }
 .oactions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+/* Order sheet layout (K, Dec 23, 2026: "crowded, buttons all over the place", make it like Shopify): tidy button grid, quiet cancel, sections as soft cards */
+.sheet .oactions:not(.oassign-row) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sheet .oactions > .btn.sm { justify-content: center; text-align: center; padding: 9px 10px; font-weight: 600; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; white-space: nowrap; min-width: 0; }
+.sheet .oactions > .btn.sm:hover { background: var(--surface-2); }
+.sheet .oactions > span[style*="flex:1"] { display: none; }
+.sheet .oactions > .cancel-btn { grid-column: 1 / -1; background: transparent; color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); font-weight: 600; }
+.sheet .oactions > .cancel-btn:hover { background: color-mix(in srgb, var(--bad) 8%, var(--surface)); }
+.sheet .oactions[style*="font-size:13px"] { display: flex; }
+.sheet .costs { border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px; background: var(--surface); }
+.sheet .costs .li { padding: 8px 0; }
+
 .sheet-back { align-self: flex-start; margin-bottom: -4px; }
 .gs .gs-in { width: 100%; border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 9px 10px 9px 32px; font-size: 14px; }
 .gs .gs-ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; border: 2px solid var(--muted); border-radius: 50%; pointer-events: none; }
@@ -7233,7 +7244,7 @@ function openOrderDetails(id) {
     ${o.editedItemsAt ? `<div style="font-size:12px;color:var(--muted)">Items/prices edited internally ${relTime(o.editedItemsAt)}${o.editedBy ? " by " + esc(o.editedBy) : ""}. Not changed in Shopify.</div>` : ""}
     ${cp || cf ? `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)">Status: <span class="badge ${pay(o.payment).cls || ""}">${esc(pay(o.payment).name)}</span><span class="badge ${ful(o.fulfillment).cls || ""}">${esc(ful(o.fulfillment).name)}</span> · change these in the Orders table.</div>` : ""}
     ${all ? `${(o.tags || []).filter(x => normTag(x) !== "DISPUTE").length ? `<div class="notebox"><div><div class="olog-h">Old tags (kept as a note)</div><div>🏷 ${esc(o.tags.filter(x => normTag(x) !== "DISPUTE").join(" · "))}</div></div></div>` : ""}<div><button class="btn sm${isDispute(o) ? "" : " ghost"}" type="button" data-act="dispute-toggle" data-id="${o.id}">${isDispute(o) ? "✓ Dispute resolved" : "⚠️ Mark as dispute"}</button></div>
-    <div style="font-size:12px;color:var(--muted)">${o.noStock ? "Imported orders don't change inventory." : "Setting payment to Refunded or Voided puts the items back in stock."} Cancel order moves it to Cancelled orders.</div>` : ""}
+    <details style="font-size:12px;color:var(--muted)"><summary style="cursor:pointer">About refunds and cancelling</summary><div style="margin-top:4px">${o.noStock ? "Imported orders don't change inventory." : "Setting payment to Refunded or Voided puts the items back in stock."} Cancel order moves it to Cancelled orders.</div></details>` : ""}
     ${cs ? `<div class="field"><label for="d-track">Tracking # (waybill) · ${esc(COURIER_LABEL[courierOf(o)] || "")}</label><input id="d-track" value="${esc(o.tracking || "")}" autocomplete="off"></div>${o.tracking ? `<div style="font-size:12.5px">🚚 ${esc(COURIER_LABEL[courierOf(o)])} ${esc(o.tracking)}</div>` : ""}` : ""}
     <div id="sheet-err" class="confirm" hidden></div>
     <div class="sheet-foot"><button class="btn" type="button" data-act="close">${editable ? "Cancel" : "Close"}</button>${editable ? `<button class="btn primary" type="submit">Save changes</button>` : ""}</div>
