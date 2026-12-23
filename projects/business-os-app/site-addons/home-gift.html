@@ -1,7 +1,7 @@
 <!--
   Regal Spritz PH: homepage redesign "wrapped gift" (K approved Dec 23, 2026).
   Christmas look until Dec 29, 2026; New Year look (purple + gold) from Dec 30; the 2027 headline turns neutral on Jan 16, 2027.
-  Replaces the slider, New Pre-Orders arches, old collections row, 3-box row and icon trust strip. If anything fails, the old homepage shows.
+  Replaces the slider, New Pre-Orders arches, old collections row, 3-box row, icon trust strip and bottom video banner. If anything fails, the old homepage shows.
 -->
 <script>
 (function(){
@@ -40,7 +40,7 @@ app.append(hero,gifts,cols,po,bdo);
 function arrange(){
 var q=function(c){return app.querySelector(c)};
 var by=function(re){return [].filter.call(app.querySelectorAll('section'),function(s){return re.test((s.querySelector('h2')||{}).textContent||'')&&!s.classList.contains('rs-hn')})[0]};
-[q('.hx-hero'),q('.hx-gifts:not(.hx-po)'),q('.hx-cols'),by(/Best Sellers/),by(/New Arrivals/),q('.hx-po'),q('.hx-bdo'),by(/Clearance/),by(/Second Reign/),by(/Loved by/),by(/In Their/),q('.film')].forEach(function(s,i){if(s&&s.style.order!=i+1)s.style.order=i+1});
+[q('.hx-hero'),q('.hx-gifts:not(.hx-po)'),q('.hx-cols'),by(/Best Sellers/),by(/New Arrivals/),q('.hx-po'),q('.hx-bdo'),by(/Clearance/),by(/Second Reign/),by(/Loved by/),by(/In Their/)].forEach(function(s,i){if(s&&s.style.order!=i+1)s.style.order=i+1});
 }
 var A=T.paper,G=T.deep,K='#fff';
 var tile='url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="84" height="84"><g fill="none" stroke="#fff" stroke-opacity=".13"><path d="M42 0L84 42L42 84L0 42Z"/></g><g fill="#fff" fill-opacity=".15" font-family="Georgia,serif" font-size="15" text-anchor="middle"><text x="42" y="47">RS</text><text x="0" y="5">RS</text><text x="84" y="5">RS</text><text x="0" y="89">RS</text><text x="84" y="89">RS</text></g></svg>')+'")';
@@ -48,7 +48,7 @@ var band=function(d){return 'linear-gradient('+d+T.ribD+','+T.ribL+' 14%,'+T.rib
 var css=`
 html.rs-home main#app{display:flex!important;flex-direction:column}
 html.rs-home main#app>*{min-width:0;order:50}
-.hs-trio,.ft-trust,html.rs-home main#app>.npb,html.rs-home main#app .hero-min{display:none!important}
+.hs-trio,.ft-trust,html.rs-home main#app>.npb,html.rs-home main#app .hero-min,html.rs-home main#app>.film{display:none!important}
 html.rs-home main#app section:has(.courts){display:none!important}
 .rs-hn,.rs-hn *{box-sizing:border-box}
 .rs-hn h1,.rs-hn h2,.rs-hn p{margin:0;color:inherit!important}
