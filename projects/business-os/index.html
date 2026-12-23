@@ -517,6 +517,7 @@ summary.yr span { font-size: 13px; color: var(--muted); }
 .kpis span { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .kpis .hot b { color: var(--bad); }
 .kpis .att { grid-column: span 2; }
+.sug-t { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 11px; font-weight: 700; letter-spacing: .02em; color: var(--ink, inherit); vertical-align: 1px; }
 .live-pill { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
 .live-pill b { font-family: inherit; font-size: 13px; font-weight: 700; color: var(--ink, inherit); }
 .live-pill:hover { background: var(--surface-2); }
@@ -5800,10 +5801,10 @@ function itemSearch(inp) {
   box.querySelector(".it-p").value = "";
   if (!q) { list.hidden = true; return; }
   const words = (inp.value || "").toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = S.products.filter(p => p.status !== "draft").map(p => [p, (prodLabel(p) + " " + (p.sku || "")).toLowerCase()]).filter(([, t]) => words.every(w => t.includes(w)))
+  const hits = S.products.filter(p => p.status !== "draft").map(p => [p, (prodLabel(p) + " " + (p.ptype || "") + " " + (p.sku || "")).toLowerCase()]).filter(([, t]) => words.every(w => t.includes(w)))
     .sort((a, b) => ((Number(b[0].stock) || 0) > 0) - ((Number(a[0].stock) || 0) > 0) || prodLabel(a[0]).localeCompare(prodLabel(b[0]))).slice(0, 40);
   list.innerHTML = hits.length ? hits.map(([p], k) => { const n = Number(p.stock) || 0, pre = p.kind === "preorder";
-    return `<button type="button" data-pick="${p.id}" class="${k ? "" : "on"}${!pre && n <= 0 ? " out" : ""}"><span>${esc(prodLabel(p))}</span><small>${pre ? "Pre-order" : n + " left"} · ${peso(p.price)}</small></button>`; }).join("") : `<div class="none">No product matches “${esc(inp.value)}”.</div>`;
+    return `<button type="button" data-pick="${p.id}" class="${k ? "" : "on"}${!pre && n <= 0 ? " out" : ""}"><span>${esc(prodLabel(p))}${p.ptype ? ` <b class="sug-t">${esc(p.ptype)}</b>` : ""}${p.kind === "preorder" && p.eta ? ` <b class="sug-t">ETA ${esc(p.eta)}</b>` : ""}</span><small>${pre ? "Pre-order" : n + " left"} · ${peso(p.price)}</small></button>`; }).join("") : `<div class="none">No product matches “${esc(inp.value)}”.</div>`;
   list.hidden = false;
 }
 // Customer name: matching past customers (name, phone, email) appear as you type; picking one fills name and phone.
