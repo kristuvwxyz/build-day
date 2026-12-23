@@ -1803,6 +1803,9 @@ async function updateOrderCore(o, ch) {
 }
 
 function writeErr(e) { try { console.warn("writeErr", e && (e.stack || e.message || e)); } catch (x) {}
+  if (e && e.code === "websave") {   // a website order change that didn't go through: put the old value back on screen and keep the warning up longer
+    document.querySelectorAll('[data-act="web-save"]').forEach(b => { b.disabled = false; b.textContent = "Save status"; });
+    render(); toast(e.message); clearTimeout(toastT); toastT = setTimeout(() => $("#toast").hidden = true, 10000); return; }
   if (e && e.code === "viewas") { toast("Preview only: you're viewing as a team member, so nothing was saved."); return; }
   if (e && e.code === "invalid_argument") { S.readOnly = true; toast("You have view-only access. Ask the owner for Contributor access to make changes."); render(); }
   else if (e && e.code === "quota_exceeded") toast("Storage is full. Delete old records to add new ones.");
@@ -3446,6 +3449,7 @@ function webAsOrders() {
 // RS OS Fulfillment status is the one the team edits; the customer's profile on regalspritz.com shows this status for it.
 const WEB_STATUS_OF = { to_confirm: "Placed", fwd: "Confirmed", billed: "Confirmed", dp: "Confirmed", to_bill: "Confirmed", in_transit: "Confirmed", arrived: "Confirmed", arrived_hold: "Confirmed", on_hold: "Confirmed",
   sorted: "Packed", unfulfilled: "Packed", ready_pickup: "Packed", fulfilled: "Shipped", delivered: "Shipped", cancelled: "Cancelled" };
+const webSaveErr = (o, why) => Object.assign(new Error(`⚠️ #${o.ref} was NOT saved: ${String(why).replace(/\.$/, "")}. Please try again.`), { code: "websave" });
 async function webOrderUpdate(o, ch) {
   const src = S.web.orders.find(x => x.ref === o.ref); if (!src) return;
   const site = {}, keep = {}, msgs = [];
@@ -3466,9 +3470,10 @@ async function webOrderUpdate(o, ch) {
   if ("tags" in ch) { keep.tags = stripStage(ch.tags || []); msgs.push("tags updated"); }
   if (!msgs.length) return;
   if (Object.keys(site).length) {
-    if (!S.site) { toast("Website orders can only be changed in the RS App."); return; }
+    // Throws when the website didn't take it, so no caller goes on to say "saved" (K, Dec 23, 2026). writeErr shows the message.
+    if (!S.site) throw webSaveErr(o, "website orders can only be changed in the RS App");
     const r = await S.site.update(o.ref, site).catch(e => ({ ok: false, error: e && e.message }));
-    if (!r || !r.ok) { toast("Website: " + ((r && r.error) || "couldn't save.")); render(); return; }
+    if (!r || !r.ok) throw webSaveErr(o, (r && r.error) || "the website didn't answer");
     const i = S.web.orders.findIndex(x => x.ref === o.ref); if (i >= 0 && r.order) S.web.orders[i] = r.order;
   }
   const id = String(o.ref).replace(/[^A-Za-z0-9_-]/g, "_"), cur = S.webmeta.find(d => d.id === id) || {};
