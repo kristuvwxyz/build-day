@@ -3425,7 +3425,8 @@ async function webStatusSync() {
   if (!S.site || webStatusBusy || S.readOnly || !canFul() || !S.web.loaded || !S.loaded.webmeta) return;
   const todo = webAsOrders().filter(r => { const src = S.web.orders.find(x => x.ref === r.ref), want = WEB_STATUS_OF[r.fulfillment];
     const m = S.webmeta.find(d => d.id === webMetaId(r.ref));
-    return src && want && m && m.fulfillment && want !== src.status && !/^(completed|shipped|delivered|cancelled)$/i.test(src.status || "") && !/cancel/i.test(src.status || ""); }).slice(0, 10);
+    // Two website orders with the same number (RS10410) made this push every few seconds and kept clearing the Apps Script order cache (found Dec 23, 2026): skip numbers that appear twice.
+    return src && S.web.orders.filter(x => x.ref === r.ref).length === 1 && want && m && m.fulfillment && want !== src.status && !/^(completed|shipped|delivered|cancelled)$/i.test(src.status || "") && !/cancel/i.test(src.status || ""); }).slice(0, 10);
   if (!todo.length) return;
   webStatusBusy = true;
   try { for (const r of todo) { const x = await S.site.update(r.ref, { status: WEB_STATUS_OF[r.fulfillment] }).catch(() => null); const i = S.web.orders.findIndex(o => o.ref === r.ref); if (x && x.ok && x.order && i >= 0) { S.web.orders[i] = x.order; S.web.dirty = true; } } }
