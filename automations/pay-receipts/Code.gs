@@ -14,6 +14,8 @@
 var SB_URL = 'https://juxtihdvwlyqusdtdokq.supabase.co';
 var QUERY = 'in:inbox has:attachment newer_than:3d -from:me';
 var LABEL = 'RS Receipt';
+// Not buyers: our own replies (Gmail search works per thread, so -from:me is not enough), GCash statements, Airwallex news.
+var SKIP = /^regalspritz2024@gmail\.com$|^noreply-transhistory@gcash\.com$|[@.]airwallex\.com$/;
 var MIN_BYTES = 10 * 1024, MAX_BYTES = 6 * 1024 * 1024;
 
 function setup() {
@@ -35,6 +37,7 @@ function checkReceipts() {
       var mid = m.getId();
       if (done[mid]) return;
       var from = m.getFrom(), em = (from.match(/<([^>]+)>/) || [null, from])[1].trim().toLowerCase();
+      if (SKIP.test(em)) { done[mid] = Date.now(); return; }
       var name = from.replace(/<[^>]+>/, '').replace(/"/g, '').trim();
       var subj = m.getSubject() || '', body = m.getPlainBody() || '';
       var refs = [], re = /RS\s*-?#?\s*(\d{4,6})/gi, x, txt = subj + '\n' + body.slice(0, 5000);
