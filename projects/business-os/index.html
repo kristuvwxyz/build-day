@@ -7586,7 +7586,9 @@ async function restockDecide(id, yes) {
   } catch (e) { toast("Couldn't update stock: " + ((e && e.message) || "try again")); }
 }
 /* ---------- internal order edit: items, prices, discount ---------- */
-const editItemRow = (i = {}) => `<div class="ei-row" ${i.from ? `data-from="${esc(i.from)}"` : ""}><input class="ei-name" autocomplete="off" data-pid="${esc(i.productId || "")}" value="${esc(i.name || "")}" placeholder="Search inventory…" aria-label="Item"><input class="ei-q num" type="number" min="0" step="1" value="${i.qty ?? 1}" aria-label="Qty"><input inputmode="decimal" class="money ei-p num" value="${moneyFmt(i.price ?? "")}" placeholder="Price" aria-label="Unit price"><button class="btn ghost sm" type="button" data-act="ei-rm" aria-label="Remove item">×</button></div>`;
+const eiProd = (pid, name) => (pid && S.products.find(x => x.id === pid)) || (name && S.products.find(x => prodLabel(x).toLowerCase() === String(name).trim().toLowerCase())) || null;
+const eiRefHtml = p => p ? `Cost <b>${Number(p.cost) ? peso(p.cost) : "–"}</b> · SRP <b>${peso(p.price)}</b>` : "";
+const editItemRow = (i = {}) => `<div class="ei-row" ${i.from ? `data-from="${esc(i.from)}"` : ""}><input class="ei-name" autocomplete="off" data-pid="${esc(i.productId || "")}" value="${esc(i.name || "")}" placeholder="Search inventory…" aria-label="Item"><input class="ei-q num" type="number" min="0" step="1" value="${i.qty ?? 1}" aria-label="Qty"><input inputmode="decimal" class="money ei-p num" value="${moneyFmt(i.price ?? "")}" placeholder="Price" aria-label="Unit price"><button class="btn ghost sm" type="button" data-act="ei-rm" aria-label="Remove item">×</button><div class="ei-ref">${eiRefHtml(eiProd(i.productId, i.name))}</div></div>`;
 /* Edit items: pick from the inventory list (type + stock + committed shown) so the exact option is chosen (K, Dec 23, 2026). */
 function eiSuggest(inp) {
   const row = inp.closest(".ei-row"); if (!row) return;
@@ -7596,13 +7598,13 @@ function eiSuggest(inp) {
   const hits = S.products.filter(p => p.status !== "draft").map(p => [p, (prodLabel(p) + " " + (p.ptype || "") + " " + (p.sku || "")).toLowerCase()]).filter(([, t]) => words.every(w => t.includes(w)))
     .sort((a, b) => ((Number(b[0].stock) || 0) > 0) - ((Number(a[0].stock) || 0) > 0) || prodLabel(a[0]).localeCompare(prodLabel(b[0]))).slice(0, 30);
   box.innerHTML = hits.length ? hits.map(([p]) => { const n = Number(p.stock) || 0, c = committedOf(p), pre = p.kind === "preorder";
-    return `<button type="button" data-eipick="${esc(p.id)}"><span>${esc(prodLabel(p))}${p.ptype ? ` <b class="sug-t">${esc(p.ptype)}</b>` : ""}${pre ? ` <b class="sug-t">Pre-order${p.eta ? " · " + esc(p.eta) : ""}</b>` : ""}</span><small>Stock <b>${n}</b> · Committed <b>${c || 0}</b> · ${peso(p.price)}</small></button>`; }).join("") : `<div class="none">No inventory item matches.</div>`;
+    return `<button type="button" data-eipick="${esc(p.id)}"><span>${esc(prodLabel(p))}${p.ptype ? ` <b class="sug-t">${esc(p.ptype)}</b>` : ""}${pre ? ` <b class="sug-t">Pre-order${p.eta ? " · " + esc(p.eta) : ""}</b>` : ""}</span><small>Stock <b>${n}</b> · Committed <b>${c || 0}</b> · Cost <b>${Number(p.cost) ? peso(p.cost) : "–"}</b> · SRP <b>${peso(p.price)}</b></small></button>`; }).join("") : `<div class="none">No inventory item matches.</div>`;
   box.hidden = false;
 }
-document.addEventListener("input", e => { const el = e.target; if (el && el.classList && el.classList.contains("ei-name")) { el.dataset.pid = ""; eiSuggest(el); } });
+document.addEventListener("input", e => { const el = e.target; if (el && el.classList && el.classList.contains("ei-name")) { el.dataset.pid = ""; const rf = el.closest(".ei-row").querySelector(".ei-ref"); if (rf) rf.innerHTML = ""; eiSuggest(el); } });
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-eipick]");
-  if (b) { const p = S.products.find(x => x.id === b.dataset.eipick), row = b.closest(".ei-row"); if (p && row) { const inp = row.querySelector(".ei-name"); inp.value = prodLabel(p); inp.dataset.pid = p.id; const pr = row.querySelector(".ei-p"); if (pr && !pr.value) pr.value = moneyFmt(Number(p.price) || ""); else if (pr) pr.value = moneyFmt(Number(p.price) || ""); row.querySelector(".ei-sug").hidden = true; eiTotal(); } return; }
+  if (b) { const p = S.products.find(x => x.id === b.dataset.eipick), row = b.closest(".ei-row"); if (p && row) { const inp = row.querySelector(".ei-name"); inp.value = prodLabel(p); inp.dataset.pid = p.id; const rf = row.querySelector(".ei-ref"); if (rf) rf.innerHTML = eiRefHtml(p); const pr = row.querySelector(".ei-p"); if (pr && !pr.value) pr.value = moneyFmt(Number(p.price) || ""); else if (pr) pr.value = moneyFmt(Number(p.price) || ""); row.querySelector(".ei-sug").hidden = true; eiTotal(); } return; }
   if (!(e.target.closest && e.target.closest(".ei-row"))) document.querySelectorAll(".ei-sug").forEach(x => x.hidden = true);
 });
 function eiRead() {
@@ -10472,6 +10474,10 @@ function payslipHTML(c, per) {
   #head-actions > .btn { flex: 0 0 auto; white-space: nowrap; padding: 4px 9px !important; font-size: 12px !important; min-height: 0 !important; line-height: 1.3; }
   #head-actions > .btn.primary { flex: 0 0 auto; margin-left: auto; font-size: 13px !important; padding: 6px 12px !important; }
 }
+
+.ei-row .ei-ref { grid-column: 1 / -1; font-size: 12px; color: var(--muted); display: flex; gap: 6px; margin: -2px 0 2px 2px; }
+.ei-row .ei-ref:empty { display: none; }
+.ei-row .ei-ref b { color: var(--ink, inherit); }
 </style></head><body><div class="page">
   <div class="hd"><div><h1>Regal Spritz PH</h1><div class="sub">Payslip</div></div><div class="per"><b>Pay period</b>${e(per.label)}</div></div>
   <div class="bd">
