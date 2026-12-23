@@ -1,0 +1,65 @@
+<!-- Regal Spritz PH: shorter checkout (K, 2026-12-23: less wordy, Royal Receipt centered, Back to Cart on the left, tighter spacing).
+     Only swaps or hides known helper lines. If the site's own wording changes, that line simply shows as is. Never touches the order. -->
+<style>
+.checkout .co-head{padding-top:14px!important}
+.checkout .co-back{display:table!important;margin:0 auto 8px 0!important}
+.checkout .co-head .eyebrow,.checkout .rs-ct-off{display:none!important}
+.checkout .receipt-head{justify-content:center!important;text-align:center}
+.checkout .receipt-head small{display:none!important}
+.checkout .opt .pay-logos:empty{display:none!important}
+.checkout .seal-note{justify-content:center!important;align-items:center!important;margin-top:12px!important}
+.checkout .co-form .co-login{margin-top:10px}
+.checkout .rp-earn{justify-content:center!important;text-align:center;margin:12px 0!important}
+@media (max-width:860px){
+  .checkout .co-head h1{font-size:32px!important;line-height:1.15!important;margin:0 0 14px!important}
+  .co-form .panel h2{margin-bottom:12px!important}
+  .checkout .co-form .co-login{margin:0 0 14px!important}
+  .co-form .ship-opts{margin-top:16px!important}
+  .co-form .opt{padding-top:12px!important;padding-bottom:12px!important;row-gap:4px!important}
+  .checkout .receipt{align-self:stretch!important;width:100%!important}
+  .co-form .ship-opts .opt{position:relative}
+  .co-form .ship-opts .right{position:absolute;top:14px;right:16px;margin:0!important}
+  .co-form .pay-opts{margin-top:0!important}
+  .co-form .gift-note{margin-top:12px!important}
+}
+</style>
+<script>
+(function(){
+  // old line -> new line ('' = hide)
+  var T={
+    "Who's receiving the order, and where should we send it?":'',
+    'Secure online payment.':'',
+    'Your receipt and tracking updates go here.':'',
+    'Door to door, nationwide. Choose your city to see the fee.':'Nationwide. Choose your city for the fee.',
+    'Metro Manila & nearby. We’ll email or text you when it’s ready — you book the Lalamove or Grab rider and pay them directly.':'Metro Manila & nearby. We’ll message you when it’s ready, then you book and pay the rider.',
+    'Debit/credit card, GCash, Maya, QR Ph and more':'GCash, Maya, QR Ph or card',
+    'For BDO credit card holders only. 0% installment up to 12 months, or pay in full.':'BDO credit cards only. 0% up to 12 months, or pay in full.',
+    'Place your order now and we’ll send your Royal Receipt with payment options. Please pay within 24 hours.':'We’ll send your payment options. Pay within 24 hours, or the order is cancelled.',
+    "You'll pay on Maya's secure page.":'',
+    "For BDO credit card holders only. We'll email you a secure BDO payment link shortly. It will also appear in My Account, and you can pick your installment term there.":'We’ll email your BDO payment link. It’s also in My Account.',
+    'Pre-order items ship when they arrive; the second delivery has its own shipping fee.':'Pre-orders follow with a second shipping fee.',
+    'One parcel, sent when the pre-order arrives.':'One parcel, once the pre-order arrives.',
+    'Secure, encrypted payment':'',
+    'Every bottle is 100% authentic — money back if proven fake.':'100% authentic. Money back if proven fake.'
+  },q=false;
+  var SEL='.hint,.rs-em-note,.v-ship-note,.v-sd-note,.opt div>span,.pay-detail,.secure,.seal-note span';
+  function run(){
+    q=false;
+    var c=document.querySelector('main#app .checkout');if(!c)return;
+    [].forEach.call(c.querySelectorAll(SEL),function(e){
+      var t=e.textContent.replace(/\s+/g,' ').trim(),n=T[t];
+      if(e.matches('.pay-detail')&&/^No online payment now\. We’ll send your Royal Receipt .*within 24 hours, or the order is cancelled\.$/.test(t))n='';
+      if(e.matches('.v-ship-note')){var m=/^Door to door to (.+?)(?: · (?:Luzon|Visayas|Mindanao)?)?$/.exec(t);if(m)n='To '+m[1]}
+      if(n){e.textContent=n;e.classList.remove('rs-ct-off')}
+      else if(n==='')e.classList.add('rs-ct-off');
+      else if(t)e.classList.remove('rs-ct-off');
+    });
+    [].forEach.call(c.querySelectorAll('.ship-opts .right'),function(r){r.classList.toggle('rs-ct-off',/^(—|You book)$/.test(r.textContent.trim()))});
+    var em=c.querySelector('.rs-em-note'),el=em&&em.closest('.field').querySelector('label');if(el&&el.textContent==='Email')el.textContent='Email (for receipt and tracking)';
+    var l=c.querySelector('.co-login'),tag=l&&l.querySelector('.fc-tag');if(tag)tag.classList.toggle('rs-ct-off',/Ordered before\?/.test(l.textContent));
+  }
+  function soon(){if(!q){q=true;setTimeout(run,60)}}
+  function start(){run();new MutationObserver(soon).observe(document.querySelector('main#app')||document.body,{childList:true,subtree:true,characterData:true})}
+  if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
+})();
+</script>
