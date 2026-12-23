@@ -29,6 +29,14 @@ export default async function handler(req, res) {
   const products = docs.map(d => ({ ...(d.data || {}), id: d.id }));
   const list = webProducts(products);
   if (list.length < MIN_LISTINGS) return res.status(409).json({ ok: false, error: `Only ${list.length} listings; not sending (safety check).` });
+  // HK supplier pre-orders (K, Dec 23, 2026): the server can't see a listing's supplier, so keep the hk mark that RS OS
+  // (which knows the supplier) put on the list last time. Only pre-orders keep it.
+  try {
+    const prev = await fetch((process.env.RS_BACKEND_URL || DEFAULT_URL) + "?action=products.js", { redirect: "follow" }).then(r => r.ok ? r.text() : "");
+    const a = prev.indexOf("window.RS_PRODUCTS="), b = prev.indexOf(";Object.defineProperty(window");
+    if (a >= 0 && b > a) { const hk = new Set(JSON.parse(prev.slice(a + 19, b)).filter(p => p && p.hk).map(p => p.id));
+      for (let i = 0; i < list.length; i++) if (!list[i].hk && list[i].kind === "preorder" && hk.has(list[i].id)) list[i] = { ...list[i], hk: true }; }
+  } catch (e) { /* no previous list: send as is */ }
   const extra = webPhotoExtra(products, list);
   list[0] = { ...list[0], _photos: extra };
 

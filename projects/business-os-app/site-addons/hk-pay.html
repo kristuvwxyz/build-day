@@ -7,11 +7,7 @@
 </style>
 <script>
 (function () {
-  // HK ids: the product list flag (hk) plus the live list from /api/stock?hk=1 (works even if the product list is behind).
-  var live = {}, asked = 0;
-  var getLive = function () { if (asked) return; asked = 1;
-    fetch('https://os.regalspritz.com/api/stock?hk=1').then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok && j.ids) { j.ids.forEach(function (id) { live[id] = 1; }); fix(); } }).catch(function () { asked = 0; }); };
-  var hkIds = function () { getLive(); var P = window.RS_PRODUCTS || window.PRODUCTS || []; var s = {}; for (var k in live) s[k] = 1; P.forEach(function (p) { if (p && p.hk) s[p.id] = 1; }); return s; };
+  var hkIds = function () { var P = window.RS_PRODUCTS || window.PRODUCTS || []; var s = {}; P.forEach(function (p) { if (p && p.hk) s[p.id] = 1; }); return s; };
   var cartHasHk = function () {
     var bag; try { bag = JSON.parse(localStorage.getItem('rs-bag') || '[]'); } catch (e) { bag = []; }
     var s = hkIds(); return bag.some(function (l) { return l && !l.off && s[l.id]; });
