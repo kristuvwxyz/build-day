@@ -1382,6 +1382,14 @@ select.status:not([multiple]), select.lcell:not([multiple]) { background-positio
 @keyframes ssMist { 0% { opacity: 0; transform: translate(0, 6px) scale(.6); } 25% { opacity: .75; } 100% { opacity: 0; transform: translate(6px, -34px) scale(2.2); } }
 @keyframes ssIn { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ss-card, .ss-bottle, .ss-glow, .ss-mist { animation: none !important; } .ss-mist { display: none; } }
+
+.fab-order { display: none !important; }
+@media (max-width: 640px) {
+  body.v-orders .fab-order { display: flex !important; position: fixed; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 70; width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--brand); color: var(--brand-ink); font-size: 28px; line-height: 1; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(40,10,40,.35); padding: 0; }
+}
+.stockwatch .sw-l { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.stockwatch .sw-l b { font-size: 12px; color: var(--muted); flex: 1 1 100%; }
+.stockwatch .chip { cursor: pointer; border: 0; }
 </style>
 
 <div class="app">
@@ -1396,6 +1404,7 @@ select.status:not([multiple]), select.lcell:not([multiple]) { background-positio
       <button type="button" class="btn rf-btn" id="rf-btn" data-act="refresh" title="Refresh this page" aria-label="Refresh this page"><span>Refresh</span></button>
       <h1 id="view-title">Home</h1>
       <div id="nowclock" class="nowclock" aria-live="off" title="Date and time now (Manila)"></div>
+      <button type="button" id="new-order-fab" class="fab-order mobile-only" data-act="new-order" aria-label="Create order">＋</button>
       <button type="button" id="theme-fab" class="theme-fab mobile-only" data-act="toggle-theme" aria-label="Switch light or dark mode">🌙</button>
       <button type="button" id="wclock" class="wclock" data-act="tclock" hidden></button>
       <div class="actions" id="head-actions"></div>
@@ -2623,6 +2632,7 @@ function renderNav() {
   const item = (attrs, icon, label, current, extra = "", cls = "") => `<button type="button" class="${cls}" ${attrs} ${current ? 'aria-current="page"' : ""}>${svg(icon)}<span>${label}</span>${extra}</button>`;
   const inDept = S.view === "dept" || S.view === "depts";
   document.body.classList.toggle("no-orders", !canOrders() || gated());
+  document.body.classList.toggle("v-orders", S.view === "orders" && !S.readOnly && (canAll() || canPay()));
   if (gated()) { $("#nav").innerHTML = ""; return; }
   $("#nav").innerHTML =
     `<div class="nav-label desktop-only">Workspace</div>` +
@@ -3019,6 +3029,16 @@ function birthdayBanner() {
   return `<section class="bday" role="status"><div class="bday-avs">${list.map(m => avatar(m, 56)).join("")}</div>
     <div><div class="slide-eyebrow" style="color:var(--brand)">Today is a special day</div><div class="bday-title">Happy Birthday ${joined}!</div><div style="font-size:13px;color:var(--muted)">From all of us at Regal Spritz PH 🎉</div></div>
     <span class="bday-cake" aria-hidden="true">🎂</span></section>`;
+}
+/* Stock watch on Home (K, Dec 23, 2026): on-hand pieces almost gone that still have open orders, and website orders flagged oversold. */
+function stockWatch() {
+  if (!canListings() && !canOrders()) return "";
+  const low = S.products.filter(p => p.status === "active" && p.kind !== "preorder" && (Number(p.stock) || 0) <= 2 && committedOf(p) > 0).sort((a, b) => (Number(a.stock) || 0) - (Number(b.stock) || 0)).slice(0, 8);
+  const over = (S.webmeta || []).filter(m => Array.isArray(m.oversold) && m.oversold.length && !m.oversoldOk && (m.at || 0) > Date.now() - 14 * 864e5).slice(0, 6);
+  if (!low.length && !over.length) return "";
+  return `<section class="panel stockwatch"><div class="head"><h2>⚠️ Stock watch</h2><span style="font-size:12px;color:var(--muted)">Check before the next order</span></div>
+    ${low.length ? `<div class="sw-l"><b>Almost out · open orders waiting</b>${low.map(p => `<button type="button" class="chip warn" data-act="open-product" data-id="${p.id}">${esc((p.brand || "") + " " + (p.name || ""))} ${esc(p.size || "")} ${esc(p.ptype || "")} · ${Number(p.stock) || 0} left · ${committedOf(p)} committed</button>`).join("")}</div>` : ""}
+    ${over.length ? `<div class="sw-l"><b>Oversold on the website</b>${over.map(m => `<span class="chip bad">#${esc(m.ref || m.id)}: ${esc(m.oversold.join(", "))}</span>`).join("")}</div>` : ""}</section>`;
 }
 /* "On shift" fragrance stage (K, Dec 23, 2026): every staff member who is timed in shows their favorite perfume on Home, with a floating bottle and mist. */
 function shiftScents() {
@@ -3501,6 +3521,7 @@ function viewHome() {
       <figure class="hero-q" title="${esc(q)}${who ? " — " + esc(who) : ""}"><blockquote>“${esc(q)}”</blockquote>${who ? `<figcaption>${esc(who)}</figcaption>` : ""}</figure></div>
     ${att}
   </section>
+  ${stockWatch()}
   ${shiftScents()}
   ${partyCard()}
   ${"" /* K, Nov 25, 2026: Home kept clean — no task list, alerts or update cards here (they live in Tasks, Orders and Finance) */}
@@ -4688,6 +4709,7 @@ function filteredOrders() {
     if (o.web && o.fulfillment === "cancelled" && S.of.ful !== "cancelled") return false; // shown in Cancelled orders
     if (S.cx.show === "shipped" && (o.fulfillment !== "fulfilled" || o.archived)) return false;   // Shipped tab
     if (S.cx.show === "pending" && !isPendingOrder(o)) return false;
+    if (S.cx.show === "today" && !needsToday(o)) return false;
     if (S.cx.show === "toship" && (o.fulfillment !== "unfulfilled" || o.archived || isVoid(o))) return false;   // To ship tab (K, Dec 22, 2026)   // Pending tab (K, Nov 25, 2026)
     if (S.of.ful !== "all" && o.fulfillment !== S.of.ful) return false;
     if (S.of.sup && S.of.sup !== "all" && !(o.tags || []).some(t => t.toUpperCase() === S.of.sup)) return false;
@@ -4708,6 +4730,8 @@ function filteredOrders() {
   return q ? [...rows.filter(activeRow), ...rows.filter(o => !activeRow(o))] : rows;
 }
 // PENDING (K, Nov 25, 2026): every order that has not been fully shipped yet: unshipped on-hand, ongoing pre-orders, consolidated orders. Shipped, delivered, cancelled and void orders are left out.
+// Today view (K, Dec 23, 2026): what needs the team's action right now = to confirm, to ship, ready for pickup, or new unpaid orders from the last 3 days.
+const needsToday = o => !o.archived && !isVoid(o) && (o.fulfillment === "to_confirm" || o.fulfillment === "unfulfilled" || o.fulfillment === "ready_pickup" || (!["paid", "refunded", "voided"].includes(o.payment) && !["fulfilled", "delivered", "cancelled"].includes(o.fulfillment) && (o.createdAt || 0) > Date.now() - 3 * 864e5));
 const isPendingOrder = o => !o.archived && !isVoid(o) && !["fulfilled", "delivered", "cancelled"].includes(o.fulfillment);
 const activeRow = o => !isVoid(o) && (OPEN_FUL.has(o.fulfillment) || o.payment !== "paid") && o.fulfillment !== "fulfilled" && o.fulfillment !== "delivered" && o.fulfillment !== "cancelled";
 
@@ -4812,8 +4836,8 @@ function openTabsArrange(dep) {
   colDragInit(document.getElementById("colrows"));
 }
 // Orders tabs (K, Dec 21, 2026): default = most used first; each person arranges their own (saved per person in colprefs, others unaffected).
-const ORDER_TAB_DEFAULT = ["all", "pending", "payconf", "toship", "bill", "refund", "cx", "ret", "shipped", "arch"];
-const ORDER_TAB_NAMES = { all: "ALL", pending: "PENDING", toship: "To ship", payconf: "Payment conf", bill: "To bill", refund: "For refund", cx: "Cancellation requests", ret: "Returns", shipped: "Shipped", arch: "Cancelled" };
+const ORDER_TAB_DEFAULT = ["today", "all", "pending", "payconf", "toship", "bill", "refund", "cx", "ret", "shipped", "arch"];
+const ORDER_TAB_NAMES = { today: "Today", all: "ALL", pending: "PENDING", toship: "To ship", payconf: "Payment conf", bill: "To bill", refund: "For refund", cx: "Cancellation requests", ret: "Returns", shipped: "Shipped", arch: "Cancelled" };
 const orderTabIds = () => tabOrder("ordertabs", ORDER_TAB_DEFAULT);
 function openOrderTabsArrange() {
   const tabs = orderTabIds();
@@ -5176,9 +5200,10 @@ function viewOrders() {
       ${canShip() ? `<button class="btn sm primary" type="button" data-act="jnt-file" style="margin-left:auto">J&T booking file</button>` : ""}</div>` : "";
   // K (Dec 21, 2026): Manual Processing and BDO link requests live inside To bill now (one place for everything to collect).
   if (S.cx.show === "manual" || S.cx.show === "bdo") { S.cx.bsub = "new"; S.cx.show = "bill"; }
-  const arT = canAll(), cxOn = S.cx.show === true && S.site, arOn = S.cx.show === "arch" && arT, bdOn = S.cx.show === "bdo" && S.site && canPay(), rtOn = S.cx.show === "ret" && S.site, mpOn = S.cx.show === "manual" && S.site && canPay(), shOn = S.cx.show === "shipped", tsOn = S.cx.show === "toship", rfOn = S.cx.show === "refund" && canPay(), pdOn = S.cx.show === "pending", blOn = S.cx.show === "bill" && canPay(), pcOn = S.cx.show === "payconf" && S.site && canPay();
-  const none = !cxOn && !arOn && !bdOn && !rtOn && !mpOn && !shOn && !tsOn && !blOn && !pdOn && !rfOn && !pcOn;
+  const arT = canAll(), cxOn = S.cx.show === true && S.site, arOn = S.cx.show === "arch" && arT, bdOn = S.cx.show === "bdo" && S.site && canPay(), rtOn = S.cx.show === "ret" && S.site, mpOn = S.cx.show === "manual" && S.site && canPay(), shOn = S.cx.show === "shipped", tsOn = S.cx.show === "toship", tdOn = S.cx.show === "today", rfOn = S.cx.show === "refund" && canPay(), pdOn = S.cx.show === "pending", blOn = S.cx.show === "bill" && canPay(), pcOn = S.cx.show === "payconf" && S.site && canPay();
+  const none = !cxOn && !arOn && !bdOn && !rtOn && !mpOn && !shOn && !tsOn && !tdOn && !blOn && !pdOn && !rfOn && !pcOn;
   const otDefs = {
+    today: [true, `<button type="button" data-cx="today" aria-pressed="${tdOn}">Today <span style="color:var(--muted)">${allOrderRows().filter(needsToday).length}</span></button>`],
     all: [true, `<button type="button" data-cx="0" aria-pressed="${none}">ALL</button>`],
     pending: [true, `<button type="button" data-cx="pending" aria-pressed="${pdOn}">PENDING <span style="color:var(--muted)">${allOrderRows().filter(isPendingOrder).length}</span></button>`],
     toship: [true, `<button type="button" data-cx="toship" aria-pressed="${tsOn}">To ship <span style="color:var(--muted)">${allOrderRows().filter(o => o.fulfillment === "unfulfilled" && !o.archived && !isVoid(o)).length}</span></button>`],
@@ -10654,7 +10679,7 @@ document.addEventListener("click", guard(async ev => {
   const cpy = ev.target.closest("[data-copy]"); if (cpy) { const t = cpy.dataset.copy; try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (e2) {} ta.remove(); } const was = cpy.textContent; cpy.textContent = "Copied ✓"; setTimeout(() => { cpy.textContent = was; }, 1200); return; }
   const bv = ev.target.closest("[data-bdoview]"); if (bv) { S.cx.show = false; S.of.view = "bdo"; S.of.month = ""; S.page = 0; render(); return; }
   const rvt = ev.target.closest("[data-rvtab]"); if (rvt) { S.rv.status = rvt.dataset.rvtab; render(); return; }
-  const cxt = ev.target.closest("[data-cx]"); if (cxt) { S.cx.show = cxt.dataset.cx === "arch" ? "arch" : cxt.dataset.cx === "bdo" ? "bdo" : cxt.dataset.cx === "manual" ? "manual" : cxt.dataset.cx === "payconf" ? "payconf" : cxt.dataset.cx === "shipped" ? "shipped" : cxt.dataset.cx === "toship" ? "toship" : cxt.dataset.cx === "pending" ? "pending" : cxt.dataset.cx === "bill" ? "bill" : cxt.dataset.cx === "refund" ? "refund" : cxt.dataset.cx === "ret" ? "ret" : cxt.dataset.cx === "1"; S.page = 0; if (S.cx.show && !S.web.loaded) webLoad(); render(); return; }
+  const cxt = ev.target.closest("[data-cx]"); if (cxt) { S.cx.show = cxt.dataset.cx === "arch" ? "arch" : cxt.dataset.cx === "bdo" ? "bdo" : cxt.dataset.cx === "manual" ? "manual" : cxt.dataset.cx === "payconf" ? "payconf" : cxt.dataset.cx === "shipped" ? "shipped" : cxt.dataset.cx === "toship" ? "toship" : cxt.dataset.cx === "pending" ? "pending" : cxt.dataset.cx === "today" ? "today" : cxt.dataset.cx === "bill" ? "bill" : cxt.dataset.cx === "refund" ? "refund" : cxt.dataset.cx === "ret" ? "ret" : cxt.dataset.cx === "1"; S.page = 0; if (S.cx.show && !S.web.loaded) webLoad(); render(); return; }
   const rtf = ev.target.closest("[data-retf]"); if (rtf) { S.cx.rf = rtf.dataset.retf; render(); return; }
   const rtd = ev.target.closest("[data-retdec]"); if (rtd) { await returnDecide(rtd.dataset.ref, rtd.dataset.retdec, rtd); return; }
   const rtr = ev.target.closest("[data-retdone]"); if (rtr) { const ref = rtr.dataset.retdone; if (!confirm(`Mark #${String(ref).replace(/^#/, "")} as Refunded? Do this after the return / refund is finished. The buyer sees it under Cancelled.`)) return; rtr.disabled = true; const r = await S.site.update(ref, { status: "Refunded" }).catch(e => ({ ok: false, error: e && e.message })); if (!r || !r.ok) { toast("Website: " + ((r && r.error) || "couldn't save.")); rtr.disabled = false; return; } toast(`#${String(ref).replace(/^#/, "")} marked Refunded.`); await webLoad(true); return; }
@@ -10759,6 +10784,7 @@ document.addEventListener("click", guard(async ev => {
   const id = b.dataset.id;
   switch (b.dataset.act) {
     case "new-order": return openOrderForm();
+    case "open-product": return openProductForm(id);
     case "edit-contact": return openContactEdit(b.dataset.id);
     case "cm-merge": case "cm-sep": S.mergeAns = b.dataset.act === "cm-merge" ? "merge" : "separate"; if (sheetSubmit) await sheetSubmit(); return;
     case "receipt": return openReceipt(b.dataset.id);
