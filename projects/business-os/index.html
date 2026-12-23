@@ -1324,6 +1324,27 @@ select.status:not([multiple]), select.lcell:not([multiple]) { background-positio
   .party-card h2, .pv-card h2 { font-size: 22px; }
   #view > section, #view > .panel { margin: 0; }
 }
+
+.pbadges { float: right; display: inline-flex; gap: 4px; margin: 0 0 0 10px; align-items: center; }
+.ltable td[style*="min-width:220px"] .chip { margin-left: 0; }
+@media (max-width: 640px) { .pbadges { float: none; display: flex; margin: 0 0 2px; } }
+
+@media (max-width: 640px) {
+  /* Departments on phones (K, Dec 23, 2026): tighter tiles, panels, tables */
+  .kpis { gap: 6px; } .kpis > * { padding: 8px 10px; gap: 2px; border-radius: 10px; } .kpis b { font-size: 20px; }
+  .grid-2, .grid-3, .grid-4, .dept-grid { gap: 6px; }
+  .dept-card { padding: 10px 12px; }
+  .panel > .head, .panel .head { gap: 6px; }
+  .panel h2 { font-size: 12px; margin: 0; }
+  .field { gap: 2px; }
+  table td, table th { padding-top: 4px; padding-bottom: 4px; }
+  table.stk tbody tr, .otable tbody tr { margin-bottom: 6px; padding: 8px 10px; }
+  .table-wrap { margin: 0; }
+  .toolbar { margin: 0; }
+  .empty { padding: 14px; }
+  .pager { margin: 4px 0; gap: 6px; }
+  .nbadge { transform: scale(.92); }
+}
 </style>
 
 <div class="app">
@@ -8081,7 +8102,7 @@ function viewListings() {
     <div class="table-wrap lwrap"><table class="otable ltable" data-own="1"><thead><tr><th class="cb">${can ? `<input type="checkbox" id="l-selall" aria-label="Select all ${rows.length} listings in this view" ${rows.length && rows.every(p => S.lsel.has(p.id)) ? "checked" : ""}>` : ""}</th><th></th>${th("name", "Product")}${cols.map(k => th(k, colLabel("listings", k), TABLE_COLS.listings.labels[k].cls)).join("")}</tr></thead>
     <tbody>${pageG.map(g => (g.length > 1 ? lGroupHead(g, cols.length) : "") + g.map(p => { const sub = g.length > 1, out = p.kind !== "preorder" && (Number(p.stock) || 0) <= 0; return `<tr data-lrow="${p.id}" class="${S.lsel.has(p.id) ? "sel" : ""}${sub ? " lsub" : ""}"><td class="cb">${can ? `<input type="checkbox" data-lsel="${p.id}" aria-label="Select ${esc(p.name)}" ${S.lsel.has(p.id) ? "checked" : ""}>` : ""}</td>
       <td class="lthumb">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : BOTTLE}</td>
-      ${sub ? `<td class="lvar">${esc(varLabel(p))}${scentSuffix(p.name) ? ` <span style="color:var(--muted);font-weight:400">${esc(scentSuffix(p.name).trim())}</span>` : ""}${p.status === "hidden" ? ` <span class="chip">Archived</span>` : p.status === "draft" ? ` <span class="chip">Draft</span>` : ""}</td>` : `<td style="min-width:220px"><div class="s" style="font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:.05em;font-size:11px">${esc(p.brand || "")}</div><div style="font-weight:600">${esc(p.name)}${p.status === "hidden" ? ` <span class="chip">Archived</span>` : p.status === "draft" ? ` <span class="chip">Draft</span>` : ""}</div>${badgesOf(p).map(b => `<span class="chip ${b === "New arrival" ? "warn" : b === "On sale" || b === "Clearance sale" ? "bad" : "info"}">${esc(b === "New arrival" ? "New" : b)}</span>`).join(" ")}</td>`}
+      ${sub ? `<td class="lvar">${esc(varLabel(p))}${scentSuffix(p.name) ? ` <span style="color:var(--muted);font-weight:400">${esc(scentSuffix(p.name).trim())}</span>` : ""}${p.status === "hidden" ? ` <span class="chip">Archived</span>` : p.status === "draft" ? ` <span class="chip">Draft</span>` : ""}</td>` : `<td style="min-width:220px"><span class="pbadges">${badgesOf(p).map(b => `<span class="chip ${b === "New arrival" ? "warn" : b === "On sale" || b === "Clearance sale" ? "bad" : "info"}">${esc(b === "New arrival" ? "New" : b)}</span>`).join("")}</span><div class="s" style="font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:.05em;font-size:11px">${esc(p.brand || "")}</div><div style="font-weight:600">${esc(p.name)}${p.status === "hidden" ? ` <span class="chip">Archived</span>` : p.status === "draft" ? ` <span class="chip">Draft</span>` : ""}</div></td>`}
       ${cols.map(k => ({
         size: () => `<td class="nowrap">${can ? `<input class="lcell" data-lset="size" data-id="${p.id}" list="l-size-list" value="${esc(p.size || "")}" aria-label="Size" style="width:78px">` : esc(p.size || "")}</td>`,
         type: () => `<td class="nowrap">${can ? `<select class="lcell" data-lset="ptype" data-id="${p.id}" aria-label="Type"><option value="">–</option>${[...new Set([...LIST_TYPES, p.ptype].filter(Boolean))].map(t => `<option ${p.ptype === t ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>` : esc(p.ptype || "")}</td>`,
