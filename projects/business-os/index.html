@@ -4711,13 +4711,39 @@ function notesPop(btn) {
   el.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + "px";
   el.style.top = (r.bottom + h + 8 > window.innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + "px";
 }
+/* Lalamove photo (K, Dec 23, 2026): in the To ship tab, each order has a "📷 Lalamove pic" button (camera or photo library).
+   The photo(s) go to the order's Team activity (+ lalaImgs), the order is marked Shipped (courier SDD / Pickup), and the buyer's
+   normal "has shipped" email shows the photo instead of a tracking number. */
+const lalaCol = table => table === "orders" && S.cx.show === "toship" && canFul();
+const lalaCell = o => `<td data-k="lala" data-l="Lalamove"><label class="btn sm" style="cursor:pointer;white-space:nowrap" title="Take or choose the Lalamove photo. The order is marked Shipped after.">📷 Lalamove pic<input type="file" accept="image/*" multiple hidden data-lala="${esc(o.id)}"></label></td>`;
+async function lalaSend(inp) {
+  const o = allOrderRows().find(x => x.id === inp.dataset.lala), files = [...(inp.files || [])]; inp.value = "";
+  if (!o || !files.length) return;
+  if (!S.photos) return toast("Photos can only be saved in the RS App online. Try again in a moment.");
+  const lab = inp.closest("label"); if (lab) { lab.style.pointerEvents = "none"; lab.firstChild.textContent = "Saving…"; }
+  const urls = [];
+  for (const f of files) {
+    try { const d = await resizeImage(f, 1600, false), r = await S.photos.save({ data: d }).catch(e => ({ ok: false, error: e && e.message }));
+      if (r && r.ok && r.url) urls.push(r.url); else { toast("Couldn't save the photo: " + ((r && r.error) || "try again.")); render(); return; }
+    } catch (e) { toast("Couldn't read that photo."); render(); return; }
+  }
+  const entry = { at: Date.now(), by: actor(), msg: `Lalamove: attached ${urls.length > 1 ? urls.length + " photos" : "a photo"} · marked Shipped`, imgs: urls };
+  try {
+    if (o.web) { const id = String(o.ref).replace(/[^A-Za-z0-9_-]/g, "_"), cur = S.webmeta.find(d => d.id === id) || {};
+      await save("webmeta", id, { ...clean(cur), ref: o.ref, lalaImgs: urls, log: [...(cur.log || []), entry].slice(-50), at: Date.now() }); }
+    else { const cur = S.orders.find(x => x.id === o.id) || o; await patch("orders", o.id, { lalaImgs: urls, log: [...(cur.log || []), entry].slice(-80) }); }
+    const fresh = allOrderRows().find(x => x.id === o.id) || o;
+    await updateOrder(fresh, { fulfillment: "fulfilled", ...(courierOf(fresh) === "SDD" ? {} : { courier: "SDD" }) });
+  } catch (e) { toast("Couldn't save: " + ((e && e.message) || "try again.")); render(); return; }
+  toast(`${onum(o)}: Lalamove photo saved · marked Shipped.`); render();
+}
 function ordersTable(rows, table, st, attr, selAllId) {
   const cols = visCols(table), selectable = canPay() || canShip();
   const allSel = rows.length && rows.every(o => S.sel.has(o.id));
   return `<div class="table-wrap lwrap"><table class="otable ordtable" data-own="1">
-    <thead><tr>${selectable ? `<th class="cb"><input type="checkbox" id="${selAllId}" aria-label="Select all" ${allSel ? "checked" : ""}></th>` : ""}${cols.map(k => ORDER_COLS[k].nosort ? `<th>${ORDER_COLS[k].label}</th>` : sortTh(k, ORDER_COLS[k].label, ORDER_COLS[k].cls || "", st, attr)).join("")}</tr></thead>
+    <thead><tr>${selectable ? `<th class="cb"><input type="checkbox" id="${selAllId}" aria-label="Select all" ${allSel ? "checked" : ""}></th>` : ""}${cols.map(k => ORDER_COLS[k].nosort ? `<th>${ORDER_COLS[k].label}</th>` : sortTh(k, ORDER_COLS[k].label, ORDER_COLS[k].cls || "", st, attr)).join("")}${lalaCol(table) ? `<th>Lalamove</th>` : ""}</tr></thead>
     <tbody>${rows.map(o => { const v = isVoid(o) && o.payment === "voided"; const done = !v && (isVoid(o) || (o.payment === "paid" && !OPEN_FUL.has(o.fulfillment)));
-      return `<tr data-row="${o.id}" class="${S.sel.has(o.id) ? "sel" : ""} ${done ? "done" : ""} ${v ? "void" : ""}">${selectable ? `<td class="cb"><input type="checkbox" data-sel="${o.id}" aria-label="Select ${esc(onum(o))}" ${S.sel.has(o.id) ? "checked" : ""}></td>` : ""}${cols.map(k => orderCell(k, o, table).replace(/^<td/, `<td data-k="${k}" data-l="${esc(ORDER_COLS[k].label || "")}"`)).join("")}</tr>`; }).join("")}</tbody>
+      return `<tr data-row="${o.id}" class="${S.sel.has(o.id) ? "sel" : ""} ${done ? "done" : ""} ${v ? "void" : ""}">${selectable ? `<td class="cb"><input type="checkbox" data-sel="${o.id}" aria-label="Select ${esc(onum(o))}" ${S.sel.has(o.id) ? "checked" : ""}></td>` : ""}${cols.map(k => orderCell(k, o, table).replace(/^<td/, `<td data-k="${k}" data-l="${esc(ORDER_COLS[k].label || "")}"`)).join("")}${lalaCol(table) ? lalaCell(o) : ""}</tr>`; }).join("")}</tbody>
   </table>${rows.length ? "" : `<div class="empty" style="padding:16px">${S.orders.length ? "No orders match these filters." : "No orders yet."}</div>`}</div>`;
 }
 function supplierBar(list) {
@@ -6392,6 +6418,7 @@ function custMailHTML(o, m) {
 function custMailMsg(o, step, x) {
   const n = esc((o.customer || "").split(" ")[0] || "there"), num = esc(onum(o)), pre = hasPreorder(o), part = o.payment === "partial";
   const jnt = courierOf(o) === "J&T" || /^JT\d/i.test(String(o.tracking || "").trim()), trkBox = o.tracking ? `<div style="margin:14px 0;padding:16px;border:1px dashed ${RR.gold};border-radius:10px;text-align:center;background:#FFFBF2"><div style="font-size:11px;letter-spacing:2px;color:${RR.muted};font-weight:700">${jnt ? "J&T " : ""}TRACKING NUMBER</div><div style="font-family:'Courier New',monospace;font-size:24px;font-weight:700;letter-spacing:2px;color:${RR.ink};margin:6px 0;-webkit-user-select:all;user-select:all">${esc(o.tracking)}</div><div style="font-size:12.5px;color:${RR.muted}">Tap and hold (or double-click) the number to copy it${jnt ? ", then paste it on J&T's tracking page" : ""}.</div>${jnt ? `<div style="margin-top:12px"><a href="${JNT_TRACK}" target="_blank" style="display:inline-block;background:#E60012;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:11px 24px;border-radius:8px">Track on J&T Express</a></div>` : ""}</div>` : "";
+  const lala = ((o.web ? S.webmeta.find(d => d.ref === o.ref) : S.orders.find(r => r.id === o.id)) || o).lalaImgs || [];
   const trk = o.tracking ? `Tracking number: <b>${esc(o.tracking)}</b>${o.courier || courierOf(o) ? ` (${esc(COURIER_LABEL[courierOf(o)] || courierOf(o))})` : ""}.` : "";
   const M = {
     paylink: { subject: `Your payment link is ready · order ${onum(o)}`, title: "Your payment link is ready", lines: [`Hi ${n}, your ${esc(x && x.method || "")} payment link for order <b>${num}</b> is ready.`, x && x.until ? `Please pay by <b>${esc(x.until)}</b> so we can keep your order.` : "Tap the button below to pay. Thank you!"], button: x && x.url ? { label: "Pay now", url: x.url } : null },
@@ -6402,6 +6429,8 @@ function custMailMsg(o, step, x) {
       button: { label: "Message us your booking link", url: "https://m.me/regalspritzph2" } },
     packing: { subject: `We're packing order ${onum(o)}`, title: "We're packing your order", lines: [`Hi ${n}, order <b>${num}</b> is being packed and will ship soon.`] },
     shipped: { subject: `Order ${onum(o)} has shipped`, title: "Your order is on its way", lines: [`Hi ${n}, order <b>${num}</b> has shipped.`, o.tracking ? "Here's your tracking number:" : "We'll email your tracking number as soon as it's ready."], block: trkBox },
+    ...(lala.length ? { shipped: { subject: `Order ${onum(o)} has shipped`, title: "Your order is on its way", lines: [`Hi ${n}, order <b>${num}</b> is now with our Lalamove rider and on its way to you.`, "Here's the photo for your reference:"],
+      block: `<div style="margin:14px 0;text-align:center">${lala.map(u => `<img src="${esc(u)}" alt="Lalamove" style="display:block;max-width:100%;width:420px;margin:0 auto 10px;border-radius:10px;border:1px solid ${RR.line}">`).join("")}</div>` } } : {}),
     tracking: { subject: `Your tracking number · order ${onum(o)}`, title: "Track your order", lines: [`Hi ${n}, order <b>${num}</b> is on its way! Here's your tracking number:`], block: trkBox },
     paid: { subject: `Payment received · order ${onum(o)}`, title: "We received your payment", lines: [`Hi ${n}, thank you! We received your payment for order <b>${num}</b>.`, "We'll keep you updated as your order is prepared."] },
     reinstated: { subject: `Your order ${onum(o)} is back on`, title: "Your order is confirmed again", lines: [`Hi ${n}, sorry for the mix-up. Order <b>${num}</b> was cancelled automatically because your payment had not reached us yet. We have now received your payment, so your order is confirmed again.`, "Thank you for your patience. We'll email you when it ships."] },
@@ -10825,6 +10854,7 @@ document.addEventListener("change", guard(async ev => {
   if (t.id === "imp-file" && t.files[0]) return readImportFile(t.files[0]);
   if (t.id === "p-photo-file" && t.files[0]) { const fs = [...t.files]; t.value = ""; return pgalAddFiles(fs); }
   if (t.id === "olog-file" && t.files[0]) { ologAddFiles(t.files); t.value = ""; return; }
+  if (t.dataset && t.dataset.lala && t.files && t.files[0]) { lalaSend(t); return; }
   if (t.dataset && t.dataset.varph && t.files && t.files[0]) { varPhoto(t); return; }
   if (t.id === "scan-cam" && t.files[0]) { const f = t.files[0]; t.value = ""; return scanPhoto(f, "scan"); }
   if (t.id === "pack-cam" && t.files[0]) { const f = t.files[0]; t.value = ""; return scanPhoto(f, "pack"); }
