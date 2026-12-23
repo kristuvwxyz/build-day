@@ -1,4 +1,4 @@
-<!-- What's Inside (K, Dec 23, 2026): the pieces in each set, first fold-out row on the product page.
+<!-- What's Inside (K, Dec 23, 2026): the pieces in each set, first fold-out row on the product page, above the scent notes.
      Texts: the original Shopify descriptions kept in the Dec 4 RS OS backup, checked against our own box photos.
      Key = website id without "preorder-". Leave a set out if its contents are not confirmed. -->
 <style>
@@ -26,7 +26,7 @@ var S={
 var NOTE={'jo-malone-discovery-set-missing-myrrh-tonka':'Myrrh & Tonka is not included.'};
 function go(){
  var m=/^#\/p\/([^?&#\/]+)/.exec(location.hash),old=document.querySelector('.rs-inside'),id=m&&decodeURIComponent(m[1]).replace(/^preorder-/,''),L=id&&S.hasOwnProperty(id)&&S[id];
- var at=document.querySelector('.pdp-info .acc:not(.rs-inside)');
+ var at=document.querySelector('.pdp-info .pdp-insp,.pdp-info .pyramid,.pdp-info .acc:not(.rs-inside)');
  if(!L||!at){if(old)old.remove();return}
  if(old&&old.getAttribute('data-id')===id)return;
  if(old)old.remove();
