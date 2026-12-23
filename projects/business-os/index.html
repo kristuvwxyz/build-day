@@ -1202,6 +1202,42 @@ select.status:not([multiple]), select.lcell:not([multiple]) { background-positio
 #fx-items { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; } .fx-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px 34px; gap: 6px; align-items: center; } .fx-row input { min-width: 0; } .fx-ia { text-align: right; }
 .fixedtbl .fx-bd { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 5px; } .fixedtbl .fx-bd span { font-size: 12px; color: var(--muted); background: var(--bg-soft, rgba(127,127,127,.08)); border-radius: 6px; padding: 2px 7px; }
 .fixedtbl .fx-notes { color: var(--muted); }
+
+/* Compact everywhere (K, Dec 23, 2026: "marami agad makita in 1 open window", all tabs / departments) */
+@media (min-width: 641px) {
+  main { padding: 10px 18px 28px; gap: 8px; }
+  h1 { font-size: 22px; }
+  .head { gap: 8px; }
+  .head .btn, .head .rf-btn, .head button.btn { padding: 4px 10px; font-size: 13px; border-radius: 7px; }
+  .head .btn.primary { padding: 5px 12px; }
+  .panel { padding: 10px 12px; gap: 8px; border-radius: 12px; }
+  .panel h2 { margin: 0; }
+  .seg { padding: 2px; border-radius: 7px; }
+  .seg button { padding: 3px 10px; font-size: 12.5px; }
+  .toolbar { gap: 6px; }
+  .toolbar input, .toolbar select { padding: 4px 9px; font-size: 13px; border-radius: 7px; }
+  .toolbar input { flex: 1 1 160px; }
+  .toolbar .btn { padding: 4px 10px; font-size: 13px; }
+  .btn { padding: 5px 11px; font-size: 13px; }
+  .btn.sm { padding: 2px 8px; font-size: 12px; }
+  .grid-2, .grid-3, .grid-4 { gap: 8px; }
+  .sheet { padding: 14px 16px; gap: 8px; }
+  .sheet h3 { font-size: 19px; }
+  .field { gap: 2px; }
+  .field input, .field select, .field textarea { padding: 5px 8px; font-size: 13px; }
+  .li { padding-top: 5px; padding-bottom: 5px; }
+  .list .li { padding: 5px 0; }
+  .kpi { padding: 8px 10px; }
+  .osearch.big { min-height: 34px; border-width: 1.5px; border-radius: 9px; padding: 0 10px; box-shadow: none; }
+  .osearch.big svg { width: 16px; height: 16px; }
+  .osearch.big input { font-size: 14px; padding: 4px 0; }
+  th { padding: 5px 10px; }
+  td { padding: 4px 10px; }
+  .tclock { padding: 3px 10px; font-size: 12px; }
+  .osearch { min-height: 30px; }
+  .osearch input { padding: 3px 0; font-size: 13px; }
+  .clock-pill, .worked, #worked-pill { padding: 3px 10px; font-size: 12px; }
+}
 </style>
 
 <div class="app">
