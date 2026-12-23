@@ -137,7 +137,7 @@ function tick(){
  }catch(e){[].forEach.call(document.querySelectorAll('.rs-hn'),function(x){x.remove()});root.classList.remove('rs-home')}
 }
 var w=0;function soon(){if(!w)w=setTimeout(function(){w=0;tick()},60)}
-function start(){tick();new MutationObserver(soon).observe(document.querySelector('main#app')||document.body,{childList:true});addEventListener('hashchange',soon);[1500,4000,8000].forEach(function(t){setTimeout(tick,t)})}
+function start(){tick();new MutationObserver(tick).observe(document.querySelector('main#app')||document.body,{childList:true});addEventListener('hashchange',soon);[1500,4000,8000].forEach(function(t){setTimeout(tick,t)})}
 if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
 })();
 </script>

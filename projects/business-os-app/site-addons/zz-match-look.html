@@ -6,6 +6,7 @@
 <style>
 .mobile-nav,.search-ov,html.rs-home main#app,html.rs-v-shop main#app,html.rs-v-acct main#app,html.rs-v-pts main#app{--serif:Jost,sans-serif}
 html.rs-v-shop main#app,html.rs-v-acct main#app,html.rs-v-pts main#app{background:#fff}
+html.rs-v-shop .chip,html.rs-v-shop .select,html.rs-v-acct .st-tabs button,html.rs-v-acct .acct-tabs button{transition:none!important}
 /* reviews + creators */
 html.rs-home .rv-home h2,html.rs-home .tt-sec h2{font:500 26px/1.15 Jost,sans-serif!important;letter-spacing:-.02em!important;color:#1d1a20!important}
 html.rs-home .tt-card blockquote{font-style:normal!important;font-size:15.5px!important;line-height:1.45!important;color:#1d1a20!important;margin-bottom:10px!important}
@@ -192,7 +193,7 @@ document.addEventListener('input',function(e){var i=e.target;if(!i.matches||!i.m
  b.addEventListener('click',function(){i.value=g;i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()})});
 var w=0;function tick(){try{view();find();orders();cake()}catch(e){}}
 function soon(){if(!w)w=setTimeout(function(){w=0;tick()},50)}
-function start(){tick();new MutationObserver(soon).observe($('main#app')||document.body,{childList:true,subtree:true});addEventListener('hashchange',soon)}
+function start(){tick();new MutationObserver(function(){try{view()}catch(e){}soon()}).observe($('main#app')||document.body,{childList:true,subtree:true});addEventListener('hashchange',soon)}
 if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
 })();
 </script>
