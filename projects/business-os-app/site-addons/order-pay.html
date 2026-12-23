@@ -1,0 +1,94 @@
+<!-- Regal Spritz PH: order page payments (K approved the design, 2026-12-23). Balance due + receipt upload + refund status on My Account orders,
+     and through the private link in the balance email (#/account?pay=RS123&k=...). Data comes only from /api/order-pay, which checks the buyer. -->
+<style>
+.rs-op{margin:0;padding:18px 20px 20px;border-top:1px solid var(--line,#e8e0d2);font-family:Jost,sans-serif;color:var(--ink,#2a1a4a);font-variant-numeric:lining-nums}
+.rs-op-solo{max-width:560px;margin:28px auto;background:var(--card,#fffefb);border:1px solid var(--line,#e8e0d2)}
+.rs-op h3{font:500 24px/1.2 "Cormorant Garamond",serif;font-variant-numeric:lining-nums;margin:0 0 4px;color:var(--purple-deep,#2a1a4a)}
+.rs-op p{font-size:14px;line-height:1.5;margin:0 0 10px;color:var(--muted,#6b6275)}
+.rs-op .rs-op-ref{font-size:13px;margin:0 0 6px}
+.rs-op .rs-op-amt{font-size:26px;line-height:1.2;color:var(--purple-deep,#2a1a4a);margin:2px 0 6px}
+.rs-op-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 12px}
+.rs-op-tabs button{min-height:44px;padding:0 16px;border:1px solid var(--line,#d9cfbd);background:none;color:inherit;font:500 14px Jost,sans-serif;cursor:pointer}
+.rs-op-tabs button[aria-pressed=true]{border-color:var(--purple,#4b2a73);box-shadow:inset 0 0 0 1px var(--purple,#4b2a73)}
+.rs-op-qr{display:block;width:min(240px,100%);height:auto;margin:0 auto 12px;background:#fff}
+.rs-op-acc{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;margin:0 0 14px;overflow-wrap:anywhere}
+.rs-op-acc span{display:block;font-size:13px;color:var(--muted,#6b6275)}
+.rs-op-acc button{flex:none;min-height:44px;padding:0 14px;border:0;background:none;color:inherit;text-decoration:underline;font:500 14px Jost,sans-serif;cursor:pointer}
+.rs-op-up{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;background:var(--gold,#a08147);color:#fff;font:500 14px Jost,sans-serif;letter-spacing:.08em;cursor:pointer;text-align:center}
+.rs-op-up.alt{background:none;color:inherit;border:1px solid var(--line,#d9cfbd)}
+.rs-op-up:focus-within{outline:2px solid var(--purple,#4b2a73);outline-offset:2px}
+.rs-op-up[aria-disabled=true]{opacity:.6;pointer-events:none}
+.rs-op-up input{position:absolute;width:1px;height:1px;opacity:0}
+.rs-op ol{list-style:none;margin:12px 0 0;padding:0;font-size:14px}
+.rs-op li{padding:5px 0 5px 24px;position:relative;color:var(--muted,#6b6275)}
+.rs-op li::before{content:"";position:absolute;left:3px;top:11px;width:9px;height:9px;border-radius:50%;border:1px solid var(--gold,#a08147)}
+.rs-op li.on{color:inherit}.rs-op li.on::before{background:var(--gold,#a08147)}
+.rs-op .rs-op-err{color:#a3291f;margin:10px 0 0}.rs-op .rs-op-err:empty{display:none}
+</style>
+<script>
+(() => {
+  const API = 'https://os.regalspritz.com/api/order-pay', TTL = 60000;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const peso = n => '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const day = t => new Date(t).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric' });
+  const norm = v => { const m = /(\d{4,7})/.exec(String(v || '')); return m ? 'RS' + m[1] : ''; };
+  const token = () => { try { return (JSON.parse(localStorage.getItem('rs-acct') || 'null') || {}).token || ''; } catch { return ''; } };
+  const link = () => { const [p, q] = (location.hash.slice(1) || '/').split('?'); if (p !== '/account') return null; const s = new URLSearchParams(q || ''), ref = norm(s.get('pay')), k = s.get('k') || ''; return ref && k ? { ref, k } : null; };
+  const store = {}; // one entry per way in: the login, or one private link
+  const who = l => l ? 'k:' + l.ref + l.k : 't:' + token();
+  const auth = (l, ref) => l ? { ref: l.ref, k: l.k } : { token: token(), ...(ref ? { ref } : {}) };
+  const post = b => fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json());
+  const steps = a => `<ol>${a.map(([t, on]) => `<li class="${on ? 'on' : ''}">${t}</li>`).join('')}</ol>`;
+  const upload = (label, alt) => `<label class="rs-op-up${alt ? ' alt' : ''}"><input type="file" accept="image/*">${label}</label><p class="rs-op-err" role="alert"></p>`;
+  function html(ref, o, methods, pick, solo) {
+    const r = solo ? `<p class="rs-op-ref">Order ${esc(ref)}</p>` : '';
+    if (o.state === 'refunding') return `${r}<h3>Refund in Process</h3><p>Your order is cancelled and our team is processing your refund.</p>${steps([['Order cancelled', 1], ['Refund being processed', 1], ['Refunded', 0]])}`;
+    if (o.state === 'refunded') return `${r}<h3>Refunded</h3><p>Your refund has been sent.</p>`;
+    if (o.state === 'checking') return `${r}<h3>Receipt Received</h3><p>We’re checking your payment of ${peso(o.amt)}. No need to email us.</p>${steps([['Receipt sent', 1], ['Payment confirmed', 0], ['Packed and shipped', 0]])}<div style="margin-top:14px">${upload('Send Another Photo', true)}</div>`;
+    const m = methods[pick] || methods[0];
+    return `${r}<h3>Balance Due</h3><div class="rs-op-amt">${peso(o.amt)}</div><p>${o.sf ? `Includes ${peso(o.sf)} shipping. ` : ''}${o.due ? (o.due > Date.now() ? `Please pay by ${day(o.due)}.` : `This was due ${day(o.due)}. Please pay as soon as you can.`) : ''}</p>${o.again ? '<p style="color:#a3291f">We couldn’t see your last payment yet. Please check it and send your receipt again.</p>' : ''}` +
+      (m ? `<div class="rs-op-tabs">${methods.map((x, i) => `<button type="button" data-op-m="${i}" aria-pressed="${x === m}">${esc(x.title)}</button>`).join('')}</div>${/^https:\/\//.test(m.url || '') ? `<img class="rs-op-qr" src="${esc(m.url)}" alt="${esc(m.title)} QR code">` : ''}${m.num ? `<div class="rs-op-acc"><div>${esc(m.num)}<span>${esc(m.name)}</span></div><button type="button" data-op-copy="${esc(m.num)}">Copy</button></div>` : ''}${upload('I’ve Paid, Upload Receipt')}` : '<p>Please use the payment details in your balance email.</p>');
+  }
+  function draw(box, d, l) {
+    const ref = box.dataset.ref, o = d.orders[ref]; if (!o) { box.remove(); return; }
+    box.innerHTML = html(ref, o, d.methods || [], +box.dataset.pick || 0, box.classList.contains('rs-op-solo'));
+    box.onclick = e => {
+      const m = e.target.closest('[data-op-m]'), c = e.target.closest('[data-op-copy]');
+      if (m) { box.dataset.pick = m.dataset.opM; draw(box, d, l); const b = box.querySelector('[aria-pressed=true]'); if (b) b.focus(); }
+      if (c) navigator.clipboard.writeText(c.dataset.opCopy).then(() => { c.textContent = 'Copied'; }, () => { c.textContent = 'Press and hold to copy'; });
+    };
+    const inp = box.querySelector('input[type=file]'); if (!inp) return;
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      const lab = inp.closest('label'), err = box.querySelector('.rs-op-err'), was = lab.lastChild.data; err.textContent = ''; lab.setAttribute('aria-disabled', 'true'); lab.lastChild.data = 'Sending…';
+      const fail = t => { err.textContent = t; lab.removeAttribute('aria-disabled'); lab.lastChild.data = was; inp.value = ''; };
+      const photo = await shrink(f); if (!photo) return fail('Please choose a photo or screenshot of your receipt.');
+      try { const r = await post({ action: 'receipt', ...auth(l, ref), ref, photo }); if (!r.ok) return fail(r.error || 'That didn’t send. Please try again.'); d.orders[ref] = r.orders[ref]; draw(box, d, l); }
+      catch { fail('That didn’t send. Please check your connection and try again.'); }
+    };
+  }
+  const shrink = f => new Promise(res => { const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); let q = 0.85, s = c.toDataURL('image/jpeg', q); while (s.length > 2800000 && q > 0.4) s = c.toDataURL('image/jpeg', q -= 0.15); res(s); }; im.onerror = () => { URL.revokeObjectURL(u); res(''); }; im.src = u; });
+  function load(l) {
+    const id = who(l), s = store[id]; if (s && (s.busy || Date.now() - s.at < TTL)) return;
+    store[id] = { ...(s || {}), busy: true, at: Date.now() };
+    post({ action: 'view', ...auth(l) }).then(d => { store[id] = { at: Date.now(), d: d && d.ok ? d : null, err: d && !d.ok ? d.error : '' }; }, () => { store[id] = { at: Date.now(), d: null, err: 'We couldn’t load this right now. Please refresh the page.' }; }).then(() => { document.querySelectorAll('.rs-op').forEach(b => b.remove()); paint(); });
+  }
+  function paint() {
+    if (!/^#\/account/.test(location.hash)) return;
+    const app = document.getElementById('app') || document.querySelector('main'); if (!app) return;
+    const l = link();
+    if (l) {
+      load(l); const s = store[who(l)];
+      if (s && !s.busy && !app.querySelector('.rs-op-solo')) {
+        const b = document.createElement('section'); b.className = 'rs-op rs-op-solo'; b.dataset.ref = l.ref; app.prepend(b);
+        if (s.d && s.d.orders[l.ref]) draw(b, s.d, l); else b.innerHTML = `<h3>${s.d ? 'Nothing to Pay' : 'Link Not Working'}</h3><p>${esc(s.d ? 'This order has no balance right now.' : s.err || 'Please sign in to see your order.')}</p>`;
+      }
+    }
+    const cards = app.querySelectorAll('.ord2[data-ref]'); if (!cards.length || !token()) return;
+    load(null); const s = store[who(null)]; if (!s || !s.d) return;
+    cards.forEach(c => { const ref = norm(c.dataset.ref); if (c.querySelector('.rs-op') || !s.d.orders[ref] || (l && l.ref === ref)) return; const b = document.createElement('section'); b.className = 'rs-op'; b.dataset.ref = ref; c.append(b); draw(b, s.d, null); });
+  }
+  let t; const soon = () => { clearTimeout(t); t = setTimeout(paint, 120); };
+  addEventListener('hashchange', soon); new MutationObserver(m => { if (m.some(x => ![...x.addedNodes].every(n => n.nodeType !== 1 || n.closest('.rs-op')))) soon(); }).observe(document.body, { childList: true, subtree: true }); soon();
+})();
+</script>

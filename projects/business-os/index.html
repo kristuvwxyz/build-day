@@ -4845,7 +4845,7 @@ async function payInboxRun() {
       if (!hits.length && !nums.length && it.from_email) { const e = String(it.from_email).toLowerCase(); hits = allOrderRows().filter(o => pinOpenUnpaid(o) && String(o.email || "").trim().toLowerCase() === e); }
       if (hits.length !== 1) { await S.payinbox.done(it.id, { status: "unmatched", url: url || null }); continue; }
       const o = hits[0], how = nums.length ? "order number in the email" : "sender's email (their only unpaid order)";
-      await pinLog(o, { at: Date.now(), by: "Auto · Gmail", msg: isPdf ? `buyer emailed a PDF payment receipt (${how}): open the shop Gmail to see it` : `buyer emailed a payment receipt (${how})`,
+      await pinLog(o, { at: Date.now(), by: /^web-/.test(it.id) ? "Auto · Website" : "Auto · Gmail", msg: /^web-/.test(it.id) ? "buyer uploaded a payment receipt on their order page" : isPdf ? `buyer emailed a PDF payment receipt (${how}): open the shop Gmail to see it` : `buyer emailed a payment receipt (${how})`,
         text: `From: ${it.from_name ? it.from_name + " <" + it.from_email + ">" : it.from_email || "?"}\nSubject: ${it.subject || "(none)"}`.slice(0, 600), ...(url ? { imgs: [url] } : {}) });
       await S.payinbox.done(it.id, { status: "attached", url: url || null, ref: o.ref || o.num, done_by: "Auto · Gmail" });
     }
@@ -6254,6 +6254,9 @@ ${pay}
 <tr><td style="padding:6px 28px 26px;text-align:center;font-size:12px;color:${k.muted};line-height:1.6">Questions? Just reply to this email.<br><a href="https://regalspritz.com" style="color:${k.brand};text-decoration:none;font-weight:700">regalspritz.com</a> · Fragrance, fit for royalty.</td></tr>
 </table></td></tr></table></body></html>`;
 }
+// Manual bills: a button to the buyer's private order page (balance, QR, receipt upload). /api/site swaps in the signed link.
+const billPageHTML = html => html.replace('<tr><td style="padding:14px 28px 0;font-size:13px', `<tr><td align="center" style="padding:14px 28px 4px"><a href="__ORDER_PAY_LINK__" target="_blank" style="display:inline-block;background:${RR.brand};color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 28px;border-radius:10px;border-bottom:3px solid ${RR.gold}">Upload your receipt</a><div style="font-size:12px;color:${RR.muted};margin-top:8px">Or see your balance and our QR codes. This link is only for you.</div></td></tr>\n<tr><td style="padding:14px 28px 0;font-size:13px`);
+const billPageText = text => text + "\n\nUpload your receipt here (this link is only for you): __ORDER_PAY_LINK__";
 function billText(o, c, link, via) {
   const arr = billArrivedNow(o), dp = billDpFirst(o);
   return [`👑 REGAL SPRITZ PH · ${arr ? "YOUR ORDER HAS ARRIVED" : "YOUR ORDER IS CONFIRMED"}`, `Order ${onum(o)}`, "", arr ? `Hi ${(o.customer || "").split(" ")[0] || "there"}, your pre-order is here! To ship it, please settle the balance${c.sf ? " and shipping fee" : ""}:` : `Hi ${(o.customer || "").split(" ")[0] || "there"}, your pre-order is confirmed with our supplier. To lock it in, please pay the ${dp ? "50% down payment" : "amount"}${c.sf ? " and shipping fee" : ""}:`, "",
@@ -6311,7 +6314,7 @@ async function billSend(id, via, copyOnly) {
     link = r.url;
   }
   const cur = rrFind(id) || o;
-  const r = await S.site.email({ to: o.email, subject: billArrivedNow(o) ? `Your order ${onum(o)} has arrived · balance due ${peso2(c.amt)}` : `Your order ${onum(o)} is confirmed · payment due ${peso2(c.amt)}`, html: billHTML(o, c, link, mode), text: billText(o, c, link, mode), kind: "update" }).catch(e => ({ ok: false, error: e && e.message }));
+  const r = await S.site.email({ to: o.email, subject: billArrivedNow(o) ? `Your order ${onum(o)} has arrived · balance due ${peso2(c.amt)}` : `Your order ${onum(o)} is confirmed · payment due ${peso2(c.amt)}`, html: mode === "manual" ? billPageHTML(billHTML(o, c, link, mode)) : billHTML(o, c, link, mode), text: mode === "manual" ? billPageText(billText(o, c, link, mode)) : billText(o, c, link, mode), kind: "update", payRef: mode === "manual" ? o.num : "" }).catch(e => ({ ok: false, error: e && e.message }));
   if (!r || !r.ok) { if (r && MAIL_LIMIT_RE.test(r.error || "")) { mailLimitHit(); return sheetError("Gmail's daily email limit is reached. Use Copy text for chat, or send tomorrow."); } return sheetError(`Bill not sent: ${(r && r.error) || "the website didn't answer"}.`); }
   const data = { paidAmt: paid, bills: billsAdd(cur, billCopy(o, c, link, mode, false)), bill: { at: Date.now(), due: c.due, amt: c.amt, sf: c.sf, to: o.email, via: mode, link, by: actor() }, log: logAdd(cur, [`emailed a balance bill of ${peso2(c.amt)} (balance ${peso2(c.bal)} + shipping ${peso2(c.sf)}) to ${o.email}, pay by ${billDay(c.due)}`]) };
   if (link) Object.assign(data, { payLink: link, payVia: "maya", mop: "Maya" }); else Object.assign(data, { payVia: "manual" });
@@ -6480,7 +6483,7 @@ async function autoBillSorted(o) {
   if (!cur.email || cur.bill && cur.bill.at || !rrPayable(cur) || VOIDPAY.has(cur.payment) || !S.site || !S.site.email || S.viewAs || S.readOnly || mailPaused()) return false;
   const c = billCalc(cur, billPaid(cur), billShip(cur)); if (!(c.amt > 0)) return false;
   c.due = Date.now() + BILL_DUE_DAYS * 864e5;
-  const r = await S.site.email({ to: cur.email, subject: `Your order ${onum(cur)} has arrived · balance due ${peso2(c.amt)}`, html: billHTML(cur, c, "", "manual"), text: billText(cur, c, "", "manual"), kind: "update" }).catch(e => ({ ok: false, error: e && e.message }));
+  const r = await S.site.email({ to: cur.email, subject: `Your order ${onum(cur)} has arrived · balance due ${peso2(c.amt)}`, html: billPageHTML(billHTML(cur, c, "", "manual")), text: billPageText(billText(cur, c, "", "manual")), kind: "update", payRef: cur.num }).catch(e => ({ ok: false, error: e && e.message }));
   if (!r || !r.ok) { if (r && MAIL_LIMIT_RE.test(r.error || "")) mailLimitHit(); toast(`Balance bill for ${onum(cur)} not sent: ${(r && r.error) || "the website didn't answer"}. Send it from Bill.`); return false; }
   const meta = cur.web ? (S.webmeta.find(d => d.ref === cur.ref) || {}) : cur;
   await rrPatch(cur, { toBill: true, bills: billsAdd(cur, billCopy(cur, c, "", "manual", true)), paidAmt: c.paid, payVia: "manual", mailed: { ...(meta.mailed || {}), arrived: Date.now() }, bill: { at: Date.now(), due: c.due, amt: c.amt, sf: c.sf, to: cur.email, via: "manual", link: "", by: actor(), auto: true },

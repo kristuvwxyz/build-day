@@ -3,6 +3,7 @@
 // The website backend key (RS_BACKEND_KEY) stays here on the server, never in the browser.
 // Customer details pass straight through: nothing is saved or logged here.
 import { sendOrderMail } from "./_mail.js";
+import { cleanRef, payKey } from "./order-pay.js";
 const DEFAULT_URL = "https://script.google.com/macros/s/AKfycbz7R17lKloaq_VaFMK-nDge-9AUXNFmNgaH7WZr2gWJjxRLMn1hEa6HubmeaDbaPzdU4g/exec";
 const STATUSES = new Set(["Placed", "Confirmed", "Packed", "Shipped", "Delivered", "Cancelled", "Refunded"]);
 
@@ -76,7 +77,10 @@ export default async function handler(req, res) {
     // Royal Receipt / update email to one buyer: Brevo first, else the store Gmail via the website backend (opsEmail). Team members only (checked above).
     const to = String(body.to || "").trim().toLowerCase();
     if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i.test(to) || to.length > 120) return res.status(400).json({ ok: false, error: "That email address doesn't look right." });
-    const subject = String(body.subject || "").replace(/[\r\n]+/g, " ").trim().slice(0, 200), html = String(body.html || ""), text = String(body.text || "").slice(0, 20000);
+    const subject = String(body.subject || "").replace(/[\r\n]+/g, " ").trim().slice(0, 200); let html = String(body.html || ""), text = String(body.text || "").slice(0, 20000);
+    // Balance bills carry the buyer's private order page link (signed here, so the key never reaches the browser).
+    const payRef = cleanRef(body.payRef), payUrl = payRef ? `https://www.regalspritz.com/#/account?pay=${payRef}&k=${await payKey(payRef, KEY)}` : "https://www.regalspritz.com/#/account";
+    html = html.split("__ORDER_PAY_LINK__").join(payUrl.replace(/&/g, "&amp;")); text = text.split("__ORDER_PAY_LINK__").join(payUrl);
     if (!subject || !html || html.length > 150000) return res.status(400).json({ ok: false, error: "The receipt is empty or too big." });
     const me = await fetch(`${SB}/rest/v1/rpc/my_member`, { method: "POST", headers: head, body: "{}" }).then(r => r.ok ? r.json() : null).catch(() => null);
     // kind: receipt | update | review | announce | test (announce = marketing: the backend skips buyers marked "No Emails").

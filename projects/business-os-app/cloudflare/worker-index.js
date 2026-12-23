@@ -7,6 +7,7 @@ import stock from "./api/stock.js";
 import reviews from "./api/reviews.js";
 import live from "./api/live.js";
 import site from "./api/site.js";
+import orderPay from "./api/order-pay.js";
 import pushListings from "./api/push-listings.js";
 import photo from "./api/photo.js";
 import fragrantica from "./api/fragrantica.js";
@@ -18,7 +19,7 @@ import config from "./api/config.js";
 import sjeff from "./api/sjeff.js";
 import reviewMail from "./api/review-mail.js";
 
-const API = { products, stock, reviews, live, site, "push-listings": pushListings, photo, fragrantica, shopify, brevo, "maya-check": mayaCheck, "mail-check": mailCheck, config, sjeff, "review-mail": reviewMail };
+const API = { products, stock, reviews, live, site, "order-pay": orderPay, "push-listings": pushListings, photo, fragrantica, shopify, brevo, "maya-check": mayaCheck, "mail-check": mailCheck, config, sjeff, "review-mail": reviewMail };
 
 // Vercel-style request: method, url, headers (lowercase), query (object), body (parsed JSON or text).
 async function makeReq(request, url) {
