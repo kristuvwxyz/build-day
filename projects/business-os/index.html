@@ -11898,4 +11898,15 @@ render();
   startShopSync(c);
 })();
 })();
+
+/* Swipe right on a To ship order (phone) = mark Shipped, after a confirm because the buyer gets the shipped email (K, Dec 23, 2026). */
+(() => {
+  let sx = 0, sy = 0, row = null, dx = 0;
+  document.addEventListener("touchstart", e => { row = null; if (S.view !== "orders" || S.cx.show !== "toship" || !canShip() || innerWidth > 640) return; const tr = e.target.closest("tr[data-row]"); if (!tr || e.target.closest("input,select,button,textarea,a")) return; row = tr; sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; }, { passive: true });
+  document.addEventListener("touchmove", e => { if (!row) return; dx = e.touches[0].clientX - sx; if (Math.abs(e.touches[0].clientY - sy) > 30) { row.style.transform = ""; row = null; return; } if (dx > 0) { row.style.transform = `translateX(${Math.min(dx, 120)}px)`; row.style.background = dx > 90 ? "color-mix(in srgb, #2e9d5b 25%, transparent)" : ""; } }, { passive: true });
+  document.addEventListener("touchend", async () => { if (!row) return; const tr = row, go = dx > 90; row = null; tr.style.transform = ""; tr.style.background = "";
+    if (!go) return; const o = allOrderRows().find(x => String(x.id) === tr.dataset.row); if (!o || o.fulfillment === "fulfilled") return;
+    if (!confirm(`Mark #${o.num} as Shipped?\nThe buyer gets the shipped email (can't be unsent).`)) return;
+    await updateOrder(o, { fulfillment: "fulfilled" }); toast(`#${o.num} shipped.`); }, { passive: true });
+})();
 </script>
