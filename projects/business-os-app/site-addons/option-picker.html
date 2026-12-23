@@ -1,0 +1,73 @@
+<!--
+  Regal Spritz PH: product options as one box with a picture of each option (K, 2026-12-23).
+  Tapping the box opens the list; picking a row uses the page's own option link. If this script fails, the page's own option boxes show.
+-->
+<style>
+html body main#app .pdp-info .pdp-sizes:has(>.rs-pick){display:block!important;padding:0!important;margin:14px 0 16px!important;border:0!important}
+html body main#app .pdp-info .pdp-sizes:has(>.rs-pick)>:not(.rs-pick){display:none!important}
+.rs-pick{font-family:Jost,sans-serif;color:#1d1a20;border-top:1px solid #e9e4ea;padding-top:14px}
+.rs-pick-h{font-size:14px;line-height:20px;margin-bottom:8px}
+.rs-pick-h span{color:#6b6275}
+.rs-pick-b,.rs-pick-r{display:grid!important;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;width:100%;box-sizing:border-box;text-align:left;font:400 15px/20px Jost,sans-serif!important;letter-spacing:0!important;text-transform:none!important;color:#1d1a20!important;text-decoration:none!important;background:#fff;cursor:pointer}
+.rs-pick-b{border:1px solid #b9b0bf;border-radius:3px;padding:6px 14px 6px 6px;margin:0}
+.rs-pick-b svg{transition:transform .2s}
+.rs-pick.open .rs-pick-b{border-color:#5a2363;border-radius:3px 3px 0 0}
+.rs-pick.open .rs-pick-b svg{transform:rotate(180deg)}
+.rs-pick img,.rs-pick i{display:block;width:52px;height:52px;object-fit:cover;border-radius:2px;background:#f0ece4}
+.rs-pick small{display:block;font-size:13px;line-height:18px;color:#6b6275}
+.rs-pick-l{display:none;border:1px solid #d9d3dd;border-top:0;border-radius:0 0 3px 3px;background:#fff}
+.rs-pick.open .rs-pick-l{display:block}
+.rs-pick-r{padding:8px 14px 8px 6px}
+.rs-pick-r+.rs-pick-r{border-top:1px solid #eeeaf0}
+.rs-pick-r.on{background:#f6f1f7}
+.rs-pick-r.on b{color:#5a2363}
+.rs-pick b{font-weight:400}
+.rs-pick-r.on b,.rs-pick-r.on em{font-weight:500}
+.rs-pick em{font-style:normal;font-size:15px;white-space:nowrap}
+.rs-pick-r.off img{opacity:.45}
+.rs-pick-r.off b,.rs-pick-r.off small{color:#857c8c}
+@media(hover:hover){.rs-pick-r:not(.on):hover{background:#faf8fb}}
+.rs-pick-b:focus-visible,.rs-pick-r:focus-visible{outline:2px solid #5a2363;outline-offset:-2px}
+</style>
+<script>
+(function(){
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
+function info(o){
+ var id=o.getAttribute('data-ps'),p=(window.RS_PRODUCTS||[]).filter(function(x){return x.id===id})[0]||{},off=o.classList.contains('off'),sp=o.querySelector('span:not(.rs-so-tag)'),sm=o.querySelector('small');
+ return {id:id,on:o.classList.contains('on'),off:off,name:sp?sp.textContent.trim().replace(/\s+/g,' '):'',img:(p.imgs||[])[0]||'',price:off?'':sm?sm.textContent.trim():'',
+  sub:off?'Sold out':p.kind==='preorder'?'Pre-order'+(p.eta?' \u00b7 ETA '+p.eta:''):'On hand'};
+}
+function row(tag,cls,x){
+ var r=el(tag,cls),m,t=el('div');
+ if(x.img){m=el('img');m.alt='';m.src=x.img}else m=el('i');
+ t.append(el('b','',x.name),el('small','',x.sub));r.append(m,t);return r;
+}
+function build(box){
+ var L=[].map.call(box.querySelectorAll('.ps-opt[data-ps]'),info);if(L.length<2)return;
+ /* sold-out options that are off the product list have no photo: borrow the same size's photo, else any */
+ L.forEach(function(x){if(!x.img){var z=(x.name.match(/[\d.]+ ?ml/i)||[''])[0],m=L.filter(function(y){return y.img&&z&&y.name.indexOf(z)>=0})[0]||L.filter(function(y){return y.img})[0];if(m)x.img=m.img}});
+ L=L.filter(function(x){return !x.off}).concat(L.filter(function(x){return x.off}));
+ var sig=JSON.stringify(L),old=box.querySelector(':scope>.rs-pick');if(old&&old.rsSig===sig)return;
+ var cur=L.filter(function(x){return x.on})[0]||L[0],w=el('div','rs-pick'),h=el('div','rs-pick-h','Option '),b=row('button','rs-pick-b',cur),l=el('div','rs-pick-l');
+ w.rsSig=sig;h.append(el('span','','\u00b7 '+L.length+' choices'));
+ b.type='button';b.setAttribute('aria-expanded','false');b.setAttribute('aria-label','Option: '+cur.name+', '+cur.sub+'. Change option');
+ b.insertAdjacentHTML('beforeend','<svg width="14" height="9" viewBox="0 0 14 9" fill="none" stroke="#5a2363" stroke-width="1.6" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg>');
+ function set(v){w.classList.toggle('open',v);b.setAttribute('aria-expanded',v?'true':'false')}
+ b.addEventListener('click',function(){set(!w.classList.contains('open'))});
+ w.addEventListener('keydown',function(e){if(e.key==='Escape'){set(false);b.focus()}});
+ L.forEach(function(x){
+  var r=row('a','rs-pick-r'+(x.on?' on':'')+(x.off?' off':''),x);r.href='#/p/'+x.id;if(x.on)r.setAttribute('aria-current','true');r.append(el('em','',x.price));
+  r.addEventListener('click',function(e){
+   if(x.on){e.preventDefault();set(false);return}
+   var o=[].filter.call(box.querySelectorAll('.ps-opt[data-ps]'),function(n){return n.getAttribute('data-ps')===x.id})[0];
+   if(o&&!e.metaKey&&!e.ctrlKey){e.preventDefault();o.click()}});
+  l.append(r)});
+ w.append(h,b,l);if(old&&old.classList.contains('open'))set(true);
+ if(old)old.replaceWith(w);else box.append(w);
+}
+function tick(){try{[].forEach.call(document.querySelectorAll('.pdp-info .pdp-sizes'),build)}catch(e){[].forEach.call(document.querySelectorAll('.rs-pick'),function(x){x.remove()})}}
+var q=0;function soon(){if(!q)q=setTimeout(function(){q=0;tick()},60)}
+function start(){tick();new MutationObserver(function(m){if(m.some(function(x){return x.addedNodes.length}))soon();if(!document.querySelector('.rs-pick'))tick()}).observe(document.querySelector('main#app')||document.body,{childList:true,subtree:true})}
+if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
+})();
+</script>
