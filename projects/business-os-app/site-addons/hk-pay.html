@@ -27,6 +27,8 @@
     var lim = box.parentNode.querySelector('.bdo-lim');
     var limT = 'BDO is for \u20b13,000 to \u20b110,000 per order. Choose Manual Processing instead.';
     if (lim && hk && lim.textContent !== limT) lim.textContent = limT;
+    if (hk) { var ws = document.createTreeWalker(box.parentNode, NodeFilter.SHOW_TEXT), tn;   // Manual box text: no Maya for HK orders
+      while ((tn = ws.nextNode())) if (/BDO, Maya or bank/.test(tn.nodeValue)) tn.nodeValue = tn.nodeValue.replace('BDO, Maya or bank', 'BDO or bank'); }
     if (hk && maya.classList.contains('on')) man.click();
   };
   new MutationObserver(function () { fix(); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
