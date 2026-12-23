@@ -47,6 +47,8 @@ export default async function handler(req, res) {
   if (!b || typeof b !== "object") return res.status(400).json({ ok: false, error: "Send JSON." });
   const rpc = async (fn, args) => { const r = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify(args) }); if (!r.ok) throw new Error(fn + " " + r.status); return r.json(); };
   try {
+    // Health check: runs the real lookup for a made-up order. Answers only working / not working, never any details.
+    if (b.action === "ping") { const d = await rpc("order_pay_read", { p_key: KEY, p_refs: ["RS9900001"] }); return res.status(200).json({ ok: !!(d && d.orders && Array.isArray(d.methods) && d.methods.length) }); }
     const ref = cleanRef(b.ref), site = {}; let refs = [];
     const ask = body => fetch(BACKEND, { method: "POST", body: JSON.stringify(body) }).then(r => r.json()).catch(() => null);
     if (typeof b.k === "string" && b.k) {
