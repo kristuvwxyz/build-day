@@ -1390,6 +1390,16 @@ select.status:not([multiple]), select.lcell:not([multiple]) { background-positio
 .stockwatch .sw-l { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .stockwatch .sw-l b { font-size: 12px; color: var(--muted); flex: 1 1 100%; }
 .stockwatch .chip { cursor: pointer; border: 0; }
+
+@media (min-width: 641px) {
+  /* one compact look for every table (K, Dec 23, 2026) */
+  td .ied, td select.ied, td select.status, td input.lcell, td select.lcell { padding-top: 2px !important; padding-bottom: 2px !important; }
+  td .btn, td .btn.sm { padding-top: 2px; padding-bottom: 2px; }
+  td .chip, td .badge { padding-top: 1px; padding-bottom: 1px; }
+  td .dfmt { padding: 1px 0; }
+  table { font-size: 13.5px; }
+  .jnt-info td { padding: 6px 12px !important; }
+}
 </style>
 
 <div class="app">
