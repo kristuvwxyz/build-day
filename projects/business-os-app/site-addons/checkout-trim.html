@@ -15,7 +15,13 @@
 @media (max-width:860px){
   .checkout .co-head h1{font-size:32px!important;line-height:1.15!important;margin:0 0 14px!important}
   .co-form .panel h2{margin-bottom:12px!important}
-  .checkout .co-form .co-login{margin:0 0 14px!important}
+  .checkout .co-form .co-login{margin:0 0 10px!important}
+  .checkout .co-form .fields{gap:8px 10px!important}
+  .checkout .co-form .fields>.field.rs-half2{grid-column:auto!important}
+  .checkout .co-form .fields>.field label{font-size:11.5px!important;line-height:15px!important;margin:0 0 3px!important}
+  .checkout .co-form .fields>.field :is(input,select){height:44px!important;min-height:0!important;padding:0 12px!important;margin:0!important}
+  .checkout .co-form .fields>.field select{padding-right:6px!important;text-overflow:ellipsis}
+  .checkout .co-form .panel{padding-top:16px!important;padding-bottom:16px!important}
   .co-form .ship-opts{margin-top:16px!important}
   .co-form .opt{padding-top:12px!important;padding-bottom:12px!important;row-gap:4px!important}
   .checkout .receipt{align-self:stretch!important;width:100%!important}
@@ -58,6 +64,12 @@
     });
     [].forEach.call(c.querySelectorAll('.ship-opts .right'),function(r){r.classList.toggle('rs-ct-off',/^(—|You book)$/.test(r.textContent.trim()))});
     var em=c.querySelector('.rs-em-note'),el=em&&em.closest('.field').querySelector('label');if(el&&el.textContent==='Email')el.textContent='Email (for receipt and tracking)';
+    ['prov','city'].forEach(function(k){
+      var i=c.querySelector('.fields [name='+k+']');if(!i)return;
+      var f=i.closest('.field'),b=f.querySelector('label'),o=i.options&&i.options[0];f.classList.add('rs-half2');
+      if(b&&b.textContent==='City / municipality')b.textContent='City';
+      if(o&&/^Select (province|city \/ municipality)$/.test(o.textContent))o.textContent='Select';
+    });
     var l=c.querySelector('.co-login'),tag=l&&l.querySelector('.fc-tag');if(tag)tag.classList.toggle('rs-ct-off',/Ordered before\?/.test(l.textContent));
   }
   function soon(){if(!q){q=true;setTimeout(run,60)}}
