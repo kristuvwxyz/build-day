@@ -216,9 +216,17 @@ html.rs-v-pdp main#app .pdp-info .pdp-line .rs-ct{font-size:13px!important;font-
 html.rs-v-pdp main#app .pdp-info .pdp-perks{margin-top:14px!important}
 html.rs-v-pdp main#app .pdp-info .pyr-row small,html.rs-v-pdp main#app .pdp-info .pyr-row span,html.rs-v-pdp main#app .pdp-info .ps-h,html.rs-v-pdp main#app .pdp-info .ps-h b{font-size:14px!important;font-weight:400!important}
 html.rs-v-pdp main#app .pdp-info .pdp-rv span{font-size:13px!important}
-/* cards: name, size and price sit together (K, Dec 23) */
-html main#app .card{gap:10px!important}
-html main#app .card .card-meta{margin-top:-6px!important;padding-top:0!important;gap:0!important;row-gap:0!important}
+/* cards, K picked layout 1 (Dec 23): brand, name, price, size, stars, all close together */
+html body main#app .card{gap:0!important}
+html body main#app .card>a:not(.card-media),html body main#app .card .card-meta{display:contents!important}
+html body main#app .card .card-media{order:0;margin-bottom:10px!important}
+html body main#app .card .card-brand{order:1;margin:0!important;font-size:12px!important;line-height:16px!important}
+html body main#app .card .card-name{order:2;margin:2px 0 0!important;padding:0!important;min-height:0!important;height:auto!important;font-size:14px!important;line-height:19px!important;font-weight:400!important}
+html body main#app .card .card-meta>*{margin:0!important}
+html body main#app .card .card-meta>.price{order:3;margin-top:4px!important;font-size:15px!important;font-weight:600!important;line-height:20px!important}
+html body main#app .card .card-meta>:not(.price){order:4;margin-top:2px!important;font-size:12px!important;line-height:16px!important}
+html body main#app .card .card-rv{order:5;margin:4px 0 0!important;font-size:12px!important}
+@media(min-width:900px){html body main#app .card .card-name{font-size:16px!important;line-height:21px!important}html body main#app .card .card-meta>.price{font-size:16px!important}html body main#app .card .card-meta>:not(.price){font-size:13px!important}}
 /* options: one row each, label left, price right (K, Dec 23: variations looked awkward) */
 html.rs-v-pdp main#app .pdp-info .pdp-sizes .ps-h,html.rs-v-pdp main#app .pdp-info .pdp-sizes .ps-gh{display:none!important}
 html.rs-v-pdp main#app .pdp-info .pdp-sizes{padding-top:0!important}
