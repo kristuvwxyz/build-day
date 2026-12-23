@@ -4732,6 +4732,9 @@ async function lalaSend(inp) {
     if (o.web) { const id = String(o.ref).replace(/[^A-Za-z0-9_-]/g, "_"), cur = S.webmeta.find(d => d.id === id) || {};
       await save("webmeta", id, { ...clean(cur), ref: o.ref, lalaImgs: urls, log: [...(cur.log || []), entry].slice(-50), at: Date.now() }); }
     else { const cur = S.orders.find(x => x.id === o.id) || o; await patch("orders", o.id, { lalaImgs: urls, log: [...(cur.log || []), entry].slice(-80) }); }
+    // Website orders: the photo also shows in the buyer's My Account (tracking "Lalamove listings/<file>"; site-addons/lala-photo.html turns it into the photo).
+    if (o.web && S.site && !String(o.tracking || "").trim()) { const pth = (urls[0].match(/listing-photos\/(.+)$/) || [])[1];
+      if (pth) await S.site.update(o.ref, { tracking: ("Lalamove " + pth).slice(0, 80) }).catch(() => null); }
     const fresh = allOrderRows().find(x => x.id === o.id) || o;
     await updateOrder(fresh, { fulfillment: "fulfilled", ...(courierOf(fresh) === "SDD" ? {} : { courier: "SDD" }) });
   } catch (e) { toast("Couldn't save: " + ((e && e.message) || "try again.")); render(); return; }
