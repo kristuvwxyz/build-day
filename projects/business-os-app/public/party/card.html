@@ -104,14 +104,16 @@ const calDay = (s, out) => { const a = new Date(new Date(s + "T12:00:00+08:00").
 const cal = s => `<div class="cal">${calDay(s)}<div class="arr" aria-hidden="true">→<span>1 night</span></div>${calDay(s, 1)}</div>`;
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = s => { const a = new Date(s + "T12:00:00+08:00"), b = new Date(a.getTime() + 864e5), o = { weekday: "short", month: "short", day: "numeric", timeZone: "Asia/Manila" }; return a.toLocaleDateString("en-US", o) + " – " + b.toLocaleDateString("en-US", o); };
+const FINAL = "d20261227"; // date is final (K, Dec 23, 2026); set to "" to reopen voting
+if (FINAL) for (const i of ["dates", "vf", "who"]) $(i).style.display = "none";
 let cfg = null, votes = [], pick = {}, lead = null, mine = ""; try { mine = localStorage.getItem("rs-party-voted") || ""; } catch (e) {}
 const rpc = (fn, args) => fetch(cfg.url + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: cfg.anonKey, Authorization: "Bearer " + cfg.anonKey, "Content-Type": "application/json" }, body: JSON.stringify(args || {}) }).then(r => r.json());
 function draw() {
   const tal = DATES.map(d => ({ d, y: votes.filter(v => (v.picks || {})[d.id] === "yes"), m: votes.filter(v => (v.picks || {})[d.id] === "no") }));
-  const best = tal.slice().sort((a, b) => b.y.length - a.y.length || a.m.length - b.m.length)[0]; lead = best && best.y.length ? best : null;
+  const best = tal.slice().sort((a, b) => b.y.length - a.y.length || a.m.length - b.m.length)[0]; lead = tal.find(t => t.d.id === FINAL) || (best && best.y.length ? best : null);
   if (!lead) $("status").innerHTML = `<div class="t"><span>Date</span><b>Voting is open</b></div><div class="vote" aria-hidden="true">🗳️</div>`;
-  else { const ms = Math.max(0, new Date(lead.d.start + "T00:00:00+08:00") - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4), p = n => String(n).padStart(2, "0");
-    $("status").innerHTML = `<div class="t"><span>Leading date</span><b>${fmt(lead.d.start)}</b></div><div class="tiles"><div class="tile"><b>${d}</b><span>days</span></div><div class="tile"><b>${p(h)}</b><span>hours</span></div><div class="tile"><b>${p(m)}</b><span>mins</span></div></div>`; }
+  else { const ms = Math.max(0, new Date(lead.d.start + (FINAL ? "T17:00:00+08:00" : "T00:00:00+08:00")) - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4), p = n => String(n).padStart(2, "0");
+    $("status").innerHTML = `<div class="t"><span>${FINAL ? "Final date" : "Leading date"}</span><b>${fmt(lead.d.start)}</b>${FINAL ? "<span>Check-in 5:00 PM · Check-out 2:00 PM<br>Hazen Private Resort, Los Baños, Laguna</span>" : ""}</div><div class="tiles"><div class="tile"><b>${d}</b><span>days</span></div><div class="tile"><b>${p(h)}</b><span>hours</span></div><div class="tile"><b>${p(m)}</b><span>mins</span></div></div>`; }
   const n = Math.max(votes.length, 1);
   $("dates").innerHTML = tal.map(({ d, y, m }) => `<div class="d${lead && lead.d.id === d.id ? " top" : ""}"><div class="h">${cal(d.start)}<div class="dl"><b>Check-in ${new Date(d.start + "T12:00:00+08:00").toLocaleDateString("en-US", { weekday: "long", timeZone: "Asia/Manila" })}</b><small>${d.note}</small></div>${lead && lead.d.id === d.id ? '<span class="lead">★ Leading</span>' : ""}</div>
     <div class="bar"><i style="width:${y.length / n * 100}%;background:var(--y)"></i></div>

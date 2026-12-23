@@ -103,7 +103,7 @@ button{cursor:pointer}
     </div>
     <span class="eyebrow">✦ 2026 Holiday Celebration ✦</span>
     <h1>Christmas Party</h1>
-    <p class="tag">One night away to celebrate a great year together. Pick your dates, and let's make it a night to remember.</p>
+    <p class="tag">One night away to celebrate a great year together. Let's make it a night to remember.</p>
     <ul class="facts"><li>Overnight stay</li><li>23 guests</li><li>Hazen Private Resort · Los Baños, Laguna</li></ul>
    </div>
    <div class="count" id="count">
@@ -161,7 +161,11 @@ input.f,select.f{width:100%;min-height:46px;padding:8px 14px;border:1.5px solid 
 </style>
 <section id="vote">
  <div class="wrap">
-  <h2>When are you <em>free?</em></h2>
+  <h2>The date is <em>set!</em></h2>
+  <div class="tk top" style="max-width:640px;margin-top:22px"><span class="rib" style="animation:none">★ Final date</span>
+   <div class="stub"><div class="m">DEC</div><div class="d">27</div><div class="w">Sunday</div></div>
+   <div class="body"><h3>Sun, Dec 27 – Mon, Dec 28</h3><div class="note">Check-in 5:00 PM · Check-out 2:00 PM the next day</div><div class="note">Hazen Private Resort, Los Baños, Laguna</div></div></div>
+  <div hidden>
   <div class="how"><b>How to vote</b><span>🟣 <b>Regal Spritz team:</b> open <b>RS OS</b> and vote on the Christmas Party card on Home. One vote per login.</span><span>🟡 <b>Llamas Accounting:</b> vote on the party card in your dashboard, or open <a href="https://os.regalspritz.com/party/card.html" style="color:var(--plum2);font-weight:600">os.regalspritz.com/party/card.html</a>.</span><span>🎄 <b>Former Regal Spritz team:</b> sign in to RS OS with the code sent to your email. You'll see only the Christmas Party.</span></div>
   <div class="me">
    <label>Company<select class="f" id="myCo"><option value="">Choose your company</option><option>Regal Spritz</option><option>Llamas Accounting</option></select></label>
@@ -175,6 +179,7 @@ input.f,select.f{width:100%;min-height:46px;padding:8px 14px;border:1.5px solid 
   </form>
   <p class="small">Dates are December check-in days. Check-out is 2:00 PM the next day.</p>
   <div class="cos" id="voters"></div>
+ </div>
  </div>
 </section>
 
@@ -232,7 +237,7 @@ input.f,select.f{width:100%;min-height:46px;padding:8px 14px;border:1.5px solid 
 .tl span{color:var(--mut);font-size:15px}
 @media(max-width:760px){.plan{grid-template-columns:minmax(0,1fr)}}
 </style>
-<style>.day{margin:14px 0 6px;font:700 14px Outfit,system-ui,sans-serif;color:var(--plum2)}.sch,.rooms ul{list-style:none;margin:0;padding:0}.sch li{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.sch b{font-variant-numeric:tabular-nums}.sch span{color:var(--mut)}.plan dl{align-content:start}.plan dl>.rooms{display:block;margin-top:12px}.rooms ul{margin-top:10px;display:grid;gap:8px}.rooms li{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:10px;padding:11px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;font-size:15px}.rooms li span,.rooms li i{color:var(--mut);font-style:normal}</style>
+<style>.day{margin:14px 0 6px;font:700 14px Outfit,system-ui,sans-serif;color:var(--plum2)}.sch,.rooms ul{list-style:none;margin:0;padding:0}.sch li{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.sch b{font-variant-numeric:tabular-nums}.sch span{color:var(--mut)}.plan dl{align-content:start}.plan dl>.rooms{display:block;margin-top:12px}.rooms ul{margin-top:10px;display:grid;gap:8px}.rooms li{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:10px;padding:11px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;font-size:15px}.rooms.amen li{grid-template-columns:70px minmax(0,1fr)}.rooms li span,.rooms li i{color:var(--mut);font-style:normal}</style>
 <section id="plan">
  <div class="wrap">
   <h2>The plan <em>so far</em></h2>
@@ -244,6 +249,7 @@ input.f,select.f{width:100%;min-height:46px;padding:8px 14px;border:1.5px solid 
     <div><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="10" rx="2"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><div><dt>Transport</dt><dd>Regal Spritz: one service from Batangas. Llamas Accounting: to be confirmed. Pickup points and times to follow.</dd></div></div>
     
     <div><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="10" rx="1"/><path d="M12 10v10M3 7h18v3H3zM12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0"/></svg></span><div><dt>Activities</dt><dd>Games, raffle, karaoke, and awards.</dd></div></div>
+   <div class="rooms amen"><h3 style="font-size:19px">What the resort has</h3><ul><li><b>Pools</b><span>Hot spring pools for adults and kids, 3 to 5 ft</span></li><li><b>Jacuzzi</b><span>Jacuzzi, fountain and sprinklers, 1 hour free</span></li><li><b>Rooms</b><span>7 air-conditioned rooms, each with its own bathroom</span></li><li><b>Fun</b><span>Videoke, drum set, electric guitar, billiards, darts, arcade, board games, basketball hoop</span></li><li><b>Kitchen</b><span>Full kitchen, cooking gas, dinnerware and drinking water</span></li><li><b>Parking</b><span>2 cars inside, more parking outside</span></li><li><b>Also</b><span>WiFi, CCTV and caretakers 24/7</span></li></ul><p class="small" style="margin:10px 0 0"><b>Bring your own towel.</b> The resort gives only 10 free pool towels for the whole group.</p></div>
    <div class="rooms"><h3 style="font-size:19px">Rooms</h3><p class="small" style="margin:0">Draft. Each company stays together.</p><ul><li><b>Room 2</b><span>VIP</span><i>1 guest</i></li><li><b>Room 5</b><span>Regal Spritz</span><i>8 guests</i></li><li><b>Room 6</b><span>Llamas Accounting, girls</span><i>8 guests</i></li><li><b>Room 7</b><span>Llamas Accounting, boys</span><i>6 guests</i></li></ul></div>
    </dl>
    <div>
@@ -274,7 +280,7 @@ footer .ll{border-radius:8px;background:#fff;padding:2px}
 }
 </style>
 <nav class="tabs" aria-label="Sections">
- <a href="#vote"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Dates</a>
+ <a href="#vote"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Date</a>
  <a href="#prep"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9"/></svg>Tasks</a>
  <a href="#plan"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Plan</a>
 </nav>
@@ -283,11 +289,11 @@ footer .ll{border-radius:8px;background:#fff;padding:2px}
 <footer>
  <div class="wrap">
   <div class="seals" style="justify-content:center;margin-bottom:8px"><span class="seal"><img src="logo-rs.jpg" alt=""></span><span class="seal ll"><img src="logo-llamas-mark.jpg" alt=""></span></div>
-  <p class="small">Merry Christmas from Regal Spritz and Llamas Accounting.<br>Regal Spritz votes in RS OS. Llamas Accounting votes on the party card.</p>
+  <p class="small">Merry Christmas from Regal Spritz and Llamas Accounting.<br>See you on December 27!</p>
  </div>
 </footer>
 
-<script type="application/json" id="snap">{"asOf": "Dec 23", "dates": [{"id": "d20261226", "start": "2026-12-26", "note": "Right after Christmas"}, {"id": "d20261227", "start": "2026-12-27", "note": "Weekend start"}, {"id": "d20261228", "start": "2026-12-28", "note": "Weekday"}, {"id": "d20261229", "start": "2026-12-29", "note": "Weekday"}], "votes": [], "tasks": [{"id": "t01", "text": "Confirm final headcount: 23 guests", "who": "", "done": true, "order": 1}, {"id": "t02", "text": "Choose the venue: Hazen Private Resort", "who": "", "done": true, "order": 2}, {"id": "t03", "text": "Draft the programme", "who": "", "done": true, "order": 3}, {"id": "t04", "text": "Draft the room assignment", "who": "", "done": true, "order": 4}, {"id": "t05", "text": "Lock in the date", "who": "Dec 27 to 28 is leading", "done": false, "order": 5}, {"id": "t06", "text": "Book the venue", "who": "", "done": false, "order": 6}, {"id": "t07", "text": "Book the Regal Spritz service", "who": "Route: Batangas", "done": false, "order": 7}, {"id": "t08", "text": "Confirm how Llamas Accounting will travel", "who": "", "done": false, "order": 8}, {"id": "t09", "text": "Assign potluck: mains, rice, dessert, drinks", "who": "Both companies", "done": false, "order": 9}, {"id": "t10", "text": "Get raffle prizes and awards", "who": "", "done": false, "order": 10}, {"id": "t11", "text": "Prepare the games and pick the hosts", "who": "", "done": false, "order": 11}, {"id": "t12", "text": "Send reminders and packing list", "who": "", "done": false, "order": 12}]}</script>
+<script type="application/json" id="snap">{"asOf": "Dec 23", "dates": [{"id": "d20261226", "start": "2026-12-26", "note": "Right after Christmas"}, {"id": "d20261227", "start": "2026-12-27", "note": "Weekend start"}, {"id": "d20261228", "start": "2026-12-28", "note": "Weekday"}, {"id": "d20261229", "start": "2026-12-29", "note": "Weekday"}], "votes": [], "tasks": [{"id": "t01", "text": "Confirm final headcount: 23 guests", "who": "", "done": true, "order": 1}, {"id": "t02", "text": "Choose the venue: Hazen Private Resort", "who": "", "done": true, "order": 2}, {"id": "t03", "text": "Draft the programme", "who": "", "done": true, "order": 3}, {"id": "t04", "text": "Draft the room assignment", "who": "", "done": true, "order": 4}, {"id": "t05", "text": "Lock in the date: Dec 27 to 28", "who": "", "done": true, "order": 5}, {"id": "t06", "text": "Book the venue", "who": "", "done": false, "order": 6}, {"id": "t07", "text": "Book the Regal Spritz service", "who": "Route: Batangas", "done": false, "order": 7}, {"id": "t08", "text": "Confirm how Llamas Accounting will travel", "who": "", "done": false, "order": 8}, {"id": "t09", "text": "Assign potluck: mains, rice, dessert, drinks", "who": "Both companies", "done": false, "order": 9}, {"id": "t10", "text": "Get raffle prizes and awards", "who": "", "done": false, "order": 10}, {"id": "t11", "text": "Prepare the games and pick the hosts", "who": "", "done": false, "order": 11}, {"id": "t12", "text": "Send reminders and packing list", "who": "", "done": false, "order": 12}]}</script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -332,12 +338,9 @@ function tick(){if(!target)return;let s=Math.max(0,Math.floor((target-Date.now()
  const d=Math.floor(s/86400);s%=86400;const p=n=>String(n).padStart(2,'0');
  setT('cdd',String(d));setT('chh',p(Math.floor(s/3600)));setT('cmm',p(Math.floor(s%3600/60)));setT('css',p(s%60))}
 setInterval(tick,1000);
-function renderCount(best){
- if(!best){target=null;['cdd','chh','cmm','css'].forEach(i=>$(i).textContent='–');$('cd').textContent='Waiting for votes';$('cv').textContent='';return}
- target=new Date(best.d.start+'T00:00:00+08:00').getTime();
- $('cd').textContent=fmt(best.d.start);
- $('cv').textContent=`★ Leading date · ${best.y.length} yes · ${votes.length} ${votes.length===1?'vote':'votes'} in`;
- tick();
+function renderCount(){ // date is final (K, Dec 23, 2026): count down to check-in
+ target=new Date('2026-12-27T17:00:00+08:00').getTime();
+ $('cd').textContent='Sun, Dec 27 – Mon, Dec 28';$('cv').textContent='★ Final date · Check-in 5:00 PM';tick();
 }
 
 function renderDates(){
@@ -376,9 +379,9 @@ function renderTasks(){
 
 const SNAP=JSON.parse(document.getElementById('snap').textContent);
 function showSnap(){ro=true;dates=SNAP.dates;votes=SNAP.votes;tasks=SNAP.tasks;renderDates();renderTasks();
- say('Vote on your dashboard: RS OS for Regal Spritz, the party card for Llamas Accounting.');
+ say('See you on Sunday, Dec 27, 5:00 PM!');
  document.body.classList.add('ro')}
-const roMsg=()=>say('Vote on your dashboard: RS OS for Regal Spritz, the party card for Llamas Accounting.');
+const roMsg=()=>say('See you on Sunday, Dec 27, 5:00 PM!');
 const norm=s=>String(s||'').trim().toLowerCase();
 const takenBy=n=>votes.find(v=>v.id!==uid&&norm(v.name)===norm(n)&&norm(v.company)===norm(mine.company));
 function lockUI(){const L=!!mine.locked;document.body.classList.toggle('voted',L);
