@@ -1274,6 +1274,18 @@ select.status:not([multiple]), select.lcell:not([multiple]) { background-positio
   .field input, .field select, .field textarea { padding: 6px 8px; }
   .sheet { padding: 12px 14px; gap: 8px; }
 }
+
+.colrow { touch-action: none; }
+.col-grip { padding: 10px 16px; margin: -6px -6px -6px 0; }
+@media (max-width: 640px) {
+  /* Orders header on phones (K, Dec 23, 2026): tighter, smaller buttons, no empty gaps */
+  #view .head { gap: 5px; margin: 0; }
+  #view .head > .btn, #view .head > label.btn, #view .head .btn { flex: 0 0 auto; padding: 3px 9px; font-size: 12px; min-height: 0; line-height: 1.3; }
+  #view .head .btn.primary { flex: 1 1 100%; padding: 6px 10px; }
+  .gs, #view > .gs { margin: 0; }
+  #view > * { margin-top: 0; margin-bottom: 0; }
+  .seg { margin: 0; }
+}
 </style>
 
 <div class="app">
@@ -2341,7 +2353,8 @@ function tickNow() {
 setInterval(tickNow, 1000); setTimeout(tickNow);
 function tickWorkClock() {
   const r = myAtt(), on = r && r.in && !r.out, brk = on && onBreak(r), el = document.getElementById("wclock");
-  if (el) { const idle = !!myMemberId() && (!r || !r.in); el.hidden = !on && !idle; el.classList.toggle("idle", idle); if (idle && el.dataset.h !== "idle") { el.innerHTML = "⏱ Time in"; el.dataset.h = "idle"; } if (on) { const h = `<i></i>${brk ? "On break · " : ""}${hms(workedMs(r))} worked`; if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } el.classList.toggle("brk", !!brk); el.title = brk ? "On break. Tap to end break or time out." : "Timed in at " + mTime(r.in) + ". Tap to take a break or time out."; } }
+  if (el) { const idle = !!myMemberId() && (!r || !r.in); el.hidden = (!on && !idle) || S.view !== "home"; el.classList.toggle("idle", idle);   // only on Home (K, Dec 23, 2026)
+     if (idle && el.dataset.h !== "idle") { el.innerHTML = "⏱ Time in"; el.dataset.h = "idle"; } if (on) { const h = `<i></i>${brk ? "On break · " : ""}${hms(workedMs(r))} worked`; if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } el.classList.toggle("brk", !!brk); el.title = brk ? "On break. Tap to end break or time out." : "Timed in at " + mTime(r.in) + ". Tap to take a break or time out."; } }
   document.querySelectorAll("[data-wtime]").forEach(e => { const t = r && r.in ? hms(workedMs(r)) : ""; if (e.textContent !== t) e.textContent = t; });
   const sb = document.getElementById("tc-live"); if (sb) sb.textContent = hms(workedMs(r));
 }
@@ -4743,7 +4756,14 @@ function colDragInit(box) {
       const sibs = [...box.querySelectorAll(".colrow:not(.dragging)")];
       const next = sibs.find(r => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
       if (next) { if (row.nextElementSibling !== next) box.insertBefore(row, next); } else if (box.lastElementChild !== row) box.appendChild(row);
+      // Flexible drag (K, Dec 23, 2026): scroll the sheet/page while the finger is near the top or bottom edge, so a row can go many places in one drag.
+      lastY = ev.clientY; if (!raf) raf = requestAnimationFrame(autoScroll);
     };
+    let lastY = 0, raf = 0;
+    const sc = box.closest(".sheet") || document.scrollingElement;
+    const autoScroll = () => { raf = 0; if (!row.classList.contains("dragging")) return; const r = sc.getBoundingClientRect ? sc.getBoundingClientRect() : { top: 0, bottom: innerHeight }, top = Math.max(r.top, 0), bot = Math.min(r.bottom, innerHeight), edge = 70;
+      let d = 0; if (lastY < top + edge) d = -Math.ceil((top + edge - lastY) / 3); else if (lastY > bot - edge) d = Math.ceil((lastY - (bot - edge)) / 3);
+      if (d) { sc.scrollTop += d; const sibs = [...box.querySelectorAll(".colrow:not(.dragging)")], next = sibs.find(x => lastY < x.getBoundingClientRect().top + x.getBoundingClientRect().height / 2); if (next) { if (row.nextElementSibling !== next) box.insertBefore(row, next); } else box.appendChild(row); raf = requestAnimationFrame(autoScroll); } };
     const end = () => { row.classList.remove("dragging"); grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", end); grip.removeEventListener("pointercancel", end); };
     grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", end); grip.addEventListener("pointercancel", end);
   });
@@ -5073,13 +5093,13 @@ function viewOrders() {
   if (rfOn) return `${webErrNotice()}${cxTabs}${bulk}${refundPanel()}`;
   return `${webErrNotice()}${cxTabs}
   <div class="shop-slot shop-line">${shopChip()}</div>
-  ${S.site && canOrders() ? `<div style="font-size:12.5px;color:var(--muted);margin:-4px 0 4px">Website orders: <span id="web-state">${S.web.loading || !S.web.loaded ? "Loading…" : S.web.at ? "Updated " + new Date(S.web.at).toLocaleTimeString("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }) + (S.web.ms ? ` · ${(S.web.ms / 1e3).toFixed(1)}s` : "") : ""}</span></div>` : ""}
+  ${S.site && canOrders() ? `<div style="display:none">Website orders: <span id="web-state">${S.web.loading || !S.web.loaded ? "Loading…" : S.web.at ? "Updated " + new Date(S.web.at).toLocaleTimeString("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }) + (S.web.ms ? ` · ${(S.web.ms / 1e3).toFixed(1)}s` : "") : ""}</span></div>` : ""}
   ${ctxDept() === "PACKING" ? packTools() : ""}
   <div class="toolbar">
     <div class="osearch big">${svg("search")}<input id="of-q" type="search" placeholder="Order # (e.g. 9978), name, phone, tag or tracking #" value="${esc(S.of.q)}" aria-label="Search orders" autocomplete="off"></div>
     ${monthSelect()}
     <select id="of-view" aria-label="Order view">${ORDER_VIEWS.map(v => `<option value="${v.id}" ${S.of.view === v.id ? "selected" : ""}>${v.name}</option>`).join("")}</select>
-    <select id="of-ful" aria-label="Fulfillment status"><option value="all">All fulfillment</option>${FUL_PICK.map(f => `<option value="${f.id}" ${S.of.ful === f.id ? "selected" : ""}>${f.name}${f.tag ? " · " + f.tag : ""} (${S.orders.filter(o => o.fulfillment === f.id).length})</option>`).join("")}</select>
+    <select id="of-ful" aria-label="Fulfillment status"><option value="all">All fulfillment</option>${FUL_PICK.filter(f => !f.tag || S.of.ful === f.id || S.orders.some(o => o.fulfillment === f.id)).map(f => `<option value="${f.id}" ${S.of.ful === f.id ? "selected" : ""}>${f.name} (${S.orders.filter(o => o.fulfillment === f.id).length})</option>`).join("")}</select>
     <select id="of-pay" aria-label="Payment status"><option value="all">All payment</option>${PAYMENTS.map(f => `<option value="${f.id}" ${S.of.pay === f.id ? "selected" : ""}>${f.name} (${S.orders.filter(o => o.payment === f.id).length})</option>`).join("")}</select>
     ${(() => { const rows = allOrderRows(), mops = [...new Set(rows.map(o => mopOf(o) || "–"))].sort((a, b) => (a === "–") - (b === "–") || a.localeCompare(b));
       return `<select id="of-mop" aria-label="Mode of payment"><option value="all">All modes of payment</option>${mops.map(m => `<option value="${esc(m)}" ${S.of.mop === m ? "selected" : ""}>${esc(m === "–" ? "Not set" : m)} (${rows.filter(o => (mopOf(o) || "–") === m).length})</option>`).join("")}</select>
