@@ -1258,6 +1258,22 @@ select.status:not([multiple]), select.lcell:not([multiple]) { background-positio
   .cal-h { padding: 4px 6px; }
   .cal-n { font-size: 14px; padding: 0; }
 }
+
+/* Compact on phones too (K, Dec 23, 2026) */
+@media (max-width: 640px) {
+  main { padding: 8px 10px 80px; gap: 6px; }
+  h1 { font-size: 20px; }
+  .head { gap: 6px; }
+  .head .btn { padding: 5px 9px; font-size: 12.5px; }
+  .panel { padding: 8px 10px; gap: 6px; }
+  .toolbar { gap: 5px; }
+  .toolbar select, .toolbar input, .toolbar .btn { padding: 5px 8px; font-size: 13px; min-height: 0; }
+  .osearch.big { min-height: 38px; }
+  .seg button { padding: 4px 9px; font-size: 12.5px; }
+  .li, .list .li { padding-top: 4px; padding-bottom: 4px; }
+  .field input, .field select, .field textarea { padding: 6px 8px; }
+  .sheet { padding: 12px 14px; gap: 8px; }
+}
 </style>
 
 <div class="app">
