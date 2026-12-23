@@ -1345,6 +1345,27 @@ select.status:not([multiple]), select.lcell:not([multiple]) { background-positio
   .pager { margin: 4px 0; gap: 6px; }
   .nbadge { transform: scale(.92); }
 }
+
+.theme-fab { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; width: 34px; height: 34px; font-size: 16px; line-height: 1; padding: 0; align-items: center; justify-content: center; }
+.o-mbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 4px; }
+.o-mbar select { flex: 1 1 auto; max-width: 62%; padding: 5px 28px 5px 9px; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; background-color: var(--surface); }
+.o-mall { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; }
+.o-mall input { width: 20px; height: 20px; }
+@media (max-width: 640px) {
+  /* Orders cards on phones: checkbox on the left beside the Order ID; compact stacked sections (K, Dec 23, 2026) */
+  .otable tbody td.cb, table.stk tbody td.cb { position: absolute; left: 10px; top: 9px; right: auto; width: auto; padding: 0 !important; }
+  .otable tbody tr, table.stk tbody tr { position: relative; padding: 6px 10px 6px 10px; margin-bottom: 6px; }
+  .otable tbody td[data-k="num"], table.stk tbody td[data-k="num"] { padding-left: 30px !important; }
+  table.stk tbody tr { border-radius: 10px; }
+  table.stk tbody td { padding: 2px 0 !important; gap: 8px; font-size: 13px; min-height: 0; }
+  table.stk tbody td::before { font-size: 9.5px; }
+  table.stk tbody td .chip, table.stk tbody td select.status { padding-top: 1px; padding-bottom: 1px; }
+  .sec-act { margin-top: 4px; }
+  /* Listings cards: editable fields look like fields (square frame, like Cost) */
+  .ltable tbody tr[data-lrow] td[data-k] input.lcell, .ltable tbody tr[data-lrow] td[data-k] select.lcell, .ltable tbody tr[data-lrow] td[data-k] select.status { border: 1px solid var(--line) !important; background: var(--surface) !important; border-radius: 6px; padding: 4px 8px !important; min-height: 30px; }
+  .ltable tbody tr[data-lrow] td[data-k="barcode"] .bc-cell { display: flex; gap: 6px; align-items: center; }
+  .ltable tbody tr[data-lrow] td[data-k="kind"] select.status.st-blue, .ltable tbody tr[data-lrow] td[data-k="eta"] select.status.st-blue { background: color-mix(in srgb, var(--info) 12%, var(--surface)) !important; }
+}
 </style>
 
 <div class="app">
@@ -1359,6 +1380,7 @@ select.status:not([multiple]), select.lcell:not([multiple]) { background-positio
       <button type="button" class="btn rf-btn" id="rf-btn" data-act="refresh" title="Refresh this page" aria-label="Refresh this page"><span>Refresh</span></button>
       <h1 id="view-title">Home</h1>
       <div id="nowclock" class="nowclock" aria-live="off" title="Date and time now (Manila)"></div>
+      <button type="button" id="theme-fab" class="theme-fab mobile-only" data-act="toggle-theme" aria-label="Switch light or dark mode">🌙</button>
       <button type="button" id="wclock" class="wclock" data-act="tclock" hidden></button>
       <div class="actions" id="head-actions"></div>
     </div>
@@ -4970,7 +4992,8 @@ function ordersTable(rows, table, st, attr, selAllId) {
   // To ship tab (K, Dec 23, 2026): fixed order Courier · Order · Customer · Qty · Items · Note · Lalamove pic · Total · Fulfillment · Payment · Mode of payment · History · Tracking #
   const cols = lalaCol(table) ? [...["courier", "num", "customer", "items", "ikind", "note", "lala", "total", "fulfillment", "payment", "mop", "activity", "tracking"].filter(k => k === "lala" || ORDER_COLS[k]), ...(visCols(table).includes("actions") ? ["actions"] : [])] : visCols(table), selectable = canPay() || canShip();
   const allSel = rows.length && rows.every(o => S.sel.has(o.id));
-  return `<div class="table-wrap lwrap"><table class="otable ordtable" data-own="1">
+  const mbar = selAllId === "sel-all" ? `<div class="o-mbar mobile-only">${selectable ? `<label class="o-mall"><input type="checkbox" id="sel-all-m" ${allSel ? "checked" : ""}> Select all</label>` : "<span></span>"}<select id="o-sort-m" aria-label="Sort orders">${[["date:desc", "Newest first"], ["date:asc", "Oldest first"], ["num:desc", "Order # high to low"], ["num:asc", "Order # low to high"], ["customer:asc", "Customer A to Z"], ["customer:desc", "Customer Z to A"], ["total:desc", "Total high to low"], ["total:asc", "Total low to high"], ["fulfillment:asc", "Fulfillment status"], ["payment:asc", "Payment status"]].map(([v, l]) => `<option value="${v}" ${v === st.sort + ":" + st.dir ? "selected" : ""}>Sort: ${l}</option>`).join("")}</select></div>` : "";
+  return mbar + `<div class="table-wrap lwrap"><table class="otable ordtable" data-own="1">
     <thead><tr>${selectable ? `<th class="cb"><input type="checkbox" id="${selAllId}" aria-label="Select all" ${allSel ? "checked" : ""}></th>` : ""}${cols.map(k => k === "lala" ? `<th>Lalamove pic</th>` : ORDER_COLS[k].nosort ? `<th>${ORDER_COLS[k].label}</th>` : sortTh(k, ORDER_COLS[k].label, ORDER_COLS[k].cls || "", st, attr)).join("")}</tr></thead>
     <tbody>${rows.map(o => { const v = isVoid(o) && o.payment === "voided"; const done = !v && (isVoid(o) || (o.payment === "paid" && !OPEN_FUL.has(o.fulfillment)));
       return `<tr data-row="${o.id}" class="${S.sel.has(o.id) ? "sel" : ""} ${done ? "done" : ""} ${v ? "void" : ""}">${selectable ? `<td class="cb"><input type="checkbox" data-sel="${o.id}" aria-label="Select ${esc(onum(o))}" ${S.sel.has(o.id) ? "checked" : ""}></td>` : ""}${cols.map(k => k === "lala" ? lalaCell(o) : orderCell(k, o, table).replace(/^<td/, `<td data-k="${k}" data-l="${esc(ORDER_COLS[k].label || "")}"`)).join("")}</tr>`; }).join("")}</tbody>
@@ -8687,8 +8710,11 @@ try {
   }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 } catch (e) {}
 applyTheme();
+setTimeout(() => { const b = document.getElementById("theme-fab"); if (b) b.textContent = themeNow() === "dark" ? "☀️" : "🌙"; }, 0);
 function setTheme(t) { themePref = t; try { localStorage.setItem("rs-theme", t); } catch (e) {} applyTheme(); renderThemeSwitch(); if (S.view === "account") render(); }
 const themeSeg = id => `<div class="seg" role="group" aria-label="Appearance" id="${id}">${THEMES.map(([k, l]) => `<button type="button" data-theme-set="${k}" aria-pressed="${themePref === k}">${l}</button>`).join("")}</div>`;
+function themeNow() { const r = document.documentElement.getAttribute("data-theme"); return r || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); }
+function toggleTheme() { setTheme(themeNow() === "dark" ? "light" : "dark"); const b = $("#theme-fab"); if (b) b.textContent = themeNow() === "dark" ? "☀️" : "🌙"; }
 function renderThemeSwitch() { const el = $("#theme-slot"); if (el) el.innerHTML = themeSeg("theme-rail"); }
 
 /* ---------- attendance ---------- */
@@ -10854,6 +10880,7 @@ document.addEventListener("click", guard(async ev => {
     case "del-task": await remove("tasks", id); closeSheet(); toast("Task deleted."); return;
     case "del-member": await remove("team", id); closeSheet(); toast("Removed from team."); return;
     case "import": return openImport();
+    case "toggle-theme": return toggleTheme();
     case "edit-items": return openItemsEdit(id);
     case "restock-yes": return restockDecide(id, true);
     case "restock-no": return restockDecide(id, false);
@@ -11121,7 +11148,8 @@ document.addEventListener("change", guard(async ev => {
   if (t.id === "l-sort") { const [k, d] = t.value.split(":"); S.ls = { sort: k, dir: d }; S.lpage = 0; render(); return; }
   if (t.id === "l-brand" || t.id === "l-cat") { S[t.id === "l-brand" ? "lbrand" : "lcat"] = t.value; S.lpage = 0; render(); return; }
   if (t.dataset.secall != null) { t.dataset.secall.split(",").filter(Boolean).forEach(id => t.checked ? S.sel.add(id) : S.sel.delete(id)); render(); return; }
-  if (t.id === "sel-all") { const ids = filteredOrders().slice(S.page * PAGE, S.page * PAGE + PAGE).map(o => o.id); ids.forEach(id => t.checked ? S.sel.add(id) : S.sel.delete(id)); render(); return; }
+  if (t.id === "o-sort-m") { const [k, d] = t.value.split(":"); S.of.sort = k; S.of.dir = d; S.page = 0; render(); return; }
+  if (t.id === "sel-all" || t.id === "sel-all-m") { const ids = filteredOrders().slice(S.page * PAGE, S.page * PAGE + PAGE).map(o => o.id); ids.forEach(id => t.checked ? S.sel.add(id) : S.sel.delete(id)); render(); return; }
   if (t.id === "imp-file" && t.files[0]) return readImportFile(t.files[0]);
   if (t.id === "p-photo-file" && t.files[0]) { const fs = [...t.files]; t.value = ""; return pgalAddFiles(fs); }
   if (t.id === "olog-file" && t.files[0]) { ologAddFiles(t.files); t.value = ""; return; }
