@@ -4,6 +4,8 @@
   Same plain font as the new homepage, less empty space, order pages laid out like Shopee. Display only: no order, price or points logic here.
 -->
 <style>
+/* warmer plum (K, Dec 23: the old purple looked blue) */
+html:root{--purple:#5a2363;--purple-deep:#3b1441;--ink:#2a1a2d;--purple-soft:#f6eff5}
 .mobile-nav,.search-ov,html.rs-home main#app,html.rs-v-shop main#app,html.rs-v-acct main#app,html.rs-v-pts main#app{--serif:Jost,sans-serif}
 html.rs-v-shop main#app,html.rs-v-acct main#app,html.rs-v-pts main#app{background:#fff}
 html.rs-v-shop .chip,html.rs-v-shop .select,html.rs-v-acct .st-tabs button,html.rs-v-acct .acct-tabs button{transition:none!important}
@@ -22,7 +24,7 @@ html.rs-home .rv-home .eyebrow,html.rs-home .tt-sec .eyebrow{display:none!import
 .so-row b{font-size:15.5px!important;color:#1d1a20!important}
 .so-all{letter-spacing:0!important;text-transform:none!important;font-size:14.5px!important}
 .rs-dym{padding:12px 16px 0;font:400 15px/1.4 Jost,sans-serif;color:#6b6275;max-width:1280px;margin:auto}
-.rs-dym button{border:0;background:none;padding:8px 4px;font:400 15px/1.4 Jost,sans-serif;color:var(--purple,#4b2a73);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.rs-dym button{border:0;background:none;padding:8px 4px;font:400 15px/1.4 Jost,sans-serif;color:var(--purple,#622b6b);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .rs-find{display:none}
 /* shop cards */
 html.rs-v-shop .card-brand{letter-spacing:0!important;text-transform:none!important;font-size:13px!important;color:#6b6275!important}
@@ -114,13 +116,13 @@ html.rs-v-shop .count-row{margin:10px 0 0!important;padding:0!important}
 html.rs-v-shop .count{letter-spacing:0!important;text-transform:none!important;font-size:13.5px!important}
 html.rs-v-shop main#app .grid{margin-top:8px!important;gap:18px 12px!important}
 /* account */
-html.rs-v-acct .page-head{display:flex;align-items:center;gap:12px;padding:12px 16px!important;text-align:left!important;background:#2b1650!important;border:0!important}
+html.rs-v-acct .page-head{display:flex;align-items:center;gap:12px;padding:12px 16px!important;text-align:left!important;background:#4a1a54!important;border:0!important}
 html.rs-v-pts .page-head{padding:14px 16px!important;text-align:left!important;background:#fff!important;border:0!important}
 html.rs-v-acct .page-head .eyebrow,html.rs-v-acct .page-head p,html.rs-v-pts .page-head .eyebrow{display:none!important}
 html.rs-v-acct .page-head h1,html.rs-v-pts .page-head h1{font:400 19px/1.25 Jost,sans-serif!important;margin:0!important;color:#fff!important}
 html.rs-v-pts .page-head h1{font-size:24px!important;color:#1d1a20!important}
 html.rs-v-pts .page-head p{font-size:15px;margin:2px 0 0}
-.rs-av{flex:none;width:44px;height:44px;border-radius:50%;background:#fff;color:#2b1650;display:grid;place-items:center;font:400 19px/1 Jost,sans-serif}
+.rs-av{flex:none;width:44px;height:44px;border-radius:50%;background:#fff;color:#4a1a54;display:grid;place-items:center;font:400 19px/1 Jost,sans-serif}
 html.rs-v-acct .acct-tabs{margin:0 -16px!important;gap:0!important}
 html.rs-v-acct .acct-tabs button{flex:1!important;letter-spacing:0!important;text-transform:none!important;font:400 15.5px/1.2 Jost,sans-serif!important;padding:14px 6px!important;margin:0 0 -1px!important}
 html.rs-v-acct .acct-tabs button span{letter-spacing:0!important;font-size:13.5px!important}
@@ -128,7 +130,7 @@ html.rs-v-acct .acct-pane{margin-top:0!important}
 html.rs-v-acct .acct-pane[data-p=profile],html.rs-v-acct .acct-pane[data-p=signin],html.rs-v-acct .acct-pane[data-p=track],html.rs-v-acct .acct-pane[data-p=alerts]{padding-top:14px}
 html.rs-v-acct .st-tabs{margin:0 -16px!important;padding:0 6px!important;gap:0!important;border-bottom:1px solid #eeebf0}
 html.rs-v-acct .st-tabs button{flex:none;height:46px!important;padding:0 11px!important;border:0!important;background:none!important;color:#6b6275!important;letter-spacing:0!important;text-transform:none!important;font:400 14.5px/1 Jost,sans-serif!important}
-html.rs-v-acct .st-tabs button.on{color:#2b1650!important;font-weight:500!important;box-shadow:inset 0 -2px 0 #2b1650}
+html.rs-v-acct .st-tabs button.on{color:#4a1a54!important;font-weight:500!important;box-shadow:inset 0 -2px 0 #4a1a54}
 html.rs-v-acct .st-tabs button span{color:inherit!important;margin-left:2px!important}
 html.rs-v-acct .acct-tools{margin:10px 0!important}
 html.rs-v-acct .acct-tools .search{height:42px!important;border:0!important;background:#f2f0f4!important;border-radius:6px;padding:0 14px!important;font-size:16px!important}
@@ -160,7 +162,7 @@ html.rs-v-pdp .pdp-info .eyebrow{letter-spacing:0!important;text-transform:none!
 html.rs-v-pdp .pdp-info h1{font:400 24px/1.2 Jost,sans-serif!important;letter-spacing:-.015em!important;color:#1d1a20!important}
 html.rs-v-pdp .ps-h,html.rs-v-pdp .ps-h b{letter-spacing:0!important;text-transform:none!important;font-size:14.5px!important}
 html.rs-v-pdp main#app .btn,html.rs-v-pdp main#app .btn span,.m-buybar .btn,.m-buybar .btn span,.m-paybar .btn,.drawer .btn,html.rs-v-co main#app .btn{letter-spacing:0!important;text-transform:none!important;font-family:Jost,sans-serif!important;font-size:15.5px!important;font-weight:500!important}
-html.rs-v-pdp .pdp-info .btn-gold{border-color:#2b1650!important;color:#2b1650!important;box-shadow:inset 0 0 0 1px #2b1650!important;background:#fff!important}
+html.rs-v-pdp .pdp-info .btn-gold{border-color:#4a1a54!important;color:#4a1a54!important;box-shadow:inset 0 0 0 1px #4a1a54!important;background:#fff!important}
 html.rs-v-pdp .pyr-row small{letter-spacing:0!important;text-transform:none!important;font-size:14px!important;color:#6b6275!important}
 html.rs-v-pdp .pyr-row span{font:400 15.5px/1.4 Jost,sans-serif!important;color:#1d1a20!important}
 html.rs-v-pdp .acc summary,html.rs-v-pdp details summary{letter-spacing:0!important;text-transform:none!important;font-size:15.5px!important;color:#1d1a20!important}

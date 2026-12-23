@@ -20,10 +20,8 @@
   .hs-link,.npb-cta a{display:inline-flex!important;align-items:center;min-height:40px!important}
 }
 @media (max-width:520px){
-  .pdp .main-img,.pdp .main-img .mi{height:270px!important;aspect-ratio:auto!important}
-  .pdp .main-img img{height:100%!important;width:100%!important;object-fit:cover!important;object-position:center 70%!important}
-  /* scent card and other photos keep the full square */
-  .pdp .thumbs:has(button:nth-child(2)):not(:has(button:first-child.on)) ~ .main-img,.pdp .thumbs:has(button:nth-child(2)):not(:has(button:first-child.on)) ~ .main-img .mi{height:calc(100vw - 32px)!important}
+  /* every photo keeps the full square: the short first photo cut off sets and bags (K, Dec 23) */
+  .pdp .main-img,.pdp .main-img .mi{height:calc(100vw - 32px)!important;aspect-ratio:auto!important}
 }
 </style>
 <script>
