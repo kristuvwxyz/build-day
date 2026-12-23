@@ -26,6 +26,7 @@ html body main#app .pdp-info .pdp-sizes:has(>.rs-pick)>:not(.rs-pick){display:no
 .rs-pick em{font-style:normal;font-size:15px;white-space:nowrap}
 .rs-pick-r.off img{opacity:.45}
 .rs-pick-r.off b,.rs-pick-r.off small{color:#857c8c}
+.rs-pick .rs-so-tag{display:none!important}
 @media(hover:hover){.rs-pick-r:not(.on):hover{background:#faf8fb}}
 .rs-pick-b:focus-visible,.rs-pick-r:focus-visible{outline:2px solid #5a2363;outline-offset:-2px}
 </style>
@@ -34,8 +35,9 @@ html body main#app .pdp-info .pdp-sizes:has(>.rs-pick)>:not(.rs-pick){display:no
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
 function info(o){
  var id=o.getAttribute('data-ps'),p=(window.RS_PRODUCTS||[]).filter(function(x){return x.id===id})[0]||{},off=o.classList.contains('off'),sp=o.querySelector('span:not(.rs-so-tag)'),sm=o.querySelector('small');
+ var g=o.closest('.ps-g'),h=g&&g.querySelector('.ps-gh'),pre=h?/^\s*pre/i.test(h.textContent):p.kind==='preorder'||/^preorder/.test(id);
  return {id:id,on:o.classList.contains('on'),off:off,name:sp?sp.textContent.trim().replace(/\s+/g,' '):'',img:(p.imgs||[])[0]||'',price:off?'':sm?sm.textContent.trim():'',
-  sub:off?'Sold out':p.kind==='preorder'?'Pre-order'+(p.eta?' \u00b7 ETA '+p.eta:''):'On hand'};
+  sub:(pre?'Pre-order':'On hand')+(off?' \u00b7 Sold out':pre&&p.eta?' \u00b7 ETA '+p.eta:'')};
 }
 function row(tag,cls,x){
  var r=el(tag,cls),m,t=el('div');
