@@ -1,14 +1,11 @@
-<!-- What's Inside (K, Dec 23, 2026): the pieces in each set, under Buy it now on the product page.
+<!-- What's Inside (K, Dec 23, 2026): the pieces in each set, first fold-out row on the product page.
      Texts: the original Shopify descriptions kept in the Dec 4 RS OS backup, checked against our own box photos.
      Key = website id without "preorder-". Leave a set out if its contents are not confirmed. -->
 <style>
-.rs-inside{margin:14px 0 0;padding:12px 14px;background:#f6eff5;color:var(--ink,#2a1a2d);font-family:Jost,sans-serif}
-.rs-inside b{display:block;font-weight:500;font-size:15px;margin:0 0 4px}
-.rs-inside ul{list-style:none;margin:0;padding:0}
-.rs-inside li{display:flex;justify-content:space-between;gap:14px;font-size:14.5px;line-height:1.4;padding:5px 0}
-.rs-inside li+li{border-top:1px solid rgba(90,35,99,.12)}
-.rs-inside li span:last-child{white-space:nowrap;color:#6b6275}
-.rs-inside p{margin:6px 0 0;font-size:13.5px;line-height:1.4;color:#6b6275}
+.rs-inside ul{list-style:disc;margin:0 0 18px;padding:0 0 0 18px}
+.rs-inside li{margin:0;padding:0}
+.rs-inside li::marker{color:#a99fb0;font-size:.8em}
+.rs-inside p{margin:-10px 0 18px}
 </style>
 <script>
 (function(){
@@ -29,15 +26,18 @@ var S={
 var NOTE={'jo-malone-discovery-set-missing-myrrh-tonka':'Myrrh & Tonka is not included.'};
 function go(){
  var m=/^#\/p\/([^?&#\/]+)/.exec(location.hash),old=document.querySelector('.rs-inside'),id=m&&decodeURIComponent(m[1]).replace(/^preorder-/,''),L=id&&S.hasOwnProperty(id)&&S[id];
- var at=document.querySelector('.pdp-info .pdp-perks')||document.querySelector('.pdp-info .cond-box');
+ var at=document.querySelector('.pdp-info .acc:not(.rs-inside)');
  if(!L||!at){if(old)old.remove();return}
- if(old&&old.getAttribute('data-id')===id&&old.nextElementSibling===at)return;
+ if(old&&old.getAttribute('data-id')===id)return;
  if(old)old.remove();
- var d=document.createElement('div');d.className='rs-inside';d.setAttribute('data-id',id);
- var b=document.createElement('b');b.textContent='What\u2019s Inside';d.appendChild(b);
- var u=document.createElement('ul');L.forEach(function(x){var li=document.createElement('li');x.forEach(function(t){var s=document.createElement('span');s.textContent=t;li.appendChild(s)});u.appendChild(li)});d.appendChild(u);
+ var d=document.createElement('details');d.className='acc rs-inside';d.setAttribute('data-id',id);
+ var b=document.createElement('summary');b.textContent='What\u2019s Inside';d.appendChild(b);
+ var u=document.createElement('ul');L.forEach(function(x){var li=document.createElement('li');li.textContent=x[1]==='1 pc'?x[0]:x.join(', ');u.appendChild(li)});d.appendChild(u);
  if(NOTE[id]){var p=document.createElement('p');p.textContent=NOTE[id];d.appendChild(p)}
  at.parentNode.insertBefore(d,at);
+ /* another script folds new rows shut; start this one open */
+ d.open=true;[80,300,700].forEach(function(ms){setTimeout(function(){if(!d.rsTouched)d.open=true},ms)});
+ b.addEventListener('click',function(){d.rsTouched=true});
 }
 var t;function soon(){clearTimeout(t);t=setTimeout(go,60)}
 new MutationObserver(soon).observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
