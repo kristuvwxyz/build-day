@@ -336,6 +336,7 @@ select.status { border: 1px solid var(--line); background: var(--surface); borde
 .spark line { stroke: var(--line); stroke-dasharray: 2 2; }
 
 .otable td, .otable th { padding: 7px 10px; }
+@media (min-width: 641px) { .otable td { padding-top: 3px; padding-bottom: 3px; } .otable th { padding-top: 6px; padding-bottom: 6px; } .otable td .chip, .otable td .badge, .otable td select.status { padding-top: 1px; padding-bottom: 1px; } }
 /* Orders sections (To bill, Payment conf…): compact rows like ORDERS; the buttons column stays in view on the right. */
 .sectable td.sec-x { white-space: nowrap; }
 .sectable td.sec-x .badge { margin: 1px 0; }
@@ -1041,11 +1042,11 @@ tr.lgrp td { background: var(--surface-2); border-top: 2px solid var(--line); }
 tr.lgrp .lgrp-n { font-size: 12px; color: var(--muted); }
 /* Listings table, compact rows (K, Dec 23, 2026: rows too tall, show more per screen). Desktop only; phones keep their cards. */
 @media (min-width: 641px) {
-  .ltable td, .ltable th { padding-top: 3px; padding-bottom: 3px; }
+  .ltable td, .ltable th { padding-top: 2px; padding-bottom: 2px; }
   .ltable th { padding-top: 7px; padding-bottom: 7px; }
   .ltable .lcell { padding-top: 2px; padding-bottom: 2px; }
   .ltable .lthumb { width: 36px; }
-  .ltable .lthumb img, .ltable .lthumb svg { width: 30px; height: 30px; border-radius: 5px; }
+  .ltable .lthumb img, .ltable .lthumb svg { width: 26px; height: 26px; border-radius: 4px; }
   .ltable .lthumb svg { padding: 5px; }
   tr.lsub .lthumb img, tr.lsub .lthumb svg { width: 26px; height: 26px; margin-left: 6px; }
   .ltable select.status, .ltable select.lcell { padding-top: 2px !important; padding-bottom: 2px !important; }
@@ -1095,6 +1096,14 @@ body.no-orders .gs { display: none !important; }
 .sheet .oactions > .cancel-btn { grid-column: 1 / -1; background: transparent; color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); font-weight: 600; }
 .sheet .oactions > .cancel-btn:hover { background: color-mix(in srgb, var(--bad) 8%, var(--surface)); }
 .sheet .oactions[style*="font-size:13px"] { display: flex; }
+/* Order sheet v2 (K, Dec 23, 2026): small buttons, ordered items highlighted so the order reads at a glance */
+.sheet .oactions:not([style]) { display: flex; flex-wrap: wrap; gap: 6px; }
+.sheet .oactions:not([style]) > .btn.sm { padding: 5px 10px; font-size: 12.5px; font-weight: 600; border-radius: 8px; }
+.sheet .oactions > .cancel-btn { grid-column: auto; margin-left: auto; }
+.sheet .o-items { gap: 6px; }
+.sheet .o-items .li { background: color-mix(in srgb, var(--gold) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); border-left: 4px solid var(--gold); border-radius: 10px; padding: 9px 12px; }
+.sheet .o-items .li .t { font-size: 15px; font-weight: 700; }
+.sheet .o-items .li .num:last-child { font-weight: 700; }
 .sheet .costs { border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px; background: var(--surface); }
 .sheet .costs .li { padding: 8px 0; }
 
@@ -7250,7 +7259,7 @@ function openOrderDetails(id) {
     <div style="color:var(--muted);font-size:13px">${relTime(o.createdAt)}${o.ref ? " · ref " + esc(o.ref) : ""}${o.imported ? " · imported from Shopify" : ""}${o.assignee ? " · assigned to " + esc(memberName(o.assignee)) : ""}</div>
     ${arch ? `<div class="notice">Cancelled ${relTime(o.archivedAt)}${o.archivedReason ? " · " + esc(o.archivedReason) : ""}${o.archivedBy ? " · by " + esc(o.archivedBy) : ""}.${canAll() ? ` <button class="btn sm" type="button" data-act="restore-order" data-id="${o.id}">Restore</button>` : ""}</div>` : `<div style="display:flex;gap:6px;flex-wrap:wrap">${badge(pay(o.payment))}${badge(ful(o.fulfillment))}<span class="badge grey">${esc(COURIER_LABEL[courierOf(o)])}</span></div>`}
     <div><div style="font-weight:700">${o.customer ? `<button type="button" class="cust-link" data-custof="${o.id}">${esc(o.customer)}</button>` : "No customer"}</div><div style="color:var(--muted);font-size:13px;user-select:all">${[o.email, o.phone].filter(Boolean).map(esc).join(" · ")}</div>${o.address ? `<div style="color:var(--muted);font-size:13px">${esc(o.address)}</div>` : o.pickup ? `<div style="color:var(--muted);font-size:13px">Pickup${o.shipTitle ? " · " + esc(o.shipTitle) : ""}</div>` : ""}</div>
-    <div class="list">${(o.items || []).map((i, n) => `<div class="li"><div class="main"><div class="t"><button type="button" class="linkish item-link" data-act="item-inv" data-pid="${esc(i.productId || "")}" data-name="${esc(i.name)}" title="Open in inventory">${esc(i.qty)}× ${esc(i.name)}</button>${itemFulOf(o, n) ? " " + badge(ful(itemFulOf(o, n))) : ""}</div><div class="s num">${showFrom ? `<span class="from">${i.from ? "from #" + esc(i.from) : "order # unknown"}</span> ` : ""}${peso2(i.price)} each${i.cost ? " · cost " + peso2(i.cost) : ""}${i.sku ? " · " + esc(i.sku) : ""}</div></div><span class="num">${peso2(i.qty * i.price)}</span></div>`).join("")}</div>
+    <div class="list o-items">${(o.items || []).map((i, n) => `<div class="li"><div class="main"><div class="t"><button type="button" class="linkish item-link" data-act="item-inv" data-pid="${esc(i.productId || "")}" data-name="${esc(i.name)}" title="Open in inventory">${esc(i.qty)}× ${esc(i.name)}</button>${itemFulOf(o, n) ? " " + badge(ful(itemFulOf(o, n))) : ""}</div><div class="s num">${showFrom ? `<span class="from">${i.from ? "from #" + esc(i.from) : "order # unknown"}</span> ` : ""}${peso2(i.price)} each${i.cost ? " · cost " + peso2(i.cost) : ""}${i.sku ? " · " + esc(i.sku) : ""}</div></div><span class="num">${peso2(i.qty * i.price)}</span></div>`).join("")}</div>
     ${multi && (o.items || []).some(i => !i.from) && all ? `<button class="btn sm" type="button" data-act="trace-items" data-id="${o.id}" style="align-self:flex-start">Find which order # each item came from (Shopify)</button>` : ""}
     ${o.note || (o.comments || []).length ? `<div class="notebox">${o.note ? `<div><div class="olog-h">Order note</div><div style="white-space:pre-wrap">${esc(o.note)}</div></div>` : ""}${(o.comments || []).map(c => `<div><div class="olog-h">Shopify comment · ${relTime(c.at)}</div><div style="white-space:pre-wrap">${esc(c.text)}</div></div>`).join("")}</div>` : ""}
     <div class="list costs">
@@ -7264,7 +7273,6 @@ function openOrderDetails(id) {
       <div class="li"><span style="font-weight:700">Profit</span><span class="num" style="font-weight:700;color:${profit(o) < 0 ? "var(--bad)" : "var(--good)"}">${isVoid(o) || arch ? "–" : peso2(profit(o))}</span></div>
     </div>
     ${o.editedItemsAt ? `<div style="font-size:12px;color:var(--muted)">Items/prices edited internally ${relTime(o.editedItemsAt)}${o.editedBy ? " by " + esc(o.editedBy) : ""}. Not changed in Shopify.</div>` : ""}
-    ${cp || cf ? `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)">Status: <span class="badge ${pay(o.payment).cls || ""}">${esc(pay(o.payment).name)}</span><span class="badge ${ful(o.fulfillment).cls || ""}">${esc(ful(o.fulfillment).name)}</span> · change these in the Orders table.</div>` : ""}
     ${all ? `${(o.tags || []).filter(x => normTag(x) !== "DISPUTE").length ? `<div class="notebox"><div><div class="olog-h">Old tags (kept as a note)</div><div>🏷 ${esc(o.tags.filter(x => normTag(x) !== "DISPUTE").join(" · "))}</div></div></div>` : ""}<div><button class="btn sm${isDispute(o) ? "" : " ghost"}" type="button" data-act="dispute-toggle" data-id="${o.id}">${isDispute(o) ? "✓ Dispute resolved" : "⚠️ Mark as dispute"}</button></div>
     <details style="font-size:12px;color:var(--muted)"><summary style="cursor:pointer">About refunds and cancelling</summary><div style="margin-top:4px">${o.noStock ? "Imported orders don't change inventory." : "Setting payment to Refunded or Voided puts the items back in stock."} Cancel order moves it to Cancelled orders.</div></details>` : ""}
     ${cs ? `<div class="field"><label for="d-track">Tracking # (waybill) · ${esc(COURIER_LABEL[courierOf(o)] || "")}</label><input id="d-track" value="${esc(o.tracking || "")}" autocomplete="off"></div>${o.tracking ? `<div style="font-size:12.5px">🚚 ${esc(COURIER_LABEL[courierOf(o)])} ${esc(o.tracking)}</div>` : ""}` : ""}
