@@ -91,9 +91,13 @@ html.rs-home .hx .hx-search,html.rs-v-shop .hx .hx-search{visibility:hidden}
 .mobile-nav .mn-who b,.mobile-nav .mn-label,.mobile-nav .mn-small a,.mobile-nav .mn-grp{letter-spacing:0!important;text-transform:none!important;font-family:Jost,sans-serif!important}
 .mobile-nav .mn-who b{font-size:16px!important;color:#1d1a20!important}
 .mobile-nav .mn-label,.mobile-nav .mn-grp{font-size:13.5px!important;color:#6b6275!important;margin:18px 0 2px!important}
-.mobile-nav .mn-small{display:grid!important;grid-template-columns:1fr 1fr;gap:0 18px;margin:0!important}
-.mobile-nav .mn-grp{grid-column:1/3}
-.mobile-nav .mn-small a{font-size:15px!important;color:#1d1a20!important;padding:0!important;min-height:44px;display:flex!important;align-items:center}
+/* Client Care | Guides side by side, The House in one row under them */
+.mobile-nav .mn-small{display:grid!important;grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,auto);grid-auto-flow:column;gap:0 18px;margin:20px 0 0!important;padding:0!important;border:0!important}
+.mobile-nav .mn-small .mn-grp{margin:0 0 4px!important;font-size:12.5px!important}
+.mobile-nav .mn-small .mn-grp~.mn-grp~.mn-grp{grid-area:6/1/7/3;margin:10px 0 0!important;padding-top:12px;border-top:1px solid #eeebf0}
+.mobile-nav .mn-small .mn-grp~.mn-grp~.mn-grp+a{grid-area:7/1}
+.mobile-nav .mn-small .mn-grp~.mn-grp~.mn-grp+a+a{grid-area:7/2}
+.mobile-nav .mn-small a{font-size:13.5px!important;color:#4a4453!important;padding:0!important;margin:0!important;min-height:34px;display:flex!important;align-items:center}
 .so-bar .wrap{height:60px!important}
 /* shop */
 html.rs-v-shop .shop-head{display:none!important}
