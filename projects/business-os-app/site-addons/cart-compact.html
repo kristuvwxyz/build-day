@@ -1,6 +1,6 @@
 <!--
   Compact cart drawer on regalspritz.com (K, 2026-12-23): smaller photos and gaps, brand on one line,
-  50% / Full, quantity and Remove in one row, bigger - and + buttons, delivery folded into the Subtotal label.
+  price left and quantity right in one row (Shopee style), bigger - and + buttons, delivery folded into the Subtotal label.
   Looks and wording only: prices, quantities and the checkout link are untouched.
 -->
 <style>
@@ -8,15 +8,19 @@
 .drawer .drawer-body{padding-top:4px!important}
 .drawer .sel-all{padding-top:6px!important;padding-bottom:6px!important;margin:0!important}
 .drawer .bag-group{padding:6px 0 0!important;margin:0!important}
-.drawer .line.pick{display:grid!important;grid-template-columns:22px 64px minmax(0,1fr) auto!important;gap:8px 12px!important;padding:10px 0 12px!important}
+.drawer .line.pick{display:grid!important;grid-template-columns:22px 76px minmax(0,1fr) auto!important;gap:0 12px!important;padding:10px 0 12px!important;align-items:start}
 .drawer .line.pick>*{margin:0!important}
-.drawer .line.pick>.ln-sel{grid-column:1;grid-row:1;height:64px!important}
-.drawer .line.pick>a.ln-go{grid-column:2;grid-row:1;width:64px!important;height:64px!important}
-.drawer .line.pick .ln-img{width:64px!important;height:64px!important}
-.drawer .line.pick>div:not(.price):not(.ln-ctl){grid-column:3;grid-row:1;min-width:0}
-.drawer .line.pick>.price{grid-column:4;grid-row:1;text-align:right}
-.drawer .line.pick>.price small{display:block;width:54px;margin:2px 0 0 auto!important;line-height:1.3!important;white-space:normal!important}
-.drawer .line.pick>.ln-ctl{grid-column:2/-1;grid-row:2;display:flex!important;flex-wrap:wrap;align-items:center;gap:8px 10px!important;padding:0!important}
+.drawer .line.pick>.ln-sel{grid-column:1;grid-row:1/4;height:76px!important}
+.drawer .line.pick>a.ln-go{grid-column:2;grid-row:1/4;width:76px!important;height:76px!important}
+.drawer .line.pick .ln-img{width:76px!important;height:76px!important}
+.drawer .line.pick>div:not(.price):not(.ln-ctl){grid-column:3/-1;grid-row:1;min-width:0}
+.drawer .line.pick .ln-brand{max-width:calc(100% - 54px)}
+.drawer .line.pick>.ln-ctl{display:contents!important}
+.drawer .line.pick .remove{grid-column:4;grid-row:1;justify-self:end;align-self:start;position:relative;z-index:1;margin:0!important;padding:0 0 8px 8px!important;line-height:16px!important}
+.drawer .line.pick .ln-terms{grid-column:3/-1;grid-row:2;justify-self:start;margin:8px 0 0!important}
+.drawer .line.pick>.price{grid-column:3;grid-row:3;align-self:center;text-align:left;margin:8px 0 0!important}
+.drawer .line.pick>.price small{display:block;margin:0!important;line-height:1.3!important}
+.drawer .line.pick .mini-qty{grid-column:4;grid-row:3;justify-self:end;align-self:center;margin:8px 0 0!important}
 .drawer .ln-brand{letter-spacing:.08em!important;font-size:11.5px!important;line-height:16px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .drawer .ln-name{line-height:1.15!important}
 .drawer .ln-meta{line-height:17px!important;font-size:12.5px!important;margin-top:2px!important}
@@ -25,7 +29,7 @@
 .drawer .mini-qty button{width:28px!important;height:30px!important;padding:0!important}
 .drawer .mini-qty span{min-width:16px;text-align:center}
 .drawer .ln-terms button{padding-left:9px!important;padding-right:9px!important}
-.drawer .ln-ctl .remove{margin-left:auto!important;letter-spacing:.02em!important;text-transform:none!important;font-size:12.5px!important}
+.drawer .ln-ctl .remove{letter-spacing:.02em!important;text-transform:none!important;font-size:12.5px!important}
 .drawer .drawer-foot{padding-top:12px!important;padding-bottom:14px!important}
 .drawer .sum-row{margin:0 0 4px!important}
 .drawer .sum-row.rs-cc-off{display:none!important}
