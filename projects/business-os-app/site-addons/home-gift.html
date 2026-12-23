@@ -7,6 +7,8 @@
 (function(){
 var now=Date.now(),day=function(d){return Date.parse(d+'T00:00:00+08:00')};
 var purple={p:'On hand now. Ships within 24 hours.',b:'See what’s on hand',to:'me',fr:'me',g:'Treat yourself',paper:'#4a1a54',deep:'#321038',rib:'#b9a06a',ribL:'#dcc793',ribD:'#8d7643'};
+/* BDO 0% promo ends Dec 31, 2026 (K, Dec 24): its banner and menu links go off by themselves on Jan 1. Extended? Change this date. */
+var bdoOver=now>=day('2027-01-01');
 var T=now<day('2026-12-30')
  ?{h:'Gifts, ready<br>to go.',p:'On hand now. Ships within 24 hours.',b:'See what’s on hand',to:'Mom',fr:'me',g:'What’s your budget?',paper:'#8a1622',deep:'#123f30',rib:'#174d3a',ribL:'#26694f',ribD:'#0d3225'}
  :purple;
@@ -35,6 +37,7 @@ var cols=el('hx-cols','<div class="cg">'+C.map(function(c,i){return '<a class="c
 var bdo=el('hx-bdo','<a href="#/bdo-installment"><b>0% for up to 12 months</b><span>with your BDO credit card</span></a>');
 var seenB={},pre=P.filter(function(p){return p.kind==='preorder'&&!p.soldOut&&p.max!==0&&p.cat!=='beauty'&&p.imgs&&p.imgs[0]}).sort(function(a,b){return (Date.parse(b.created||'')||0)-(Date.parse(a.created||'')||0)}).filter(function(p){return !seenB[p.brand]&&(seenB[p.brand]=1)}).slice(0,4);
 var po=el('hx-gifts hx-po','<div class="hd"><h2>New pre-orders</h2><a href="#/shop?avail=pre">View all</a></div><div class="grid">'+pre.map(function(p){return '<a class="gc" href="#/p/'+E(p.id)+'"><img src="'+E(p.imgs[0])+'" alt="'+E(p.brand+' '+p.name)+'" loading="lazy"><b>'+E(p.name)+'</b><i>'+E(p.brand)+'</i><u>'+peso(p.price)+'</u></a>'}).join('')+'</div>');
+if(bdoOver)bdo.style.display='none';
 app.append(hero,gifts,cols,po,bdo);
 }
 function arrange(){
@@ -121,6 +124,7 @@ html.rs-home main#app .hs-head h2{font-size:26px!important;color:#1d1a20!importa
 .hx-bdo a{max-width:1212px;margin:auto;padding:26px 16px}
 }
 `;
+if(bdoOver)css+='a[href="#/bdo-installment"]{display:none!important}';
 var st=document.createElement('style');st.id='rs-hn-css';st.textContent=css;document.head.append(st);
 var sig='',root=document.documentElement;
 function home(){return !!(app&&app.querySelector('.hs-trio'))}
