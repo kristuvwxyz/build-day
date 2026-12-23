@@ -1,0 +1,39 @@
+<!-- HK supplier pre-orders (K, Dec 23, 2026): Manual Processing + BDO only, Maya off.
+     Reason: we gather the orders, send them to the supplier, and bill buyers only once the supplier confirms.
+     The feed marks those listings hk: true (api/_webfeed.js). When any ticked cart line is one, checkout hides the
+     Card / E-Wallet (Maya) option, picks Manual Processing, and says why. -->
+<style>
+.rs-hk-note{margin:0 0 12px;padding:12px 14px;border:1px solid var(--gold-light,#d9c59a);background:var(--card,#fffdf8);font-size:13px;line-height:1.5;color:var(--ink,#2a2233)}
+</style>
+<script>
+(function () {
+  // HK ids: the product list flag (hk) plus the live list from /api/stock?hk=1 (works even if the product list is behind).
+  var live = {}, asked = 0;
+  var getLive = function () { if (asked) return; asked = 1;
+    fetch('https://os.regalspritz.com/api/stock?hk=1').then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok && j.ids) { j.ids.forEach(function (id) { live[id] = 1; }); fix(); } }).catch(function () { asked = 0; }); };
+  var hkIds = function () { getLive(); var P = window.RS_PRODUCTS || window.PRODUCTS || []; var s = {}; for (var k in live) s[k] = 1; P.forEach(function (p) { if (p && p.hk) s[p.id] = 1; }); return s; };
+  var cartHasHk = function () {
+    var bag; try { bag = JSON.parse(localStorage.getItem('rs-bag') || '[]'); } catch (e) { bag = []; }
+    var s = hkIds(); return bag.some(function (l) { return l && !l.off && s[l.id]; });
+  };
+  var fix = function () {
+    if (!/#\/checkout/.test(location.hash)) return;
+    var box = document.querySelector('.pay-opts'); if (!box) return;
+    var maya = box.querySelector('[data-pay="maya"]'), man = box.querySelector('[data-pay="manual"]');
+    if (!maya || !man) return;
+    var hk = cartHasHk();
+    maya.style.display = hk ? 'none' : '';
+    var note = box.parentNode.querySelector('.rs-hk-note');
+    if (hk && !note) { note = document.createElement('p'); note.className = 'rs-hk-note';
+      note.textContent = 'Your cart has a pre-order we confirm with our supplier first. Choose Manual Processing (we send your Royal Receipt once confirmed) or BDO.';
+      box.parentNode.insertBefore(note, box); }
+    if (!hk && note) note.remove();
+    var lim = box.parentNode.querySelector('.bdo-lim');
+    var limT = 'BDO is for \u20b13,000 to \u20b110,000 per order. Choose Manual Processing instead.';
+    if (lim && hk && lim.textContent !== limT) lim.textContent = limT;
+    if (hk && maya.classList.contains('on')) man.click();
+  };
+  new MutationObserver(function () { fix(); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  addEventListener('hashchange', fix); fix();
+})();
+</script>

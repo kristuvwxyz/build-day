@@ -1,0 +1,18 @@
+<!-- Lalamove rider photo in My Account (K, Dec 23, 2026). RS OS saves a website order's Lalamove photo as its tracking
+     "Lalamove listings/<file>.jpg" (lalaSend); this turns that text into "Lalamove" + a tap-to-open photo wherever it shows. -->
+<style>.rs-lala{display:inline-flex;align-items:center;gap:8px}.rs-lala img{width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--gold-light,#d9c59a);vertical-align:middle}</style>
+<script>
+(function () {
+  var RE = /^\s*Lalamove\s+(listings\/[A-Za-z0-9_-]+\.(?:jpe?g|png|webp))\s*$/i;
+  var fix = function () {
+    var els = document.querySelectorAll('b, span, td, div');
+    for (var i = 0; i < els.length; i++) { var el = els[i];
+      if (el.children.length || !RE.test(el.textContent || '')) continue;
+      var u = 'https://os.regalspritz.com/img/' + RE.exec(el.textContent)[1];
+      el.innerHTML = '<span class="rs-lala">Lalamove <a href="' + u + '" target="_blank" rel="noopener" title="Rider photo"><img src="' + u + '" alt="Lalamove rider photo" loading="lazy"></a></span>';
+    }
+  };
+  var t = 0; new MutationObserver(function () { clearTimeout(t); t = setTimeout(fix, 150); }).observe(document.documentElement, { childList: true, subtree: true });
+  fix();
+})();
+</script>
