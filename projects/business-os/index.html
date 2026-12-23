@@ -517,6 +517,9 @@ summary.yr span { font-size: 13px; color: var(--muted); }
 .kpis span { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .kpis .hot b { color: var(--bad); }
 .kpis .att { grid-column: span 2; }
+.live-pill { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.live-pill b { font-family: inherit; font-size: 13px; font-weight: 700; color: var(--ink, inherit); }
+.live-pill:hover { background: var(--surface-2); }
 /* Home "Live on website" (K, Dec 23, 2026: layout off): it is the only tile, so it stretched across the page. Small tile, number and label side by side. */
 .kpis > [data-act="live-now"] { flex-direction: row; align-items: center; gap: 12px; width: max-content; max-width: 100%; padding: 10px 16px; }
 .kpis > [data-act="live-now"] b { font-size: 28px; }
@@ -3241,11 +3244,9 @@ function viewHome() {
   // Home (K, Oct 14, 2026): greeting widget always on top, then today's numbers, then what needs attention, then tasks and goals.
   return `<section class="hero hero-w" aria-label="Welcome">
     <div class="hero-l"><span class="hero-date">${new Date(mToday() + "T12:00:00+08:00").toLocaleDateString("en-PH", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</span><h2 class="hero-greet">${greeting()}${fn ? ", " + esc(fn) : ""}!</h2>
+      ${showOrders && S.live != null ? `<button type="button" class="live-pill" data-act="live-now" title="People on regalspritz.com right now (updates every 30 seconds)"><span class="live-dot"></span><b class="num" id="live-n">${S.live}</b> live on website</button>` : ""}
       <figure class="hero-q" title="${esc(q)}${who ? " — " + esc(who) : ""}"><blockquote>“${esc(q)}”</blockquote>${who ? `<figcaption>${esc(who)}</figcaption>` : ""}</figure></div>
     ${att}
-  </section>
-  <section class="kpis" aria-label="Today">
-    ${showOrders && S.live != null ? `<button type="button" data-act="live-now" title="People on regalspritz.com right now (updates every 30 seconds)"><b class="num" id="live-n">${S.live}</b><span><span class="live-dot"></span>Live on website</span></button>` : ""}
   </section>
   ${partyCard()}
   ${"" /* K, Nov 25, 2026: Home kept clean — no task list, alerts or update cards here (they live in Tasks, Orders and Finance) */}
