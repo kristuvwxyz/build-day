@@ -517,6 +517,11 @@ summary.yr span { font-size: 13px; color: var(--muted); }
 .kpis span { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .kpis .hot b { color: var(--bad); }
 .kpis .att { grid-column: span 2; }
+/* Home "Live on website" (K, Dec 23, 2026: layout off): it is the only tile, so it stretched across the page. Small tile, number and label side by side. */
+.kpis > [data-act="live-now"] { flex-direction: row; align-items: center; gap: 12px; width: max-content; max-width: 100%; padding: 10px 16px; }
+.kpis > [data-act="live-now"] b { font-size: 28px; }
+.kpis > [data-act="live-now"] span { white-space: nowrap; }
+.kpis:has(> [data-act="live-now"]:only-child) { display: flex; }
 .kpis .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
 @media (max-width: 480px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* home body: my tasks beside a side column (Employee of the Month, goals) */
