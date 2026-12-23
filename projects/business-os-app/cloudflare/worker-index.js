@@ -94,6 +94,7 @@ async function cached(ctx, request, key, make, swr) {
 
 export default {
   async fetch(request, env, ctx) {
+    globalThis.__rsCtx = ctx;   // lets api/site.js refresh the website order list after replying
     const url = new URL(request.url);
     const path = url.pathname;
     // Listing photos: /img/listings/<file> (Supabase listing-photos, named by content, so cached for a year).

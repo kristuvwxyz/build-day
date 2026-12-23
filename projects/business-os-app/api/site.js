@@ -11,7 +11,7 @@ const STATUSES = new Set(["Placed", "Confirmed", "Packed", "Shipped", "Delivered
 //  - signed-in team members are remembered for 60 s (saves two database calls on every request),
 //  - the website order list is shared for 10 s between devices (every device asked Apps Script separately, which is slow),
 //    and dropped the moment anyone changes something through this route.
-const AUTH_OK = new Map(), LIST_MEMO = { key: "", at: 0, json: null, flight: null }, AUTH_MS = 60e3, LIST_MS = 10e3;
+const AUTH_OK = new Map(), LIST_MEMO = { key: "", at: 0, json: null, flight: null }, AUTH_MS = 60e3, LIST_MS = 10e3, STALE_MS = 120e3;
 let floorSent = 0;
 
 export default async function handler(req, res) {
@@ -184,6 +184,16 @@ export default async function handler(req, res) {
   if (!isList) { LIST_MEMO.at = 0; LIST_MEMO.json = null; }   // anything else may change an order: next list is fresh
   if (isList && LIST_MEMO.json && LIST_MEMO.key === memoKey && Date.now() - LIST_MEMO.at < LIST_MS) {
     res.setHeader("Server-Timing", "memo;dur=0"); return res.status(200).json(LIST_MEMO.json);
+  }
+  // Older than 10 s but under 2 min: send the last list at once and refresh it in the background (no waiting for Apps Script).
+  const ctx = globalThis.__rsCtx;
+  if (isList && ctx && ctx.waitUntil && LIST_MEMO.json && LIST_MEMO.key === memoKey && Date.now() - LIST_MEMO.at < STALE_MS) {
+    if (!LIST_MEMO.flight) {
+      let done; LIST_MEMO.flight = new Promise(r => { done = r; });
+      ctx.waitUntil(fetch(process.env.RS_BACKEND_URL || DEFAULT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(call), redirect: "follow" })
+        .then(r => r.json()).then(j => { if (j && j.ok) { LIST_MEMO.json = j; LIST_MEMO.at = Date.now(); done(j); } else done(null); }).catch(() => done(null)).finally(() => { LIST_MEMO.flight = null; }));
+    }
+    res.setHeader("Server-Timing", "stale;dur=0"); return res.status(200).json(LIST_MEMO.json);
   }
   if (isList && LIST_MEMO.flight && LIST_MEMO.key === memoKey) {   // another device is already asking: share its answer
     const j = await LIST_MEMO.flight.catch(() => null); if (j) return res.status(200).json(j);
