@@ -1,0 +1,41 @@
+<!--
+  Regal Spritz PH: "Loved by the Court" on Home always starts at the newest review (K, Dec 24, 2026).
+  The site's auto-scrolling lanes landed on older ones; this shows the latest 8, newest first, swipe for more.
+-->
+<style>
+.rv-home .rv-marquee { display: none !important; }
+.rv-latest { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 20px 12px; scroll-padding-left: 20px; -webkit-overflow-scrolling: touch; }
+.rv-latest > .rv { flex: 0 0 min(330px, 82vw); scroll-snap-align: start; margin: 0; }
+</style>
+<script>
+(function () {
+  var timer = 0;
+  function run() {
+    timer = 0;
+    var m = document.querySelector('.rv-home .rv-marquee');
+    if (!m || (m.nextElementSibling && m.nextElementSibling.className === 'rv-latest')) return;
+    var seen = {}, cards = [];
+    var all = m.querySelectorAll('.rv');
+    for (var i = 0; i < all.length; i++) {
+      var key = all[i].textContent.replace(/\s+/g, ' ');
+      if (seen[key]) continue;
+      seen[key] = 1;
+      var d = /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}, \d{4}/.exec(key);
+      cards.push({ el: all[i], at: d ? Date.parse(d[0]) || 0 : 0 });
+    }
+    if (!cards.length) return;
+    cards.sort(function (a, b) { return b.at - a.at; });
+    var row = document.createElement('div');
+    row.className = 'rv-latest';
+    cards.slice(0, 8).forEach(function (c) {
+      var x = c.el.cloneNode(true);
+      x.removeAttribute('aria-hidden'); x.removeAttribute('inert');
+      row.appendChild(x);
+    });
+    m.parentNode.insertBefore(row, m.nextSibling);
+  }
+  function soon() { if (!timer) timer = setTimeout(run, 80); }
+  new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true });
+  soon();
+})();
+</script>
