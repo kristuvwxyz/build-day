@@ -945,6 +945,14 @@ table select.status, table select.lcell, .otable td select { text-align: center;
 .ordtable .hist-btn, .dc .hist-btn { align-items: center; text-align: center; margin: 0 auto; }
 .dc td.hist-td { min-width: 170px; } .dc select.ied.status { width: auto; min-width: 0; font-size: 12px; font-weight: 600; padding: 3px 22px 3px 10px; border-radius: 6px; }
 .ordtable .note-t { text-align: center; }
+.ordtable .note-hl { background: var(--amber-bg); color: var(--amber); font-weight: 700; border-radius: 6px; padding: 1px 6px; }
+.note-cust { color: var(--muted); }
+.notetip { position: fixed; z-index: 200; display: none; max-width: min(440px, 92vw); max-height: 60vh; overflow: hidden; background: var(--surface); border: 2px solid var(--amber); border-radius: 12px; box-shadow: 0 12px 36px rgba(0,0,0,.28); padding: 12px 14px; pointer-events: none; }
+.notetip b { display: block; font-size: 12px; letter-spacing: .06em; color: var(--amber); margin-bottom: 6px; }
+.notetip div { font-size: 17px; font-weight: 600; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.status.ful-hero { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 12px; flex-shrink: 0; }
+.ful-hero small { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; opacity: .75; }
+.ful-hero b { font-size: 22px; line-height: 1.2; text-transform: uppercase; }
 /* Compact rows */
 .ordtable td { padding-top: 3px; padding-bottom: 3px; line-height: 1.25; }
 .ordtable th { padding-top: 5px; padding-bottom: 5px; }
@@ -4052,6 +4060,7 @@ function openWebOrder(ref) {
   openSheet(`<h2 style="margin:0">#${esc(String(o.ref || "").replace(/^#/, ""))} ${webBadge(o)}</h2>
     <p style="margin:0;color:var(--muted);font-size:13px">${esc(webTime(o.date, o))} · ${esc(o.payment || "")}${o.payRef && !/bdo\.com\.ph/i.test(o.payRef) ? ` · Maya ref <code>${esc(o.payRef)}</code>` : ""}</p>
     ${webReqChips(o)}
+    ${(w => w ? fulHero(w.fulfillment) : "")(webAsOrders().find(w => w.ref === o.ref))}
     ${(() => { const m = S.webmeta.find(d => d.ref === o.ref), sh = o.shippedAt ? webTime(o.shippedAt) : m && m.shippedAt ? webTime(m.shippedAt) : "", rc = o.receivedAt ? webTime(o.receivedAt) : ""; return sh || rc ? `<div style="font-size:13px;display:flex;gap:14px;flex-wrap:wrap">${sh ? `<span>🚚 Shipped <b>${esc(sh)}</b></span>` : ""}${rc ? `<span>✅ Buyer tapped Order received <b>${esc(rc)}</b></span>` : `<span style="color:var(--muted)">Not marked received by the buyer yet</span>`}</div>` : ""; })()}
     ${retReq(o) ? `<div class="notice" style="border-left:4px solid var(--bad)">↩️ Return request · <b>${esc(retReq(o).status)}</b>: ${esc(retReq(o).reason || "")}${retReq(o).details ? " · " + esc(retReq(o).details) : ""} <button type="button" class="btn ghost sm" data-act="ret-go">Open Returns</button></div>` : ""}
     ${o.shipPref && SHIP_PREF[o.shipPref] ? `<div style="font-size:13px">${shipPrefChip(o)} <span style="color:var(--muted)">${esc(SHIP_PREF_TIP[o.shipPref].replace(/^Buyer chose at checkout: /, ""))}</span></div>` : ""}
@@ -4865,18 +4874,18 @@ function tagCell(tags) {
 /* ---------- order table columns (arrangeable per department) ---------- */
 const ORDER_COLS = {
   num: { label: "Order" }, source: { label: "Source" }, date: { label: "Date" }, items: { label: "Qty" }, ikind: { label: "Items" }, customer: { label: "Customer" }, assigned: { label: "Assigned to" },
-  total: { label: "Total", cls: "r" }, payment: { label: "Payment status" }, mop: { label: "Mode of payment" }, fulfillment: { label: "Fulfillment status" }, courier: { label: "Courier" },
+  total: { label: "Total", cls: "r" }, payment: { label: "Payment status" }, mop: { label: "MOP" }, fulfillment: { label: "Fulfillment status" }, courier: { label: "Courier" },
   tracking: { label: "Tracking #" }, waybill: { label: "Waybill" }, tags: { label: "Tags" }, note: { label: "Note" }, activity: { label: "History" }, phone: { label: "Phone" }, address: { label: "Ship to" }, actions: { label: "Actions", nosort: true },
 };
 const TABLE_COLS = {
-  orders: { all: ["num", "source", "date", "items", "ikind", "customer", "total", "payment", "mop", "fulfillment", "courier", "tracking", "waybill", "note", "activity", "phone", "address", "actions"], show: ["num", "source", "date", "items", "ikind", "customer", "total", "payment", "mop", "fulfillment", "courier", "tracking", "note", "activity"],
-    byDept: { PACKING: ["num", "date", "customer", "items", "ikind", "address", "phone", "courier", "waybill", "fulfillment", "payment", "actions"] } },
+  orders: { all: ["num", "note", "date", "customer", "items", "ikind", "total", "fulfillment", "payment", "mop", "courier", "tracking", "source", "waybill", "phone", "address", "actions"], show: ["num", "note", "date", "customer", "items", "ikind", "total", "fulfillment", "payment", "mop", "courier", "tracking"],
+    byDept: { PACKING: ["num", "note", "date", "customer", "items", "ikind", "address", "phone", "courier", "waybill", "fulfillment", "payment", "actions"] } },
   listings: { personal: true, labels: { badges: { label: "Badges" }, size: { label: "Size" }, type: { label: "Type" }, cat: { label: "Collection" }, barcode: { label: "Barcode" }, kind: { label: "OH / PO" }, eta: { label: "ETA" }, price: { label: "SRP", cls: "r pcell" }, compare: { label: "Compare at", cls: "r pcell" }, cost: { label: "Cost", cls: "r pcell" }, stock: { label: "In stock", cls: "r" }, committed: { label: "Committed", cls: "r" }, status: { label: "Status" }, web: { label: "Website" } },
     all: ["status", "size", "type", "stock", "committed", "cost", "price", "compare", "kind", "eta", "badges", "cat", "barcode", "web"], show: ["status", "size", "type", "stock", "committed", "cost", "price", "compare", "kind", "eta", "badges", "cat", "barcode", "web"] },
   packing: { all: ["num", "date", "customer", "items", "ikind", "address", "phone", "courier", "waybill", "fulfillment", "payment", "mop", "total", "actions"], show: ["num", "date", "customer", "items", "ikind", "address", "phone", "courier", "waybill", "fulfillment", "payment", "actions"] },
 };
 // Listings columns are saved per person; order tables per department.
-const colKey = table => TABLE_COLS[table].personal ? `u_${myMemberId() || S.uid || "me"}_${table}${table === "listings" ? "2" : ""}` : `${ctxDept()}_${table}`;
+const colKey = table => TABLE_COLS[table].personal ? `u_${myMemberId() || S.uid || "me"}_${table}${table === "listings" ? "2" : ""}` : `${ctxDept()}_${table}${table === "orders" ? "3" : ""}`;
 const colLabel = (table, k) => (TABLE_COLS[table].labels || ORDER_COLS)[k].label;
 const colPref = table => S.colprefs.find(p => p.id === colKey(table));
 // Department tabs (K, Oct 15, 2026): each person can drag them into their own order (saved in colprefs).
@@ -5022,6 +5031,17 @@ const kindCell = o => { const c = kindCounts(o); return `<span class="ik-cell">$
     tip.style.display = "block"; const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
     tip.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; tip.style.top = (r.bottom + h + 12 > innerHeight ? r.top - h - 6 : r.bottom + 6) + "px"; });
   addEventListener("scroll", hide, true); })();
+// Note hover box (K, Dec 24, 2026): big and easy to read so the packer doesn't miss important details.
+(() => { let tip = null;
+  const hide = () => { if (tip) tip.style.display = "none"; };
+  document.addEventListener("mouseover", e => { const el = e.target.closest && e.target.closest("[data-notetip]"); if (!el) return hide();
+    if (!tip) { tip = document.createElement("div"); tip.className = "notetip"; document.body.appendChild(tip); }
+    tip.innerHTML = `<b>📝 ${esc(el.dataset.noteof)} · NOTE</b><div>${esc(el.dataset.notetip)}</div>`;
+    tip.style.display = "block"; const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; tip.style.top = Math.max(8, r.bottom + h + 12 > innerHeight ? r.top - h - 6 : r.bottom + 6) + "px"; });
+  document.addEventListener("click", hide, true);
+  addEventListener("scroll", hide, true); })();
+const fulHero = f => `<div class="ful-hero status st-${clsKey(ful(f))}"><small>FULFILLMENT STATUS</small><b>${esc(ful(f).name)}</b></div>`;
 // Each sales person keeps one color in "Assigned to" (Unassigned stays grey).
 const ASSIGN_ST = ["st-blue", "st-teal", "st-violet", "st-pink", "st-orange", "st-green", "st-amber", "st-red"];
 const assigneeSt = id => { if (!id) return "st-grey"; const team = [...S.team].sort((a, b) => String(a.id).localeCompare(String(b.id))); let i = team.findIndex(m => m.id === id);
@@ -5047,8 +5067,10 @@ function orderCell(k, o, table) {
     case "courier": return `<td>${canShip() ? `<select class="status ${COURIER_ST[courierOf(o)] || "st-grey"}" data-oset="courier" data-id="${o.id}" aria-label="Courier">${COURIERS.map(c => `<option value="${c}" ${courierOf(o) === c ? "selected" : ""}>${COURIER_LABEL[c]}</option>`).join("")}</select>` : esc(COURIER_LABEL[courierOf(o)])}</td>`;
     case "tracking": return `<td class="nowrap num" style="font-size:12.5px">${o.tracking ? `${esc(o.tracking)}${o.shopShippedAt ? ` <span title="Sent to Shopify" style="color:var(--good)">✓</span>` : ""}` : `<span style="color:var(--muted)">–</span>`}</td>`;
     case "waybill": return `<td class="wb-cell">${o.tracking ? `<div class="num" style="font-size:12.5px;font-weight:600">${esc(o.tracking)}${o.shopShippedAt ? ` <span style="color:var(--good)" title="Sent to Shopify">✓</span>` : o.shopShipErr ? ` <span style="color:var(--bad)" title="${esc(o.shopShipErr)}">!</span>` : ""}</div>` : ""}${canShip() ? `<div class="wb-row"><input class="wb-in" data-wb="${o.id}" autocomplete="off" placeholder="${o.tracking ? "Re-scan" : "Scan / type + Enter"}" aria-label="Waybill for ${esc(onum(o))}"><label class="btn sm" for="wbc-${o.id}" style="cursor:pointer" title="Scan with camera">📷</label><input id="wbc-${o.id}" data-wbcam="${o.id}" type="file" accept="image/*" capture="environment" hidden></div>` : ""}</td>`;
-    case "note": { const extra = `${oldTagsNote(o)}${o.siteNote ? `<div class="note-t" style="color:var(--muted)" title="Customer note: ${esc(o.siteNote)}">Customer: ${esc(o.siteNote)}</div>` : ""}${(o.comments || []).length ? noteIcons({ ...o, note: "" }) : ""}`;
-      return canAll() && !o.archived ? `<td class="note-cell" data-noteedit="${o.id}" title="Click to edit the note">${o.note ? `<div class="note-t">${esc(o.note)}</div>` : `<span class="tag-add">+ Note</span>`}${extra}</td>` : `<td>${o.note ? `<div class="note-t">${esc(o.note)}</div>` : extra ? "" : `<span style="color:var(--muted)">–</span>`}${extra}</td>`; }
+    case "note": { const extra = `${oldTagsNote(o)}${o.siteNote ? `<div class="note-t note-cust">Customer: ${esc(o.siteNote)}</div>` : ""}${(o.comments || []).length ? noteIcons({ ...o, note: "" }) : ""}`;
+      const tip = [o.note || "", o.siteNote ? "Customer: " + o.siteNote : "", ...(o.comments || []).map(c => "Comment: " + c.text)].filter(Boolean).join("\n\n"), tipA = tip ? ` data-notetip="${esc(tip)}" data-noteof="${esc(onum(o))}"` : "";
+      const main = o.note ? `<div class="note-t note-hl">${esc(o.note)}</div>` : "";
+      return canAll() && !o.archived ? `<td class="note-cell" data-noteedit="${o.id}"${tipA}${tip ? "" : ` title="Click to add a note"`}>${main || `<span class="tag-add">+ Note</span>`}${extra}</td>` : `<td class="note-cell"${tipA}>${main || (extra ? "" : `<span style="color:var(--muted)">–</span>`)}${extra}</td>`; }
     case "activity": { const l = o.log || [], last = l[l.length - 1]; return `<td>${last ? `<button type="button" class="hist-btn" data-hist="${o.id}" title="${esc((last.by || "") + " " + (last.msg || ""))} · click for full history"><span class="hist-t"><b>${esc(String(last.by || "").split(",")[0])}</b> ${esc(last.msg || "")}</span><small>${esc(relTime(last.at))}${l.length > 1 ? ` · ${l.length}` : ""}</small></button>` : `<span style="color:var(--muted)">–</span>`}</td>`; }
     case "tags": return canAll() && !o.archived ? `<td class="tag-cell" data-tagedit="${o.id}" title="Click to edit tags">${tagCell(o.tags)}${(o.tags || []).length ? "" : `<span class="tag-add">+ Tag</span>`}</td>` : `<td>${tagCell(o.tags)}</td>`;
     case "phone": return `<td class="nowrap" style="user-select:all">${esc(o.phone || (o.ship || {}).phone || "")}</td>`;
@@ -5102,8 +5124,8 @@ async function lalaSend(inp) {
   toast(`${onum(o)}: Lalamove photo saved · marked Shipped.`); render();
 }
 function ordersTable(rows, table, st, attr, selAllId) {
-  // To ship tab (K, Dec 23, 2026): fixed order Courier · Order · Customer · Qty · Items · Note · Lalamove pic · Total · Fulfillment · Payment · Mode of payment · History · Tracking #
-  const cols = lalaCol(table) ? [...["courier", "num", "customer", "items", "ikind", "note", "lala", "total", "fulfillment", "payment", "mop", "activity", "tracking"].filter(k => k === "lala" || ORDER_COLS[k]), ...(visCols(table).includes("actions") ? ["actions"] : [])] : visCols(table), selectable = canPay() || canShip();
+  // To ship tab (K, Dec 24, 2026): same order as the other tabs (Order · Note · Date · Customer · Qty · Items · Total · Fulfillment · Payment · MOP · Courier · Tracking #), plus the Lalamove pic button; no History column (it is in the order sheet).
+  const cols = lalaCol(table) ? [...["num", "note", "date", "customer", "items", "ikind", "lala", "total", "fulfillment", "payment", "mop", "courier", "tracking"].filter(k => k === "lala" || ORDER_COLS[k]), ...(visCols(table).includes("actions") ? ["actions"] : [])] : visCols(table), selectable = canPay() || canShip();
   const allSel = rows.length && rows.every(o => S.sel.has(o.id));
   const mbar = selAllId === "sel-all" ? `<div class="o-mbar mobile-only">${selectable ? `<label class="o-mall"><input type="checkbox" id="sel-all-m" ${allSel ? "checked" : ""}> Select all</label>` : "<span></span>"}</div>` : "";
   return mbar + `<div class="table-wrap lwrap"><table class="otable ordtable" data-own="1">
@@ -7628,12 +7650,13 @@ function openOrderDetails(id) {
   const showFrom = multi || (o.items || []).some(i => i.from && i.from !== o.num);
   openSheet(`
     <div class="sheet-title"><h3>${esc(onum(o))}</h3></div>
+    ${arch ? "" : fulHero(o.fulfillment)}
     ${all ? `<div class="oactions"><button class="btn sm" type="button" data-act="edit-items" data-id="${o.id}">✏️ Edit items</button>${o.customer ? "" : `<button class="btn sm" type="button" data-act="edit-contact" data-id="${o.id}">📍 Contact & shipping</button>`}<button class="btn sm" type="button" data-act="receipt" data-id="${o.id}">👑 Royal Receipt</button>${ARRIVED_FUL.includes(o.fulfillment) && o.payment !== "paid" ? `<button class="btn sm" type="button" data-act="bill" data-id="${o.id}">🧾 Bill balance</button>` : ""}${payBtns(o)}<button class="btn sm" type="button" data-act="merge-pick" data-id="${o.id}">⇄ Merge</button><button class="btn sm" type="button" data-act="order-cal" data-id="${o.id}">📅 Add to calendar</button>${(o.mergedParts || []).length ? `<button class="btn sm" type="button" data-act="unmerge" data-id="${o.id}">Unmerge</button>` : ""}<span style="flex:1"></span><button class="btn sm cancel-btn" type="button" data-act="archive-order" data-id="${o.id}">✕ Cancel order</button></div>` : ""}
     ${!all && !S.readOnly ? `<div class="oactions"><button class="btn sm" type="button" data-act="order-cal" data-id="${o.id}">📅 Add to calendar</button>${arch ? "" : `<button class="btn sm" type="button" data-act="receipt" data-id="${o.id}">👑 Royal Receipt</button>${ARRIVED_FUL.includes(o.fulfillment) && o.payment !== "paid" ? `<button class="btn sm" type="button" data-act="bill" data-id="${o.id}">🧾 Bill balance</button>` : ""}${payBtns(o)}`}${cp ? `<button class="btn sm" type="button" data-act="edit-contact" data-id="${o.id}">📍 Contact & shipping</button>` : ""}</div>` : ""}
     ${(() => { const ts = S.tasks.filter(t => t.orderId === o.id && (isCEO() || !ceoTask(t))).sort((a, b) => (a.due || "").localeCompare(b.due || "")); return ts.length ? `<div class="oactions" style="font-size:13px">📅 On the calendar: ${ts.map(t => `<button type="button" class="chip" data-task="${t.id}">${t.due ? fmtDate(t.due) : "No date"} · ${esc(t.title.slice(0, 40))} · ${esc(tstat(t.status).name)}</button>`).join("")}</div>` : ""; })()}
     ${isDispute(o) ? `<div class="notice" style="border-color:var(--bad);color:var(--bad)">⚠️ <b>Dispute.</b> Check that this is resolved before dispatch. Remove the DISPUTE tag once it is.</div>` : ""}
     <div style="color:var(--muted);font-size:13px">${relTime(o.createdAt)}${o.ref ? " · ref " + esc(o.ref) : ""}${o.imported ? " · imported from Shopify" : ""}${o.assignee ? " · assigned to " + esc(memberName(o.assignee)) : ""}</div>
-    ${arch ? `<div class="notice">Cancelled ${relTime(o.archivedAt)}${o.archivedReason ? " · " + esc(o.archivedReason) : ""}${o.archivedBy ? " · by " + esc(o.archivedBy) : ""}.${canAll() ? ` <button class="btn sm" type="button" data-act="restore-order" data-id="${o.id}">Restore</button>` : ""}</div>` : `<div style="display:flex;gap:6px;flex-wrap:wrap">${badge(pay(o.payment))}${badge(ful(o.fulfillment))}<span class="badge grey">${esc(COURIER_LABEL[courierOf(o)])}</span></div>`}
+    ${arch ? `<div class="notice">Cancelled ${relTime(o.archivedAt)}${o.archivedReason ? " · " + esc(o.archivedReason) : ""}${o.archivedBy ? " · by " + esc(o.archivedBy) : ""}.${canAll() ? ` <button class="btn sm" type="button" data-act="restore-order" data-id="${o.id}">Restore</button>` : ""}</div>` : `<div style="display:flex;gap:6px;flex-wrap:wrap">${badge(pay(o.payment))}<span class="badge grey">${esc(COURIER_LABEL[courierOf(o)])}</span></div>`}
     <div><div style="font-weight:700">${o.customer ? `<button type="button" class="cust-link" data-custof="${o.id}">${esc(o.customer)}</button>` : "No customer"}</div><div style="color:var(--muted);font-size:13px;user-select:all">${[o.email, o.phone].filter(Boolean).map(esc).join(" · ")}</div>${o.address ? `<div style="color:var(--muted);font-size:13px">${esc(o.address)}</div>` : o.pickup ? `<div style="color:var(--muted);font-size:13px">Pickup${o.shipTitle ? " · " + esc(o.shipTitle) : ""}</div>` : ""}</div>
     <div class="list o-items">${(o.items || []).map((i, n) => `<div class="li"><div class="main"><div class="t"><button type="button" class="linkish item-link" data-act="item-inv" data-pid="${esc(i.productId || "")}" data-name="${esc(i.name)}" title="Open in inventory">${esc(i.qty)}× ${esc(i.name)}</button>${itemFulOf(o, n) ? " " + badge(ful(itemFulOf(o, n))) : ""}</div><div class="s num">${showFrom ? `<span class="from">${i.from ? "from #" + esc(i.from) : "order # unknown"}</span> ` : ""}${peso2(i.price)} each${i.cost ? ` · <b class="k-cost">COST ${peso2(i.cost)}</b>` : ""}${(() => { const sp = eiProd(i.productId, i.name); return sp ? ` · <b class="k-srp">SRP ${peso2(sp.price)}</b>` : ""; })()}${i.sku ? " · " + esc(i.sku) : ""}</div></div><span class="num">${peso2(i.qty * i.price)}</span></div>`).join("")}</div>
     ${multi && (o.items || []).some(i => !i.from) && all ? `<button class="btn sm" type="button" data-act="trace-items" data-id="${o.id}" style="align-self:flex-start">Find which order # each item came from (Shopify)</button>` : ""}
