@@ -1,0 +1,16 @@
+<!-- Same collection names as RS OS (K, Dec 24, 2026): the menu says "For Him" / "For Her", not "Men" / "Women". -->
+<script>
+(function () {
+  var NEW = { 'Men': 'For Him', 'Women': 'For Her' };
+  var fix = function () {
+    var els = document.querySelectorAll('a[href*="cat=him"], a[href*="cat=her"], h1, h2, option, button');
+    for (var i = 0; i < els.length; i++) { var el = els[i];
+      if (el.closest && el.closest('#rs-reviews, .o2-it, .ord-it')) continue;
+      var n = el.firstChild;
+      if (el.childNodes.length === 1 && n.nodeType === 3 && NEW.hasOwnProperty(n.nodeValue.trim())) n.nodeValue = NEW[n.nodeValue.trim()];
+    }
+  };
+  var t = 0; new MutationObserver(function () { clearTimeout(t); t = setTimeout(fix, 80); }).observe(document.documentElement, { childList: true, subtree: true });
+  fix();
+})();
+</script>
