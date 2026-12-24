@@ -7122,7 +7122,50 @@ async function cleanCut(blob) {
   for (let j = 0; j < N; j++) { if (A[j] < 128 && !out[j]) A[j] = 255; d[j * 4 + 3] = A[j]; }
   g.putImageData(im, 0, 0); return c;
 }
+/* Photo QA (K, Dec 24, 2026: "Do not allow that faulty photo edit na makalusot sa site"). Byredo Mojave Ghost got the marble template
+   pasted onto a photo that already was a template (3 marble steps + white arch shapes). Same logic as webcake-edits/photoqa.py:
+   count thin, wide, centred gold lines with light pixels above and below (= stage gold bars). A good photo 1 has exactly one, at
+   0.88–0.93 of the height. More than one = template on template; none / elsewhere = raw photo or the old drawn stand. */
+const TPL_QA_OK = new Set();   // photo URLs that passed the check this session
+async function tplStageLines(src) {
+  const N = 400, bl = typeof src === "string" ? await (await fetch(src)).blob() : src, im = await createImageBitmap(bl);
+  const cv = document.createElement("canvas"); cv.width = N; cv.height = N; const g = cv.getContext("2d", { willReadFrequently: true });
+  g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, N, N); const d = g.getImageData(0, 0, N, N).data;
+  const gold = new Uint8Array(N * N), frac = new Float64Array(N), rowMean = new Float64Array(N);
+  for (let y = 0; y < N; y++) { let n = 0, s = 0; for (let x = 0; x < N; x++) { const i = (y * N + x) * 4, r = d[i], gg = d[i + 1], b = d[i + 2]; s += r + gg + b;
+      if (r > 120 && gg > 85 && b < 120 && r - b > 55 && r >= gg) { gold[y * N + x] = 1; n++; } } frac[y] = n / N; rowMean[y] = s / (3 * N); }
+  const avg = (a, b) => { if (b <= a) return 0; let s = 0; for (let k = a; k < b; k++) s += frac[k]; return s / (b - a); };
+  const out = []; let i = 0;
+  while (i < N) { if (!(frac[i] > .30)) { i++; continue; } let j = i; while (j + 1 < N && frac[j + 1] > .30) j++;
+    const thin = j - i + 1 <= 10, above = i > 0 ? avg(Math.max(0, i - 8), i) : 0, below = j + 1 < N ? avg(j + 1, Math.min(N, j + 9)) : 0;
+    if (thin && above < .10 && below < .10) { let best = 0, x0 = N, x1 = -1;
+      for (let yy = i; yy <= j; yy++) { let run = 0; for (let x = 0; x < N; x++) { if (gold[yy * N + x]) { run++; if (run > best) best = run; if (x < x0) x0 = x; if (x > x1) x1 = x; } else run = 0; } }
+      const centered = x1 >= 0 && Math.abs((x0 + x1) / 2 - N / 2) <= .03 * N, light = rowMean[Math.max(0, i - 6)] > 190 && rowMean[Math.min(N - 1, j + 8)] > 175;
+      if (best >= .30 * N && centered && light) out.push(Math.round(i / N * 1000) / 1000); }
+    i = j + 1; }
+  return out;
+}
+async function tplQA(src) {
+  const lines = await tplStageLines(src);
+  const why = !lines.length ? "no marble stage" : lines.length > 1 ? lines.length + " stage lines (template on template)" : (lines[0] < .88 || lines[0] > .93) ? "stage line at " + lines[0].toFixed(2) : "";
+  return { ok: !why, why, lines };
+}
+const tplBlocked = why => Object.assign(new Error("photo blocked: faulty template (" + why + ")"), { blocked: true });
+// Is this photo already on a template (cream backdrop + a gold stage line near 0.90)? Then it must never be used as the raw photo.
+async function tplIsTemplate(blob) {
+  const lines = await tplStageLines(blob); if (!lines.some(y => y >= .84 && y <= .95)) return false;
+  const im = await createImageBitmap(blob), W = 160, H = Math.max(1, Math.round(160 * im.height / im.width)), cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data;
+  const cream = (x, y) => { const k = (y * W + x) * 4, r = d[k], gg = d[k + 1], b = d[k + 2]; return r > 205 && gg > 195 && b > 175 && r - b >= -4 && r - b < 45 && !(r > 248 && gg > 248 && b > 248); };
+  return [[4, 4], [W - 5, 4], [4, Math.round(H * .3)], [W - 5, Math.round(H * .3)]].filter(([x, y]) => cream(x, y)).length >= 3;
+}
 async function annCompose(blob) {
+  if (await tplIsTemplate(blob)) throw tplBlocked("the photo is already a template");
+  const data = await annCompose1(blob), qa = await tplQA(data);
+  if (!qa.ok) throw tplBlocked(qa.why);
+  return data;
+}
+async function annCompose1(blob) {
   let im = null;
   try { im = await cleanCut(blob); } catch (e) { console.warn("cleanCut", e); }
   if (!im) { try { im = await whiteCut(blob); } catch (e) {} }
@@ -7337,21 +7380,29 @@ async function tplOne(id) {
   let p = S.products.find(x => x.id === id); if (!p || !S.photos || !tplNeeds(p)) return false;
   if (p.tplBusy && Date.now() - p.tplBusy < 3 * 60e3) return false;
   UNDO.at = 0; await patch("products", id, { tplBusy: Date.now() }).catch(() => {});
-  const L = tplImgs(p); let imgs = [...L]; const u = { tplBusy: 0 };
+  const L = tplImgs(p); let imgs = [...L]; const u = { tplBusy: 0 }; let blocked = "";
+  const qaPass = url => { TPL_QA_OK.add(url); return url; };
   try {
     if (prCards(p).includes(L[0])) u.tplFail = L[0];
     // retpl (Oct 15, 2026): remake photo 1 from its original (tplFrom) on the current template; the old one stays until the new one is ready.
     else if (p.retpl && /^https?:/.test(p.tplFrom || "")) {
       try { const r = await S.photos.save({ data: await annCompose(await annBlob(p.tplFrom)) }); if (!r || !r.ok || !r.url) throw new Error((r && r.error) || "photo save failed");
-        imgs = [r.url, ...imgs.slice(1)]; u.tplOk = r.url; u.retpl = null; u.imgsBeforeRetpl = L; }
-      catch (e) { console.warn("retemplate", id, e); u.retpl = null; u.retplFail = p.tplFrom; }
+        imgs = [qaPass(r.url), ...imgs.slice(1)]; u.tplOk = r.url; u.retpl = null; u.imgsBeforeRetpl = L; }
+      catch (e) { console.warn("retemplate", id, e); u.retpl = null; u.retplFail = p.tplFrom; if (e.blocked) blocked = e.message; }
     }
     else if (p.tplOk !== L[0] && p.tplFail !== L[0]) {
       try { const bl = await annBlob(L[0]);
-        if (await annOnTemplate(bl)) u.tplOk = L[0];
-        else { let url = tplMemo.get(L[0]); if (!url) { const r = await S.photos.save({ data: await annCompose(bl) }); if (!r || !r.ok || !r.url) throw new Error((r && r.error) || "photo save failed"); url = r.url; tplMemo.set(L[0], url); }
+        if (await annOnTemplate(bl) || await tplIsTemplate(bl)) {
+          // Photo 1 is already a template (e.g. copied from another listing): keep it only if it passes the check. A faulty one is
+          // remade from the raw white photo (tplFrom) only; never composed again on top of itself (Dec 24, 2026).
+          const qa = await tplQA(bl);
+          if (qa.ok) u.tplOk = qaPass(L[0]);
+          else if (/^https?:/.test(p.tplFrom || "") && p.tplFrom !== L[0]) { const r = await S.photos.save({ data: await annCompose(await annBlob(p.tplFrom)) }); if (!r || !r.ok || !r.url) throw new Error((r && r.error) || "photo save failed");
+            imgs = [qaPass(r.url), ...imgs.filter(x => x !== L[0] && x !== r.url)]; u.tplOk = r.url; u.imgsBeforeQa = L; }
+          else throw tplBlocked(qa.why); }
+        else { let url = tplMemo.get(L[0]); if (!url) { const r = await S.photos.save({ data: await annCompose(bl) }); if (!r || !r.ok || !r.url) throw new Error((r && r.error) || "photo save failed"); url = qaPass(r.url); tplMemo.set(L[0], url); }
           imgs = [url, ...imgs.filter(x => x !== url)]; u.tplOk = url; u.tplFrom = L[0]; if (!p.photoOrig) u.photoOrig = L; }
-      } catch (e) { console.warn("template", id, e); u.tplFail = L[0]; }
+      } catch (e) { console.warn("template", id, e); u.tplFail = L[0]; if (e.blocked) blocked = e.message; }
     }
     const key = scKey(p), mine = [u.tplOk, p.tplOk, p.tplFrom, u.tplFrom].filter(Boolean);
     // K, Oct 13, 2026: Fragrantica's own scent cards are replaced by ours (our template), never kept. Without notes we can't make ours, so theirs stays.
@@ -7384,10 +7435,19 @@ async function tplOne(id) {
         if (r && r.ok && r.url) { imgs = imgs.filter(x => x !== old); imgs.splice(Math.min(1, imgs.length), 0, r.url); u.shadeCard = { key: skey, url: r.url, hex }; } } }
   } finally {
     p = S.products.find(x => x.id === id); if (!p) return false;
+    // Last guard before anything reaches imgs[0] / photo / tplOk: a new photo 1 or tplOk must have passed the stage-line check.
+    for (const c of [...new Set([imgs[0] !== L[0] ? imgs[0] : "", u.tplOk || ""])].filter(Boolean)) {
+      if (TPL_QA_OK.has(c)) continue;
+      let qa = null; try { qa = await tplQA(await annBlob(c)); } catch (e) { qa = { ok: false, why: "photo could not be checked" }; }
+      if (qa.ok) { TPL_QA_OK.add(c); continue; }
+      blocked = "photo blocked: faulty template (" + qa.why + ")"; imgs = [...L]; delete u.tplOk; delete u.tplFrom; delete u.photoOrig; delete u.imgsBeforeRetpl; delete u.imgsBeforeQa; u.tplFail = L[0]; break; }
     const want = prWant({ ...p, ...u }, imgs);
     if (want && JSON.stringify(want) !== JSON.stringify(imgs)) { const gone = imgs.filter(x => !want.includes(x)); u.photoTrim = { at: Date.now(), removed: [...new Set([...((p.photoTrim || {}).removed || []), ...gone])] }; imgs = want; }
     const changed = JSON.stringify(imgs) !== JSON.stringify(L);
-    UNDO.at = 0; await patch("products", id, { ...u, ...(changed ? { photo: imgs[0], imgs, webSync: "pending", log: logAdd(p, [(u.photoTrim ? "photos: " + (imgs.length === 1 ? "own photo only" : "photo + scent card") + " (rule Oct 14)" : "photos: template first") + (u.card && u.card.url ? " + scent card" : "") + (u.shadeCard && u.shadeCard.url ? " + shade card" : "")], "Auto · photos") } : {}) }).catch(() => {});
+    const msgs = [...(changed ? [(u.photoTrim ? "photos: " + (imgs.length === 1 ? "own photo only" : "photo + scent card") + " (rule Oct 14)" : "photos: template first") + (u.card && u.card.url ? " + scent card" : "") + (u.shadeCard && u.shadeCard.url ? " + shade card" : "")] : []), ...(blocked ? ["photo blocked: faulty template"] : [])];
+    if (blocked) u.tplBlocked = { at: Date.now(), src: L[0], why: blocked };
+    UNDO.at = 0; await patch("products", id, { ...u, ...(changed ? { photo: imgs[0], imgs, webSync: "pending" } : {}), ...(msgs.length ? { log: logAdd(p, msgs, "Auto · photos") } : {}) }).catch(() => {});
+    if (blocked) console.warn(id, blocked);
     return changed;
   }
 }
@@ -8080,7 +8140,11 @@ document.addEventListener("dragleave", e => { const z = e.target.closest && e.ta
 document.addEventListener("drop", e => { const z = e.target.closest && e.target.closest("#p-photos, .var-ph"); const fs = (e.dataTransfer && e.dataTransfer.files) || []; if (!z || !fs.length) return; e.preventDefault(); z.classList.remove("drop-on");
   if (z.id === "p-photos") return pgalAddFiles(fs);
   const inp = z.querySelector('input[type="file"]'); try { const dt = new DataTransfer(); dt.items.add(fs[0]); inp.files = dt.files; varPhoto(inp); } catch (err) { toast("Couldn't use that photo. Tap the photo to choose it instead."); } });
-const varPhotoReset = url => ({ imgs: [url], photo: url, tplOk: null, tplFrom: null, tplFail: null, card: null });
+// A photo picked from another listing keeps that listing's raw white photo (tplFrom), so the auto-photo job checks it and, if it
+// is faulty, remakes it from the raw photo only, never by putting the template on a template again (Dec 24, 2026). tplOk stays empty
+// so the copied photo is always checked again here.
+const varPhotoReset = url => { const src = S.products.find(x => x.tplOk === url && /^https?:/.test(x.tplFrom || "") && x.tplFrom !== url);
+  return { imgs: [url], photo: url, tplOk: null, tplFrom: src ? src.tplFrom : null, tplFail: null, card: null }; };
 const varNum = v => { const n = String(v || "").replace(/[^\d.]/g, ""); return n ? Number(n) : 0; };
 function varRowsRead() {
   return [...document.querySelectorAll("#var-rows tr[data-var]")].map(tr => { const g = k => (tr.querySelector(`[data-vf="${k}"]`) || {}).value || "";
