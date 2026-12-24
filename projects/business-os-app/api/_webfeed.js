@@ -27,7 +27,7 @@ export function webProducts(products) {
       price: Number(p.price) || 0, was: saleOver(p) ? null : Number(p.compareAt) > 0 ? Number(p.compareAt) : p.wasNull === false ? 0 : null,
       imgs: (p.imgs && p.imgs.length ? p.imgs : p.photo && !p.photo.startsWith("data:") ? [p.photo] : []).filter((u, i, all) => all.indexOf(u) === i && !(i && TWIN.has(String(u).split("/").pop()))), notes: p.notes || {}, accords: p.accords || [],
       isNew: !!p.isNew || badgesOf(p).includes("New arrival"), badges: saleOver(p) ? badgesOf(p).filter(b => !/clearance/i.test(b)) : badgesOf(p), eta: p.eta || "", ...(isOutW(p) ? { soldOut: true } : {}), vac: !!p.vac, ...(HK_SUP.test(String(p.supplier || "").trim()) && p.kind === "preorder" ? { hk: true } : {}),
-      ...(p.inspiredBy ? { insp: p.inspiredBy } : {}), ...(p.category === "arabian" && p.gender ? { gd: p.gender } : {}), ...(p.category === "secondreign" && String(p.description || "").trim() ? { desc: String(p.description).trim().slice(0, 3000) } : {}), created: p.webCreated || new Date(p.createdAt || Date.now()).toISOString().replace(/\.\d+Z$/, "+00:00"),
+      ...(p.inspiredBy ? { insp: p.inspiredBy } : {}), ...(p.ptype === "Set" && String(p.inclusions || "").trim() ? { inc: String(p.inclusions).trim().slice(0, 1500) } : {}), ...(p.category === "arabian" && ["him", "her", "unisex"].includes(p.gender) ? { gd: p.gender } : {}), ...(p.category === "secondreign" && String(p.description || "").trim() ? { desc: String(p.description).trim().slice(0, 3000) } : {}), created: p.webCreated || new Date(p.createdAt || Date.now()).toISOString().replace(/\.\d+Z$/, "+00:00"),
     }));
 }
 

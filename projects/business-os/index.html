@@ -1033,7 +1033,17 @@ tr.lgrp td { background: var(--surface-2); border-top: 2px solid var(--line); }
 .var-table th, .var-table td, .var-table td.num { text-align: center; } .var-table input, .var-table select { text-align: center; text-align-last: center; }   /* K, Oct 16, 2026: centred titles and values */
 .var-table input, .var-table select { padding: 5px 6px; font-size: 13px; }
 .var-table select { min-width: 96px; } .var-table select[data-vf="eta"] { min-width: 110px; } .var-table select[data-vf="kind"] { min-width: 112px; }
-.sheet:has(.var-table) { width: min(1200px, 100%); }
+.sheet:has(#p-gender) { width: min(1480px, 100%); }
+.var-table tr.var-inc td { text-align: left; white-space: normal; padding-top: 0; } .var-inc label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; } .var-inc label span { font-weight: 400; } .var-inc textarea { width: 100%; max-width: 560px; text-align: left; font-size: 13.5px; }
+.p-colls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .p-colls .pc-lab { font-size: 12.5px; color: var(--muted); }
+.qtypad { position: fixed; inset: 0; z-index: 90; background: rgba(20, 10, 20, .55); display: flex; align-items: flex-end; justify-content: center; }
+.qp-box { width: min(440px, 100%); background: var(--surface); border-radius: 18px 18px 0 0; padding: 18px 20px calc(20px + env(safe-area-inset-bottom, 0px)); text-align: center; }
+.qp-h { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.qp-row { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 14px 0 4px; }
+.qp-row button { width: 68px; height: 68px; font-size: 34px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2); color: inherit; touch-action: manipulation; }
+.qp-row input { width: 130px; height: 68px; font-size: 38px; text-align: center; font-weight: 700; }
+.qp-was { font-size: 12.5px; color: var(--muted); }
+.qp-act { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; } .qp-act .btn { justify-content: center; min-height: 48px; font-size: 16px; }
 /* K, Dec 4, 2026: badges per variation, duplicate a variation, drop many photos */
 .var-bdg { position: relative; } .var-bdg summary { list-style: none; cursor: pointer; font-size: 12px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; min-width: 84px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; } .var-bdg summary::-webkit-details-marker { display: none; }
 .var-bdg[open] .var-bdg-pop { display: grid; } .var-bdg-pop { display: none; position: absolute; z-index: 30; right: 0; top: calc(100% + 4px); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; gap: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.14); text-align: left; }
@@ -6146,7 +6156,9 @@ function footToTop(sh) {
   if (head) head.after(foot); else sh.prepend(foot);
   const err = sh.querySelector(":scope > #sheet-err"); if (err) foot.after(err);
 }
-function closeSheet() {
+function closeSheet(force) {
+  // K (Dec 24): a listing can't be left without a Gender.
+  { const g = $("#p-gender"); if (force !== true && g && !g.value && (g.dataset.pid ? S.products.some(x => x.id === g.dataset.pid) : val("p-name"))) { sheetError("Pick a Gender before leaving this listing."); toast("Pick a Gender first."); g.focus(); return; } }
   const sh0 = $("#sheet"); if (sh0) sh0.classList.remove("wide"); $("#scrim").hidden = true; $("#sheet").innerHTML = ""; sheetSubmit = null; S.sheetStack = []; S.sheetCur = null; render(); }
 const val = id => { const el = document.getElementById(id); return el ? (el.classList.contains("money") ? el.value.replace(/,/g, "") : el.value).trim() : ""; };
 const mnum = el => Number(String((el && el.value) || "").replace(/,/g, "")) || 0;
@@ -7907,7 +7919,26 @@ const sizeKey = s => { const m = String(s).match(/^([\d.]+)\s*(ml|g)$/i); return
 function listOptions(field, base = []) { const c = {}; for (const p of S.products) { const v = String(p[field] || "").trim(); if (v) c[v] = (c[v] || 0) + 1; } return [...new Set([...base, ...Object.keys(c)])]; }
 const LIST_TYPES = ["Sealed", "Tester", "Unsealed, New", "Partial", "Mini", "Set", "Decant"];
 const typeName = t => ({ "Unsealed, New": "Unsealed", "Mini": "Minis" })[t] || t;
-const WEB_CATS = [["her", "For her"], ["him", "For him"], ["unisex", "Unisex"], ["arabian", "Arabian"], ["beauty", "Beauty"], ["secondreign", "Second Reign"]];   // Second Reign = pre-loved gadgets & bags (K, Oct 22, 2026)
+const WEB_CATS = [["her", "For Her"], ["him", "For Him"], ["unisex", "Unisex"], ["arabian", "Middle Eastern"], ["beauty", "Beauty"], ["secondreign", "Second Reign"]];   // Second Reign = pre-loved gadgets & bags (K, Oct 22, 2026)
+/* Gender + collections (K, Dec 24, 2026). Gender is required on every listing. Collections follow by themselves:
+   the gender, Middle Eastern (+ "-ME" by gender) and the badges. `category` + `gender` stay the stored fields. */
+const GLAB = { him: "For Him", her: "For Her", unisex: "Unisex" };
+const GENDERS = [["him", "For Him"], ["her", "For Her"], ["unisex", "Unisex"], ["other", "Others"]];
+const COLL_PICK = [["him", "For Him"], ["her", "For Her"], ["unisex", "Unisex"], ["arabian:him", "For Him-ME"], ["arabian:her", "For Her-ME"], ["arabian:unisex", "Unisex-ME"], ["beauty", "Beauty"], ["secondreign", "Second Reign"]];
+const BADGE_COLL = { "New arrival": "New", "Best seller": "Best Seller", "Clearance sale": "Clearance", "Pre-loved": "Second Reign" };
+const ALL_COLLS = ["For Him", "For Her", "Unisex", "For Him-ME", "For Her-ME", "Unisex-ME", "Middle Eastern", "New", "Best Seller", "Clearance", "Second Reign", "Beauty"];
+const genderOf = p => p.gender || (GLAB[p.category] ? p.category : "");
+const collKey = p => p.category === "arabian" && GLAB[p.gender] ? "arabian:" + p.gender : p.category || "";
+const collParse = k => String(k).startsWith("arabian:") ? { category: "arabian", gender: String(k).slice(8) } : GLAB[k] ? { category: k, gender: k } : { category: k };
+const collName = k => (COLL_PICK.find(x => x[0] === k) || WEB_CATS.find(x => x[0] === k) || [k, k])[1];
+function collsOf(p) {
+  const g = GLAB[genderOf(p)], c = p.category, out = [];
+  if (c === "arabian") { out.push("Middle Eastern"); if (g) out.push(g + "-ME"); }
+  else { if (g) out.push(g); if (c === "beauty") out.push("Beauty"); if (c === "secondreign") out.push("Second Reign"); }
+  for (const b of badgesOf(p)) if (BADGE_COLL[b]) out.push(BADGE_COLL[b]);
+  return [...new Set(out)];
+}
+const collOpts = cur => [...COLL_PICK, ...(cur && !COLL_PICK.some(x => x[0] === cur) ? [[cur, collName(cur)]] : [])].map(([k, l]) => `<option value="${esc(k)}" ${cur === k ? "selected" : ""}>${esc(l)}</option>`).join("");
 const SITE = "https://www.regalspritz.com/";
 // Old links point to regal.famcoventures.com. Same page path, new domain.
 // The product's own page on regalspritz.com (#/p/<id>, same id the website gets from RS OS).
@@ -8086,27 +8117,29 @@ function varBadgeCell(on) {
 }
 function varRowHtml(v, main, isNew) {
   const opt = (list, cur) => list.map(([k, l]) => `<option value="${esc(k)}" ${cur === k ? "selected" : ""}>${esc(l)}</option>`).join("");
+  const stockTd = `<td><input data-vf="stock" data-orig="${Number(v.stock) || 0}" type="number" step="1" min="0" value="${Math.max(0, Number(v.stock) || 0)}" aria-label="Stock" style="width:58px"></td>
+    <td class="num var-cmt">${(() => { const rows = isNew ? [] : committedOrders(v), n = rows.reduce((a, r) => a + r.q, 0);
+      return n ? `<button type="button" class="linkish num" data-commitpop="${esc(v.id)}" title="See the orders holding these" style="font-weight:700">${n}</button>` : `<span style="color:var(--muted)">0</span>`; })()}</td>`;
   return `<tr data-var="${esc(v.id)}"${isNew ? ' data-new="1"' : ""}>
     <td><label class="var-ph" title="Change this option's photo">${v.photo ? `<img src="${esc(v.photo)}" alt="">` : BOTTLE}<input type="file" accept="image/*" data-varph="1" hidden></label><input type="hidden" data-vf="img" value=""></td>
     <td><input data-vf="size" list="p-size-list" value="${esc(v.size || "")}" aria-label="Size" style="width:74px"></td>
     <td><select data-vf="ptype" aria-label="Type"><option value="">–</option>${opt([...new Set([...LIST_TYPES, v.ptype].filter(Boolean))].map(t => [t, typeName(t)]), v.ptype || "")}</select></td>
-    <td><select data-vf="kind" aria-label="On hand or pre-order">${opt([["onhand", "On hand"], ["preorder", "Pre-order"]], v.kind === "preorder" ? "preorder" : "onhand")}</select></td>
+    ${stockTd}
+    <td><select data-vf="kind" aria-label="On hand or pre-order">${opt([["onhand", "OH"], ["preorder", "PO"]], v.kind === "preorder" ? "preorder" : "onhand")}</select></td>
     <td><select data-vf="eta" aria-label="ETA"${v.kind === "preorder" ? "" : " disabled"}><option value="">–</option>${opt([...new Set([...MONTHS, v.eta].filter(Boolean))].map(m => [m, m]), v.eta || "")}</select></td>
+    <td><input data-vf="cost" class="money" inputmode="decimal" value="${Number(v.cost) ? moneyFmt(v.cost) : ""}" aria-label="Cost" style="width:82px"></td>
     <td><input data-vf="price" class="money" inputmode="decimal" value="${moneyFmt(v.price)}" aria-label="SRP" style="width:82px"></td>
     <td><input data-vf="compareAt" class="money" inputmode="decimal" value="${Number(v.compareAt) ? moneyFmt(v.compareAt) : ""}" aria-label="Compare-at price" style="width:82px"></td>
-    <td><input data-vf="cost" class="money" inputmode="decimal" value="${Number(v.cost) ? moneyFmt(v.cost) : ""}" aria-label="Cost" style="width:82px"></td>
-    <td><input data-vf="stock" data-orig="${Number(v.stock) || 0}" type="number" step="1" min="0" value="${Math.max(0, Number(v.stock) || 0)}" aria-label="Stock" style="width:58px"></td>
-    <td class="num var-cmt">${(() => { const rows = isNew ? [] : committedOrders(v), n = rows.reduce((a, r) => a + r.q, 0);
-      return n ? `<button type="button" class="linkish num" data-commitpop="${esc(v.id)}" title="See the orders holding these" style="font-weight:700">${n}</button>` : `<span style="color:var(--muted)">0</span>`; })()}</td>
-    <td>${supSelect(`data-vf="supplier" aria-label="Supplier" style="min-width:96px"${v.kind === "preorder" ? "" : " disabled title=\"On hand: no supplier\""}`, v.kind === "preorder" ? v.supplier : "")}</td>
     <td>${varBadgeCell(badgesOf(v))}</td>
+    <td>${supSelect(`data-vf="supplier" aria-label="Supplier" style="min-width:96px"${v.kind === "preorder" ? "" : " disabled title=\"On hand: no supplier\""}`, v.kind === "preorder" ? v.supplier : "")}</td>
     <td style="text-align:center"><input type="radio" name="v-main" value="${esc(v.id)}" ${main ? "checked" : ""} aria-label="Main photo"></td>
-    <td style="text-align:center;white-space:nowrap"><button type="button" class="var-dup" data-act="var-dup" title="Duplicate this variation" aria-label="Duplicate this variation">⧉</button> <button type="button" class="var-del" data-act="var-del" title="Delete this variation" aria-label="Delete this variation">✕</button></td></tr>`;
+    <td style="text-align:center;white-space:nowrap"><button type="button" class="var-dup" data-act="var-dup" title="Duplicate this variation" aria-label="Duplicate this variation">⧉</button> <button type="button" class="var-del" data-act="var-del" title="Delete this variation" aria-label="Delete this variation">✕</button></td></tr>
+    <tr class="var-inc"${v.ptype === "Set" ? "" : " hidden"}><td></td><td colspan="13"><label>What's inside <span>· one item per line, e.g. Bleu EDP | 10ml</span></label><textarea data-vf="inclusions" rows="3" aria-label="What's inside the set">${esc(v.inclusions || "")}</textarea></td></tr>`;
 }
 function varsHtml(p) {
   const vars = scentVars(p).filter(v => v.id === p.id || !v.varDeleted).sort(varSort), m = scentMainOf(vars) || p;   // deleted (archived) options stay out of the table
   return `<div class="field"><label>Variations <span style="font-weight:400;color:var(--muted)">· one listing per scent. Each option has its own photo (tap it to change); “Main” is the listing’s main photo.</span></label>
-    <div class="table-wrap var-wrap"><table class="otable var-table"><thead><tr><th>Photo</th><th>Size</th><th>Type</th><th>On hand / Pre-order</th><th>ETA</th><th>SRP</th><th>Compare at</th><th>Cost</th><th>Stock</th><th title="Units held by open orders that aren't shipped yet">Committed</th><th>Supplier</th><th>Badges</th><th>Main</th><th></th></tr></thead>
+    <div class="table-wrap var-wrap"><table class="otable var-table"><thead><tr><th>Photo</th><th>Size</th><th>Type</th><th>Stock</th><th title="Units held by open orders that aren't shipped yet">Committed</th><th>OH / PO</th><th>ETA</th><th>Cost</th><th>SRP</th><th>Compare at</th><th>Badge</th><th>Supplier</th><th>Main</th><th></th></tr></thead>
     <tbody id="var-rows">${vars.map(v => varRowHtml(v, v.id === m.id)).join("")}</tbody></table></div>
     <datalist id="p-size-list">${listOptions("size", COMMON_SIZES).sort((a, b) => sizeKey(a) - sizeKey(b) || a.localeCompare(b)).map(z => `<option value="${esc(z)}"></option>`).join("")}</datalist>
     <div><button class="btn sm" type="button" data-act="var-add" data-id="${esc(p.id)}">+ Add variation</button></div></div>`;
@@ -8117,19 +8150,22 @@ function varDel(btn) {
   if (left <= 1) return toast("A listing needs at least one variation. Use Delete listing instead.");
   const c = Number((tr.querySelector(".var-cmt b") || {}).textContent) || 0;
   if (c && !confirm(`${c} unit${c === 1 ? " is" : "s are"} still committed to open orders for this option. Delete it anyway?`)) return;
-  if (tr.dataset.new) return tr.remove();
-  tr.dataset.del = "1"; tr.hidden = true;
+  const inc = tr.nextElementSibling && tr.nextElementSibling.matches(".var-inc") ? tr.nextElementSibling : null;
+  if (tr.dataset.new) { if (inc) inc.remove(); return tr.remove(); }
+  tr.dataset.del = "1"; tr.hidden = true; if (inc) inc.hidden = true;
   const r = tr.querySelector('input[name="v-main"]'); if (r && r.checked) { r.checked = false; const n = document.querySelector('#var-rows tr[data-var]:not([data-del]) input[name="v-main"]'); if (n) n.checked = true; }
-  toast("Variation removed. Click Save listing to keep the change.");
+  toast("Variation removed. Click Save to keep the change.");
 }
 // Duplicate variation (K, Dec 4, 2026): a copy of the row with the same details and photo, stock 0, saved as a new option.
 function varDup(btn) {
   const tr = btn.closest("tr[data-var]"); if (!tr) return;
   const g = k => (tr.querySelector(`[data-vf="${k}"]`) || {}).value || "", ph = g("img") || ((tr.querySelector(".var-ph img") || {}).getAttribute ? tr.querySelector(".var-ph img").getAttribute("src") : "") || "";
   const v = { id: "new" + Date.now(), size: g("size"), ptype: g("ptype"), kind: g("kind"), eta: g("eta"), price: varNum(g("price")), compareAt: varNum(g("compareAt")), cost: varNum(g("cost")), stock: 0, supplier: g("supplier"), photo: ph, badges: [...tr.querySelectorAll(".vb:checked")].map(x => x.value) };
-  tr.insertAdjacentHTML("afterend", varRowHtml(v, false, true));
-  const nt = tr.nextElementSibling; if (ph && nt) nt.querySelector('[data-vf="img"]').value = ph;
-  toast("Copy added below. Change what's different (e.g. Type), then Save listing.");
+  const inc = tr.nextElementSibling && tr.nextElementSibling.matches(".var-inc") ? tr.nextElementSibling : null;
+  v.inclusions = inc ? inc.querySelector("textarea").value : "";
+  (inc || tr).insertAdjacentHTML("afterend", varRowHtml(v, false, true));
+  const nt = (inc || tr).nextElementSibling; if (ph && nt) nt.querySelector('[data-vf="img"]').value = ph;
+  toast("Copy added below. Change what's different (e.g. Type), then Save.");
 }
 // Many photos at once (K, Dec 4, 2026): choose several, or drop them on the photo row; one dropped on a variation's photo becomes that option's photo.
 async function pgalAddFiles(files) {
@@ -8154,6 +8190,38 @@ async function varPhoto(inp) {
     toast("Photo ready. It goes on the marble template after you save.");
   } catch (e) { toast("Couldn't save the photo: " + e.message); } finally { lab.classList.remove("busy"); }
 }
+const collChips = list => list.length ? `<span class="pc-lab">In collections:</span> ${list.map(c => `<span class="chip">${esc(c)}</span>`).join(" ")}` : `<span class="pc-lab">Pick a Gender to put it in a collection.</span>`;
+// Gender ⇄ Collection stay in step, and the collection chips follow the badges (K, Dec 24).
+document.addEventListener("change", e => { const t = e.target; if (!t || !t.matches || !t.matches("#p-gender, #p-cat, .vb, .p-badge, #p-type, #var-rows [data-vf=\"ptype\"]")) return;
+  const gd = $("#p-gender"), cat = $("#p-cat"); if (!gd || !cat) return;
+  if (t.id === "p-type") { const bx = $("#p-inc-box"); if (bx) bx.hidden = t.value !== "Set"; return; }
+  if (t.matches('[data-vf="ptype"]')) { const inc = t.closest("tr").nextElementSibling; if (inc && inc.matches(".var-inc")) inc.hidden = t.value !== "Set"; return; }
+  if (t === gd) { const me = cat.value.startsWith("arabian"); if (GLAB[gd.value]) { if (me) cat.value = "arabian:" + gd.value; else if (!cat.value || GLAB[cat.value]) cat.value = gd.value; } else if (gd.value === "other" && (GLAB[cat.value] || me)) cat.value = ""; }
+  if (t === cat && cat.value) { const c = collParse(cat.value); if (c.gender) gd.value = c.gender; }
+  const badges = [...document.querySelectorAll(".vb:checked, .p-badge:checked")].map(x => x.value);
+  const box = $("#p-colls"); if (box) box.innerHTML = collChips(collsOf({ ...(cat.value ? collParse(cat.value) : {}), gender: gd.value, badges })); });
+// Badge list in the variations table floats above everything, so it isn't cut off or pushed below the table (K, Dec 24).
+document.addEventListener("toggle", e => { const d = e.target; if (!d || !d.matches || !d.matches(".var-bdg") || !d.open) return;
+  document.querySelectorAll(".var-bdg[open]").forEach(x => { if (x !== d) x.open = false; });
+  const pop = d.querySelector(".var-bdg-pop"), r = d.querySelector("summary").getBoundingClientRect(); pop.style.position = "fixed"; pop.style.right = "auto";
+  const h = pop.offsetHeight, w = pop.offsetWidth; pop.style.top = (r.bottom + 4 + h > innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + "px"; pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + "px"; }, true);
+document.addEventListener("click", e => { if (!e.target.closest || !e.target.closest(".var-bdg")) document.querySelectorAll(".var-bdg[open]").forEach(x => { x.open = false; }); });
+document.addEventListener("scroll", e => { if (e.target.matches && e.target.matches("#sheet, .var-wrap")) document.querySelectorAll(".var-bdg[open]").forEach(x => { x.open = false; }); }, true);
+// Phones: tapping a quantity opens a big − / + pad instead of the tiny box (like Shopify, K Dec 24).
+const QTY_SEL = 'input[data-vf="stock"], input[data-lset="stock"], #p-stock';
+const phoneQty = () => matchMedia("(max-width: 640px), (pointer: coarse) and (max-height: 640px)").matches;
+document.addEventListener("pointerdown", e => { if (e.target.matches && e.target.matches(QTY_SEL) && phoneQty()) e.preventDefault(); }, true);
+document.addEventListener("click", e => { const inp = e.target; if (!inp.matches || !inp.matches(QTY_SEL) || !phoneQty()) return; e.preventDefault(); e.stopPropagation(); inp.blur(); qtyPad(inp); }, true);
+function qtyPad(inp) {
+  const old = Math.max(0, Number(inp.value) || 0), ov = document.createElement("div"); ov.className = "qtypad";
+  ov.innerHTML = `<div class="qp-box" role="dialog" aria-label="Change quantity"><div class="qp-h">Quantity</div><div class="qp-row"><button type="button" data-q="-1" aria-label="One less">−</button><input type="number" inputmode="numeric" min="0" step="1" value="${old}" aria-label="Quantity"><button type="button" data-q="1" aria-label="One more">+</button></div><div class="qp-was">was ${old}</div><div class="qp-act"><button type="button" class="btn" data-qp="no">Cancel</button><button type="button" class="btn primary" data-qp="ok">Done</button></div></div>`;
+  const num = ov.querySelector("input");
+  ov.addEventListener("click", e => { e.stopPropagation(); const b = e.target.closest("button");
+    if (b && b.dataset.q) { num.value = Math.max(0, (Math.round(Number(num.value)) || 0) + Number(b.dataset.q)); return; }
+    if (e.target === ov || (b && b.dataset.qp === "no")) return ov.remove();
+    if (b && b.dataset.qp === "ok") { const v = Math.max(0, Math.round(Number(num.value)) || 0); ov.remove(); if (v !== old) { inp.value = v; inp.dispatchEvent(new Event("change", { bubbles: true })); } } });
+  document.body.appendChild(ov);
+}
 // On hand → Supplier and ETA switch off by themselves (K, Dec 4, 2026); Pre-order switches them back on.
 document.addEventListener("change", e => { const k = e.target; if (k && k.id === "p-kind") { const et = document.getElementById("p-eta"); if (et) { const pre = k.value === "preorder"; et.disabled = !pre; et.style.opacity = pre ? "" : ".5"; if (!pre) et.value = ""; } return; } });
 document.addEventListener("change", e => { const t = e.target; if (!t || !t.matches || !t.matches('#var-rows [data-vf="kind"]')) return; const tr = t.closest("tr"), pre = t.value === "preorder";
@@ -8172,13 +8240,14 @@ const varNum = v => { const n = String(v || "").replace(/[^\d.]/g, ""); return n
 function varRowsRead() {
   return [...document.querySelectorAll("#var-rows tr[data-var]")].map(tr => { const g = k => (tr.querySelector(`[data-vf="${k}"]`) || {}).value || "";
     const kind = g("kind") === "preorder" ? "preorder" : "onhand";
-    return { id: tr.dataset.var, isNew: !!tr.dataset.new, del: !!tr.dataset.del, img: g("img"), f: { size: g("size").trim(), ptype: g("ptype"), kind, eta: kind === "preorder" ? g("eta") : "", price: varNum(g("price")), compareAt: varNum(g("compareAt")), cost: varNum(g("cost")), stock: Math.round(Number(g("stock")) || 0), supplier: kind === "preorder" ? g("supplier").toUpperCase().replace(/\s+/g, "") : "", badges: [...tr.querySelectorAll(".vb:checked")].map(x => x.value), isNew: !!tr.querySelector('.vb[value="New arrival"]:checked') }, so: tr.querySelector('[data-vf="stock"]') }; })
+    const inc = tr.nextElementSibling && tr.nextElementSibling.matches(".var-inc") ? tr.nextElementSibling.querySelector("textarea").value.trim() : "";
+    return { id: tr.dataset.var, isNew: !!tr.dataset.new, del: !!tr.dataset.del, img: g("img"), f: { inclusions: inc, size: g("size").trim(), ptype: g("ptype"), kind, eta: kind === "preorder" ? g("eta") : "", price: varNum(g("price")), compareAt: varNum(g("compareAt")), cost: varNum(g("cost")), stock: Math.round(Number(g("stock")) || 0), supplier: kind === "preorder" ? g("supplier").toUpperCase().replace(/\s+/g, "") : "", badges: [...tr.querySelectorAll(".vb:checked")].map(x => x.value), isNew: !!tr.querySelector('.vb[value="New arrival"]:checked') }, so: tr.querySelector('[data-vf="stock"]') }; })
     .map(r => { const so = r.so; delete r.so; if (so && so.dataset.orig !== undefined && !r.isNew && Number(so.dataset.orig) === r.f.stock) delete r.f.stock; else if ("stock" in r.f) { r.f.stock = Math.max(0, r.f.stock); r.f.stockSetAt = Date.now(); r.f.stockSetVal = r.f.stock; } return r; });   // stock untouched: leave it alone, so a sale made meanwhile isn't undone
 }
 // Saves the other options of the scent: the listing's shared details (name, notes, badges…) plus each row; adds new variations.
 async function varsSave(p, data, vrows, main) {
   const by = data.editedBy, now = Date.now(), base = scentBase(data.name), oldBase = scentBase(p.name), out = [];
-  const shared = { brand: data.brand, category: data.category, notes: data.notes, accords: data.accords, fragrantica: data.fragrantica, description: data.description };
+  const shared = { brand: data.brand, category: data.category, gender: data.gender, notes: data.notes, accords: data.accords, fragrantica: data.fragrantica, description: data.description };
   for (const r of vrows) {
     if (r.id === p.id) continue;
     if (r.del) { const v = S.products.find(x => x.id === r.id); if (!v || v.status === "hidden") continue;
@@ -8206,6 +8275,11 @@ function openProductForm(id, preset = {}) {
     ${id ? varsHtml(p) : ""}
     <div class="field"><label for="p-brand">Brand</label><input id="p-brand" list="p-brand-list" value="${esc(p.brand || "")}" placeholder="Pick or type a brand" autocomplete="off"><datalist id="p-brand-list">${listOptions("brand").sort((a, b) => a.localeCompare(b)).map(b => `<option value="${esc(b)}"></option>`).join("")}</datalist></div>
     <div class="field"><label for="p-name">Product name</label><input id="p-name" value="${esc(p.name || "")}" placeholder="e.g. Carolina Herrera Good Girl EDP 80ml"></div>
+    <div class="row">
+      <div class="field"><label for="p-gender">Gender <span style="color:var(--bad,#b3261e)">*</span></label><select id="p-gender" data-pid="${esc(id || "")}"><option value="">Pick one…</option>${GENDERS.map(([k, l]) => `<option value="${k}" ${genderOf(p) === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="field"><label for="p-cat">Collection</label><select id="p-cat"><option value="">–</option>${collOpts(collKey(p))}</select></div>
+    </div>
+    <div class="field" style="margin-top:-6px"><div id="p-colls" class="p-colls">${collChips(collsOf({ ...p, badges: id ? scentVars(p).filter(v => !v.varDeleted).flatMap(badgesOf) : badgesOf(p) }))}</div></div>
     <div class="field"><label for="p-desc">Description</label><textarea id="p-desc" rows="3">${esc(p.description || "")}</textarea></div>
     <div class="row">
       ${id ? "" : `<div class="field"><label for="p-size">Size</label><input id="p-size" list="p-size-list" value="${esc(p.size || "")}" placeholder="Pick or type, e.g. 100ml" autocomplete="off"><datalist id="p-size-list">${listOptions("size", COMMON_SIZES).sort((a, b) => sizeKey(a) - sizeKey(b) || a.localeCompare(b)).map(z => `<option value="${esc(z)}"></option>`).join("")}</datalist></div>`}
@@ -8223,13 +8297,12 @@ function openProductForm(id, preset = {}) {
     <div class="row">
       <div class="field"><label for="p-sku">SKU</label><input id="p-sku" value="${esc(p.sku || "")}"></div>
       <div class="field"><label for="p-barcode">Barcode</label><div style="display:flex;gap:6px"><input id="p-barcode" value="${esc(p.barcode || "")}" style="flex:1;min-width:0"><button class="btn sm" type="button" data-act="p-bc-scan" title="Scan with camera" aria-label="Scan barcode with camera">📷 Scan</button><input id="p-bc-cam" type="file" accept="image/*" capture="environment" hidden></div></div>
-      ${id ? "" : `<div class="field"><label for="p-cat">Collection</label><select id="p-cat"><option value="">–</option>${[...WEB_CATS, ...(p.category && !WEB_CATS.some(c => c[0] === p.category) ? [[p.category, p.category]] : [])].map(([k, l]) => `<option value="${esc(k)}" ${p.category === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`}
-      <div class="field"><label for="p-gender">Gender <span style="font-weight:400;color:var(--muted)">(Middle Eastern perfumes only)</span></label><select id="p-gender"><option value="">–</option>${[["him", "Men"], ["her", "Women"], ["unisex", "Unisex"]].map(([k, l]) => `<option value="${k}" ${p.gender === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     </div>
     ${id ? "" : `<div class="row">
       <div class="field"><label for="p-kind">Availability</label><select id="p-kind"><option value="onhand" ${p.kind !== "preorder" ? "selected" : ""}>On hand (ships in 24h)</option><option value="preorder" ${p.kind === "preorder" ? "selected" : ""}>Pre-order</option></select></div>
       <div class="field"><label for="p-eta">ETA</label><select id="p-eta"${p.kind === "preorder" ? "" : " disabled"} style="${p.kind === "preorder" ? "" : "opacity:.5"}"><option value="">–</option>${[...new Set([...MONTHS, p.eta].filter(Boolean))].map(m => `<option ${p.eta === m ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></div>
     </div>`}
+    ${id ? "" : `<div class="field" id="p-inc-box"${p.ptype === "Set" ? "" : " hidden"}><label for="p-inc">What's inside <span style="font-weight:400;color:var(--muted)">· one item per line, e.g. Bleu EDP | 10ml</span></label><textarea id="p-inc" rows="3">${esc(p.inclusions || "")}</textarea></div>`}
     <fieldset class="field" style="border:0;padding:0;margin:0"${id ? " hidden" : ""}><legend style="font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:6px">Badges</legend>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:8px 14px">${BADGES.map((b, k) => `<label style="display:flex;gap:8px;align-items:center;font-size:13.5px;cursor:pointer;white-space:nowrap"><input type="checkbox" style="width:16px;height:16px;margin:0;flex:none" class="p-badge" id="p-badge-${k}" value="${esc(b)}" ${badgesOf(p).includes(b) ? "checked" : ""}> ${esc(b)}</label>`).join("")}</div></fieldset>
     <div class="field"><label for="p-frag">Fragrantica link <span style="font-weight:400">(fills the notes and accords)</span></label><div style="display:flex;gap:6px"><input id="p-frag" type="url" value="${esc(p.fragrantica || "")}" placeholder="https://www.fragrantica.com/perfume/…" style="flex:1;min-width:0" autocomplete="off"><button class="btn sm" type="button" data-act="p-frag-get">Get notes</button></div>
@@ -8244,17 +8317,21 @@ function openProductForm(id, preset = {}) {
     <div class="row">
       <div class="field"><label for="p-url">Website link${id ? ` · <a href="${esc(webUrl(p))}" target="_blank" rel="noopener">Open on site ↗</a>${onSite(p) ? "" : ` <span style="font-weight:400;color:var(--muted)">(not showing on the site: ${(p.status || "active") !== "active" ? "inactive" : "sold out"})</span>`}` : ""}</label><input id="p-url" value="${esc(id ? webUrl(p) : "")}" placeholder="Filled in after saving"></div>
       <div class="field"><label for="p-batch">Batch / lot no.</label><input id="p-batch" value="${esc(p.batch || "")}"></div>
-      <div class="field"><label for="p-supplier">Supplier code</label>${supSelect('id="p-supplier" aria-label="Supplier"', p.supplier || supOfProduct(p) || "")}</div>
+      ${id ? "" : `<div class="field"><label for="p-supplier">Supplier code</label>${supSelect('id="p-supplier" aria-label="Supplier"', p.supplier || supOfProduct(p) || "")}</div>`}
     </div>
     <div id="sheet-err" class="confirm" hidden></div>
     ${id && ((p.log || []).length || p.editedBy) ? `<div class="olog"><div class="olog-h">Team activity</div>${(p.log || []).length ? [...p.log].reverse().map(l => `<div><b>${esc(l.by)}</b> ${esc(l.msg)} <span>· ${relTime(l.at)}</span></div>`).join("") : `<div><b>${esc(p.editedBy)}</b> last edited this <span>· ${relTime(p.editedAt)}</span></div>`}</div>` : ""}
     ${id ? `<div id="del-slot" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" data-act="l-dup-one" data-id="${id}">⧉ Duplicate listing</button><button class="btn danger sm" type="button" data-act="ask-del-product" data-id="${id}">Delete listing</button></div>` : ""}
-    <div class="sheet-foot"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn primary" type="submit">Save listing</button></div>`,
+    <div class="sheet-foot"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn primary" type="submit">Save</button></div>`,
   async () => {
     if (!val("p-name")) return sheetError("Give the product a name.");
+    if (!val("p-gender")) return sheetError("Pick a Gender (For Him, For Her, Unisex or Others).");
+    const cp = val("p-cat") ? collParse(val("p-cat")) : { category: "" };
+    if (val("p-gender") === "other" && !["beauty", "secondreign"].includes(cp.category)) return sheetError("For Others, pick the Collection: Beauty or Second Reign.");
+    if (!cp.category) return sheetError("Pick a Collection.");
     const bc = val("p-barcode");
     // Same barcode on more than one listing is OK (K, Dec 18, 2026): options/variants of one perfume share the box barcode.
-    const data = { ...(id ? clean(p) : {}), name: shortConc(val("p-name")), brand: val("p-brand"), size: val("p-size"), ptype: id ? p.ptype || "" : val("p-type"), sku: val("p-sku"), barcode: bc, category: id ? p.category || "" : val("p-cat"), gender: (id ? p.category : val("p-cat")) === "arabian" ? val("p-gender") : (p.gender || ""), price: numv("p-price"), compareAt: numv("p-compare"), cost: numv("p-cost"), stock: Math.max(0, Math.round(numv("p-stock"))), reorder: Math.round(numv("p-reorder")), status: id ? p.status || "active" : "active", kind: id ? (p.kind === "preorder" ? "preorder" : "onhand") : val("p-kind"), eta: val("p-kind") !== "preorder" ? "" : id ? p.eta || "" : val("p-eta"), badges: [...document.querySelectorAll(".p-badge:checked")].map(x => x.value), isNew: !!document.querySelector('.p-badge[value="New arrival"]:checked'), notes: Object.fromEntries([["top", "p-ntop"], ["heart", "p-nheart"], ["base", "p-nbase"]].map(([k, f]) => [k, val(f).split(",").map(x => x.trim()).filter(Boolean)]).filter(x => x[1].length)), accords: val("p-acc").split(",").map(x => x.trim()).filter(Boolean), fragrantica: val("p-frag"), description: val("p-desc"), url: (() => { const v = webUrl0({ url: val("p-url") }); return id && (v === webProdUrl(p) || !v) ? "" : v; })(), batch: val("p-batch"), supplier: val("p-supplier").toUpperCase().replace(/\s+/g, ""), photo: pgalGet()[0] || "", imgs: pgalGet().filter(u => !String(u).startsWith("data:")), webSync: "pending", editedAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "" };
+    const data = { ...(id ? clean(p) : {}), name: shortConc(val("p-name")), brand: val("p-brand"), size: val("p-size"), ptype: id ? p.ptype || "" : val("p-type"), sku: val("p-sku"), barcode: bc, category: cp.category, gender: val("p-gender"), inclusions: id ? p.inclusions || "" : val("p-type") === "Set" ? val("p-inc") : "", price: numv("p-price"), compareAt: numv("p-compare"), cost: numv("p-cost"), stock: Math.max(0, Math.round(numv("p-stock"))), reorder: Math.round(numv("p-reorder")), status: id ? p.status || "active" : "active", kind: id ? (p.kind === "preorder" ? "preorder" : "onhand") : val("p-kind"), eta: val("p-kind") !== "preorder" ? "" : id ? p.eta || "" : val("p-eta"), badges: [...document.querySelectorAll(".p-badge:checked")].map(x => x.value), isNew: !!document.querySelector('.p-badge[value="New arrival"]:checked'), notes: Object.fromEntries([["top", "p-ntop"], ["heart", "p-nheart"], ["base", "p-nbase"]].map(([k, f]) => [k, val(f).split(",").map(x => x.trim()).filter(Boolean)]).filter(x => x[1].length)), accords: val("p-acc").split(",").map(x => x.trim()).filter(Boolean), fragrantica: val("p-frag"), description: val("p-desc"), url: (() => { const v = webUrl0({ url: val("p-url") }); return id && (v === webProdUrl(p) || !v) ? "" : v; })(), batch: val("p-batch"), supplier: id ? p.supplier || "" : val("p-supplier").toUpperCase().replace(/\s+/g, ""), photo: pgalGet()[0] || "", imgs: pgalGet().filter(u => !String(u).startsWith("data:")), webSync: "pending", editedAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "" };
     // Fields that are edited in the Listings table aren't in Edit listing: keep them as they are.
     const live = (id && S.products.find(x => x.id === id)) || p;   // newest copy, not the one from when the form was opened (a sale may have changed the stock since)
     if (id) for (const k of ["size", "price", "compareAt", "cost", "stock"]) { if (k in live) data[k] = live[k]; else delete data[k]; }
@@ -8265,14 +8342,14 @@ function openProductForm(id, preset = {}) {
     if (vme && vme.del) { Object.assign(data, vme.f, { status: "hidden", varDeleted: true, stock: 0, scentMain: false }); }
     else if (vme) { Object.assign(data, vme.f); if (vme.img) Object.assign(data, varPhotoReset(vme.img)); if (vrows.length > 1 || vmain) data.scentMain = vmain === id; }
     if (!id) data.createdAt = Date.now();
-    const PLAB = { name: "name", brand: "brand", size: "size", ptype: "type", sku: "SKU", barcode: "barcode", category: "collection", price: "SRP", compareAt: "compare-at price", cost: "cost", stock: "stock", reorder: "low-stock alert", status: "status", kind: "availability", eta: "ETA", badges: "badges", notes: "notes", accords: "accords", fragrantica: "Fragrantica link", description: "description", url: "website link", batch: "batch no.", photo: "photo" };
+    const PLAB = { name: "name", brand: "brand", size: "size", ptype: "type", sku: "SKU", barcode: "barcode", category: "collection", gender: "gender", inclusions: "set contents", price: "SRP", compareAt: "compare-at price", cost: "cost", stock: "stock", reorder: "low-stock alert", status: "status", kind: "availability", eta: "ETA", badges: "badges", notes: "notes", accords: "accords", fragrantica: "Fragrantica link", description: "description", url: "website link", batch: "batch no.", photo: "photo" };
     const changed = id ? Object.keys(PLAB).filter(k => JSON.stringify((k === "stock" ? live : p)[k] ?? "") !== JSON.stringify(data[k] ?? "") && !(Array.isArray(data[k]) && !data[k].length && !p[k]) && !(k === "notes" && !Object.keys(data.notes).length && !p.notes)) : [];
     data.log = logAdd(p, [id ? (changed.length ? "changed " + changed.map(k => PLAB[k]).join(", ") : "saved with no changes") : "added this listing"]);
     tidyListing(data);
     const pid = id || uid("p"); await save("products", pid, data);
     const vt = id ? await varsSave(p, data, vrows, vmain) : [];
-    closeSheet();
-    vt.forEach((t, k) => setTimeout(() => tplOne(t).then(ch => { if (ch) scheduleWebPush(true); }).catch(e => console.warn("tpl", e)), 2500 + k * 1500)); toast(id ? "Listing updated. Marked to sync with the website." : "Listing added. Marked to sync with the website.");
+    { const sh = $("#sheet"), top = sh.scrollTop; S.sheetNoPush = true; S.sheetReopen = S.sheetCur; openProductForm(pid); sh.scrollTop = top; render(); }   // stay in the listing (K, Dec 24)
+    vt.forEach((t, k) => setTimeout(() => tplOne(t).then(ch => { if (ch) scheduleWebPush(true); }).catch(e => console.warn("tpl", e)), 2500 + k * 1500)); toast(id ? "Saved. Marked to sync with the website." : "Listing added. Marked to sync with the website.");
     setTimeout(() => tplOne(pid).then(ch => { if (ch) { scheduleWebPush(true); toast("Template photo + scent card added to the listing."); } }).catch(e => console.warn("tpl", e)), 1500);
   });
 }
@@ -8307,7 +8384,7 @@ function viewListings() {
   const inF = p => (f === "all" || (f === "onhand" ? p.kind !== "preorder" : f === "preorder" ? p.kind === "preorder" : f === "out" ? isOut(p) : f === "pending" ? p.webSync === "pending" : (p.status || "active") === f)) && (f === "hidden" || !arch(p));
   const rackN = { all: 0, fragrance: 0, cosmetics: 0, other: 0 }; for (const p of all) if (inF(p)) { rackN.all++; rackN[rackOf(p)]++; }
   const rows = all.filter(p => (f === "all" || (f === "onhand" ? p.kind !== "preorder" : f === "preorder" ? p.kind === "preorder" : f === "out" ? isOut(p) : f === "pending" ? p.webSync === "pending" : (p.status || "active") === f))
-    && (f === "hidden" || q || !arch(p)) && (rk === "all" || rackOf(p) === rk) && (!lb || (p.brand || "") === lb) && (!lc || (p.category || "unisex") === lc) && (!lbd || (lbd === "_none" ? !badgesOf(p).length : lbd === "_any" ? badgesOf(p).length : badgesOf(p).includes(lbd)))
+    && (f === "hidden" || q || !arch(p)) && (rk === "all" || rackOf(p) === rk) && (!lb || (p.brand || "") === lb) && (!lc || collsOf(p).includes(lc)) && (!lbd || (lbd === "_none" ? !badgesOf(p).length : lbd === "_any" ? badgesOf(p).length : badgesOf(p).includes(lbd)))
     && (!q || qWords.every(w => [p.brand, p.name, p.sku, p.barcode, p.category, p.size, p.ptype, p.webId, p.eta, p.kind === "preorder" ? "pre-order preorder" : "on hand"].join(" ").toLowerCase().includes(w))))
     .sort((a, b) => { const x = fs(a), y = fs(b); return (typeof x === "string" ? x.localeCompare(y, "en", { numeric: true }) : x - y) * dir; });
   // One scent = one listing: options of the same scent are shown together under one heading (paged by scent).
@@ -8328,14 +8405,14 @@ function viewListings() {
       <details class="o-filt" ${innerWidth > 640 || f !== "all" || lb || lc || lbd ? "open" : ""}><summary>⇅ Sort &amp; filter${lb || lc || lbd ? " · on" : ""}</summary><div class="o-filt-in">
       <select id="l-sort" aria-label="Sort listings">${[["edited:desc", "Sort: Recently edited"], ["name:asc", "A → Z"], ["name:desc", "Z → A"], ["price:asc", "Price: low to high"], ["price:desc", "Price: high to low"], ["cost:asc", "Cost: low to high"], ["cost:desc", "Cost: high to low"], ["stock:desc", "In stock: most first"], ["stock:asc", "In stock: least first"], ["committed:desc", "Committed: most first"], ["size:asc", "Size"]].map(([v, l]) => `<option value="${v}" ${v === ls.sort + ":" + ls.dir ? "selected" : ""}>${l}</option>`).join("")}</select>
       <select id="l-brand" aria-label="Filter by brand"><option value="">All brands</option>${brands.map(b => `<option ${b === lb ? "selected" : ""}>${esc(b)}</option>`).join("")}</select>
-      <select id="l-cat" aria-label="Filter by collection"><option value="">All collections</option>${WEB_CATS.map(([k, l]) => `<option value="${k}" ${k === lc ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <select id="l-cat" aria-label="Filter by collection"><option value="">All collections</option>${ALL_COLLS.map(l => `<option value="${l}" ${l === lc ? "selected" : ""}>${l}</option>`).join("")}</select>
       <select id="l-badge" aria-label="Filter by badge"><option value="">All badges</option><option value="_any" ${lbd === "_any" ? "selected" : ""}>Any badge</option>${BADGES.map(b => `<option ${b === lbd ? "selected" : ""}>${esc(b)}</option>`).join("")}<option value="_none" ${lbd === "_none" ? "selected" : ""}>No badge</option></select>
       </div></details>
       ${f !== "all" || q || lb || lc || lbd ? `<button class="btn ghost" type="button" data-act="l-clear">✕ Clear filters</button>` : ""}
       <button class="btn" type="button" data-act="columns" data-table="listings">⚙︎ Columns</button></div>
     ${can && S.lsel.size ? (() => { const o = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`; return `<div class="bulk"><strong>${S.lsel.size} selected</strong>
       <select data-lbulk="ptype" aria-label="Set type"><option value="">Set type…</option>${LIST_TYPES.map(t => o(t, typeName(t))).join("")}</select>
-      <select data-lbulk="category" aria-label="Set collection"><option value="">Set collection…</option>${WEB_CATS.map(([k, l]) => o(k, l)).join("")}</select>
+      <select data-lbulk="category" aria-label="Set collection"><option value="">Set collection…</option>${COLL_PICK.map(([k, l]) => o(k, l)).join("")}</select>
       <select data-lbulk="kind" aria-label="Set on hand or pre-order"><option value="">Set on hand / pre-order…</option>${o("onhand", "On hand")}${o("preorder", "Pre-order")}</select>
       <select data-lbulk="eta" aria-label="Set ETA"><option value="">Set ETA (pre-orders)…</option>${MONTHS.map(m => o(m, m)).join("")}</select>
       <select data-lbadge="add" aria-label="Add badge"><option value="">Add badge…</option>${BADGES.map(b => o(b, b)).join("")}</select>
@@ -8355,7 +8432,7 @@ function viewListings() {
         badges: () => `<td><span class="pbadges">${badgesOf(p).map(b => `<span class="chip ${b === "New arrival" ? "warn" : b === "On sale" || b === "Clearance sale" ? "bad" : "info"}">${esc(b === "New arrival" ? "New" : b)}</span>`).join("") || `<span style="color:var(--muted)">–</span>`}</span></td>`,
         size: () => `<td class="nowrap">${can ? `<input class="lcell" data-lset="size" data-id="${p.id}" list="l-size-list" value="${esc(p.size || "")}" aria-label="Size" style="width:72px;padding-left:4px;padding-right:4px">` : esc(p.size || "")}</td>`,
         type: () => `<td class="nowrap">${can ? `<select class="lcell" data-lset="ptype" data-id="${p.id}" aria-label="Type"><option value="">–</option>${[...new Set([...LIST_TYPES, p.ptype].filter(Boolean))].map(t => `<option value="${esc(t)}" ${p.ptype === t ? "selected" : ""}>${esc(typeName(t))}</option>`).join("")}</select>` : esc(p.ptype || "")}</td>`,
-        cat: () => `<td class="nowrap">${(() => { const c = p.category || "unisex", opts = [...WEB_CATS, ...(WEB_CATS.some(x => x[0] === c) ? [] : [[c, c]])]; return can ? `<select class="lcell" data-lset="category" data-id="${p.id}" aria-label="Collection">${opts.map(([k, l]) => `<option value="${esc(k)}" ${c === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>` : esc((opts.find(x => x[0] === c) || [c, c])[1]); })()}</td>`,
+        cat: () => `<td class="nowrap" title="${esc(collsOf(p).join(", "))}">${can ? `<select class="lcell" data-lset="category" data-id="${p.id}" aria-label="Collection"><option value="">–</option>${collOpts(collKey(p))}</select>` : esc(collName(collKey(p)) || "–")}</td>`,
         barcode: () => `<td class="nowrap">${can ? `<span class="bc-cell"><input class="lcell num" data-lset="barcode" data-id="${p.id}" value="${esc(p.barcode || "")}" placeholder="–" inputmode="numeric" aria-label="Barcode" style="width:112px"><button type="button" class="btn ghost sm" data-act="l-bc-scan" data-id="${p.id}" title="Scan this item's barcode" aria-label="Scan barcode">📷</button></span>` : esc(p.barcode || "–")}</td>`,
         kind: () => `<td class="nowrap">${can ? `<select class="status ${poOut(p) ? "st-red" : p.kind === "preorder" ? "st-blue" : "st-grey"}" data-lset="kind" data-id="${p.id}" aria-label="On hand or pre-order"><option value="onhand" ${p.kind !== "preorder" ? "selected" : ""}>OH</option><option value="preorder" ${p.kind === "preorder" ? "selected" : ""}>PO</option></select>${poOut(p) ? `<div class="s" style="color:var(--bad,#b3261e);font-size:11px">Sold out · qty 0</div>` : ""}` : poOut(p) ? `<span class="chip bad">Sold out (pre-order)</span>` : p.kind === "preorder" ? `<span class="chip info">Pre-order</span>` : `<span class="chip">On hand</span>`}</td>`,
         eta: () => `<td>${p.kind === "preorder" ? (can ? `<select class="status st-blue" data-lset="eta" data-id="${p.id}" aria-label="ETA">${etaOpts(p)}</select>` : esc(p.eta || "–")) : `<span class="ro-box" style="color:var(--muted)">–</span>`}</td>`,
@@ -8443,7 +8520,7 @@ function webProducts() {
   const isOutW = p => p.kind === "preorder" ? !!p.soldOut : !((Number(p.stock) || 0) > 0);
   const live = S.products.filter(p => (p.status || "active") === "active" && p.name);
   return live.sort((a, b) => (a.kind === "preorder") - (b.kind === "preorder") || isOutW(a) - isOutW(b) || (a.webOrder ?? -1) - (b.webOrder ?? -1) || (b.createdAt || 0) - (a.createdAt || 0))
-    .map(p => ({ id: webIdOf(p), kind: p.kind === "preorder" ? "preorder" : "onhand", rank: p.rank ?? 9999, brand: p.brand || "", name: p.name, size: p.size || "", cond: p.ptype || "", cat: (p.category === "secondreign" ? "beauty" : p.category) || "unisex", price: Number(p.price) || 0, was: Number(p.compareAt) > 0 ? Number(p.compareAt) : p.wasNull === false ? 0 : null, imgs: (p.imgs && p.imgs.length ? p.imgs : p.photo && !p.photo.startsWith("data:") ? [p.photo] : []), notes: p.notes || {}, accords: p.accords || [], isNew: !!p.isNew || badgesOf(p).includes("New arrival"), badges: badgesOf(p), eta: p.eta || "", ...(/^S-(MEI|LINZ|BAI|JC|100|ROM|JENNIE)$/i.test(String(p.supplier || "").trim()) && p.kind === "preorder" ? { hk: true } : {}), ...(isOutW(p) ? { soldOut: true } : {}), vac: !!p.vac, ...(p.inspiredBy ? { insp: p.inspiredBy } : {}), ...(p.category === "arabian" && p.gender ? { gd: p.gender } : {}), ...(p.category === "secondreign" && String(p.description || "").trim() ? { desc: String(p.description).trim().slice(0, 3000) } : {}), created: p.webCreated || new Date(p.createdAt || Date.now()).toISOString().replace(/\.\d+Z$/, "+00:00") }));
+    .map(p => ({ id: webIdOf(p), kind: p.kind === "preorder" ? "preorder" : "onhand", rank: p.rank ?? 9999, brand: p.brand || "", name: p.name, size: p.size || "", cond: p.ptype || "", cat: (p.category === "secondreign" ? "beauty" : p.category) || "unisex", price: Number(p.price) || 0, was: Number(p.compareAt) > 0 ? Number(p.compareAt) : p.wasNull === false ? 0 : null, imgs: (p.imgs && p.imgs.length ? p.imgs : p.photo && !p.photo.startsWith("data:") ? [p.photo] : []), notes: p.notes || {}, accords: p.accords || [], isNew: !!p.isNew || badgesOf(p).includes("New arrival"), badges: badgesOf(p), eta: p.eta || "", ...(/^S-(MEI|LINZ|BAI|JC|100|ROM|JENNIE)$/i.test(String(p.supplier || "").trim()) && p.kind === "preorder" ? { hk: true } : {}), ...(isOutW(p) ? { soldOut: true } : {}), vac: !!p.vac, ...(p.inspiredBy ? { insp: p.inspiredBy } : {}), ...(p.ptype === "Set" && String(p.inclusions || "").trim() ? { inc: String(p.inclusions).trim().slice(0, 1500) } : {}), ...(p.category === "arabian" && GLAB[p.gender] ? { gd: p.gender } : {}), ...(p.category === "secondreign" && String(p.description || "").trim() ? { desc: String(p.description).trim().slice(0, 3000) } : {}), created: p.webCreated || new Date(p.createdAt || Date.now()).toISOString().replace(/\.\d+Z$/, "+00:00") }));
 }
 const webCodeText = () => "<script>\nwindow.PRODUCTS=" + JSON.stringify(webProducts()).replace(/<\//g, "<\\/") + ";\n</" + "script>";
 function openWebCode() {
@@ -11326,7 +11403,7 @@ document.addEventListener("click", guard(async ev => {
       return;
     }
     case "del-order": await remove("orders", id); closeSheet(); toast("Order deleted."); return;
-    case "del-product": await remove("products", id); closeSheet(); toast("Product deleted."); return;
+    case "del-product": await remove("products", id); closeSheet(true); toast("Product deleted."); return;
     case "l-dup-one": { const [nid] = await listingsDup([id]); if (nid) { closeSheet(); setTimeout(() => openProductForm(nid), 300); } return; }
     case "l-dup": { const ids = [...(S.lsel || [])]; if (ids.length > 50 && !confirm(`Duplicate ${ids.length} listings?`)) return; const made = await listingsDup(ids); if (made.length === 1) setTimeout(() => openProductForm(made[0]), 300); if (S.lsel) S.lsel.clear(); render(); return; }
     case "del-expense": { const x = S.expenses.find(r => r.id === id); await remove("expenses", id); if (x && x.file) removeFile(x.file); closeSheet(); toast("Deleted."); return; }
@@ -11344,6 +11421,9 @@ async function listSet(t, quiet) {
   if (f === "kind") { const u = kindUpd(v); if (u.kind === (pr.kind === "preorder" ? "preorder" : "onhand") && !!u.soldOut === !!pr.soldOut) return false;
     await patch("products", pr.id, { ...u, webSync: "pending", editedAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "", log: logAdd(pr, [`changed availability to ${KIND_LAB[v]}`]) });
     if (!quiet) toast(`${pr.name}: availability → ${KIND_LAB[v]}`); if (!S.db && !quiet) render(); return true; }
+  if (f === "category") { if (!v || v === collKey(pr)) return false;
+    await patch("products", pr.id, { ...collParse(v), webSync: "pending", editedAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "", log: logAdd(pr, [`changed collection to ${collName(v)}`]) });
+    if (!quiet) toast(`${pr.name}: collection → ${collName(v)}`); if (!S.db && !quiet) render(); return true; }
   if (String(pr[f] ?? "") === String(v ?? "")) return false;
   const lab = { eta: "ETA", status: "status", size: "size", ptype: "type", kind: "availability", price: "SRP", compareAt: "compare-at price", cost: "cost", stock: "stock", category: "collection" }[f] || f;
   const shown = f === "status" ? (v === "hidden" ? "Inactive" : LIST_STATUS[v].name) : f === "kind" ? (v === "preorder" ? "Pre-order" : "On hand") : f === "price" || f === "compareAt" || f === "cost" ? (v == null ? "none" : peso(v)) : f === "category" ? (WEB_CATS.find(x => x[0] === v) || [v, v])[1] : (v === "" ? "none" : v);
@@ -11413,8 +11493,8 @@ document.addEventListener("change", guard(async ev => {
   if (t.id === "l-selall") { const ids = S.lrowIds || []; ids.forEach(id => t.checked ? S.lsel.add(id) : S.lsel.delete(id)); render(); return; }
   if (t.dataset.lsel) { t.checked ? S.lsel.add(t.dataset.lsel) : S.lsel.delete(t.dataset.lsel); render(); return; }
   if (t.dataset.lbulk) { const f = t.dataset.lbulk, v = t.value; if (!v) return;
-    const lab = f === "category" ? "collection → " + (WEB_CATS.find(x => x[0] === v) || [v, v])[1] : f === "kind" ? KIND_LAB[v] : f === "status" ? (v === "hidden" ? "moved to archive" : v === "active" ? "back to the shop" : "status → " + (LIST_STATUS[v] || { name: v }).name) : (f === "ptype" ? "type" : "ETA") + " → " + v;
-    await listingsBulk(f === "kind" ? kindUpd(v) : f === "status" && v === "active" ? { status: v, varDeleted: false } : { [f]: v }, lab); return; }
+    const lab = f === "category" ? "collection → " + collName(v) : f === "kind" ? KIND_LAB[v] : f === "status" ? (v === "hidden" ? "moved to archive" : v === "active" ? "back to the shop" : "status → " + (LIST_STATUS[v] || { name: v }).name) : (f === "ptype" ? "type" : "ETA") + " → " + v;
+    await listingsBulk(f === "kind" ? kindUpd(v) : f === "category" ? collParse(v) : f === "status" && v === "active" ? { status: v, varDeleted: false } : { [f]: v }, lab); return; }
   if (t.id === "l-badge") { S.lbadge = t.value; S.lpage = 0; render(); return; }
   if (t.id === "l-stat") { S.lstat = t.value; S.lpage = 0; render(); return; }
   if (t.dataset.lbadge) { const v = t.value, add = t.dataset.lbadge === "add"; if (!v) return;

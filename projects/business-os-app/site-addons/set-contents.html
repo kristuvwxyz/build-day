@@ -26,8 +26,10 @@ var S={
 'elizabeth-arden-green-tea-duo-set-2-x-30ml-30ml-sealed':[['Green Tea','2 x 30ml']]
 };
 var NOTE={'jo-malone-discovery-set-missing-myrrh-tonka':'Myrrh & Tonka is not included.'};
+/* typed in RS OS (Type = Set, "What's inside"): one item per line, "Name | size" */
+function fromOS(id){var l=window.RS_PRODUCTS||window.PRODUCTS||[];for(var i=0;i<l.length;i++){if(l[i]&&l[i].id===id&&l[i].inc)return String(l[i].inc).split('\n').map(function(x){var p=x.split('|');return[p[0].trim(),(p[1]||'').trim()||'1 pc']}).filter(function(x){return x[0]})}return null}
 function go(){
- var m=/^#\/p\/([^?&#\/]+)/.exec(location.hash),old=document.querySelector('.rs-inside'),id=m&&decodeURIComponent(m[1]).replace(/^preorder-/,''),L=id&&S.hasOwnProperty(id)&&S[id];
+ var m=/^#\/p\/([^?&#\/]+)/.exec(location.hash),old=document.querySelector('.rs-inside'),id=m&&decodeURIComponent(m[1]).replace(/^preorder-/,''),L=id&&(fromOS(decodeURIComponent(m[1]))||(S.hasOwnProperty(id)&&S[id]));
  var at=document.querySelector('.pdp-info .pdp-insp,.pdp-info .pyramid,.pdp-info .acc:not(.rs-inside)');
  if(!L||!at){if(old)old.remove();return}
  if(old&&old.getAttribute('data-id')===id)return;
