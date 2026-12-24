@@ -7789,7 +7789,27 @@ async function restockDecide(id, yes) {
 /* ---------- internal order edit: items, prices, discount ---------- */
 const eiProd = (pid, name) => (pid && S.products.find(x => x.id === pid)) || (name && S.products.find(x => prodLabel(x).toLowerCase() === String(name).trim().toLowerCase())) || null;
 const eiRefHtml = p => `<span class="ei-box k-cost">${p && Number(p.cost) ? peso(p.cost) : "–"}</span><span class="ei-box k-srp">${p ? peso(p.price) : "–"}</span>`;
-const editItemRow = (i = {}) => `<div class="ei-row" ${i.from ? `data-from="${esc(i.from)}"` : ""}><textarea class="ei-name" rows="2" autocomplete="off" data-pid="${esc(i.productId || "")}" placeholder="Search inventory…" aria-label="Item">${esc(i.name || "")}</textarea><input class="ei-q num" type="number" min="0" step="1" value="${i.qty ?? 1}" aria-label="Qty"><input inputmode="decimal" class="money ei-p num" value="${moneyFmt(i.price ?? "")}" placeholder="Price" aria-label="Unit price"><div class="ei-ref">${eiRefHtml(eiProd(i.productId, i.name))}</div><button class="btn ghost sm" type="button" data-act="ei-rm" aria-label="Remove item">×</button></div>`;
+const editItemRow = (i = {}, idx) => `<div class="ei-row" ${typeof idx === "number" ? `data-idx="${idx}"` : ""} ${i.from ? `data-from="${esc(i.from)}"` : ""}><textarea class="ei-name" rows="2" autocomplete="off" data-pid="${esc(i.productId || "")}" placeholder="Search inventory…" aria-label="Item">${esc(i.name || "")}</textarea><input class="ei-q num" type="number" min="0" step="1" value="${i.qty ?? 1}" aria-label="Qty"><input inputmode="decimal" class="money ei-p num" value="${moneyFmt(i.price ?? "")}" placeholder="Price" aria-label="Unit price"><div class="ei-ref">${eiRefHtml(eiProd(i.productId, i.name))}</div><button class="btn ghost sm" type="button" data-act="ei-rm" aria-label="Remove item">×</button></div>`;
+/* K (Dec 24, 2026): one line per item (adding one already listed raises its quantity, the agreed price stays) and lines run A to Z. */
+const eiName = r => r.querySelector(".ei-name").value.trim();
+const eiKey = r => { const n = eiName(r), p = eiProd(r.querySelector(".ei-name").dataset.pid, n); return p ? p.id : n.toLowerCase(); };
+const eiSortKey = r => eiName(r).replace(/^\((pre-?order)\)\s*/i, "");
+function eiSort() {
+  const box = $("#ei-items"); if (!box) return;
+  [...box.querySelectorAll(".ei-row")].sort((a, b) => !eiName(a) - !eiName(b) || eiSortKey(a).localeCompare(eiSortKey(b), "en", { sensitivity: "base", numeric: true })).forEach(r => box.appendChild(r));
+}
+// Folds `row` into an earlier line of the same item. Returns true when it did.
+function eiMerge(row, same) {
+  if (!eiName(row)) return false;
+  const other = [...document.querySelectorAll("#ei-items .ei-row")].find(r => r !== row && eiName(r) && eiKey(r) === eiKey(row) && (!same || same(r, row)));
+  if (!other) return false;
+  const q = other.querySelector(".ei-q"); q.value = (Number(q.value) || 0) + (Number(row.querySelector(".ei-q").value) || 0); row.remove();
+  if (!same) toast(`Already in this order: quantity is now ${q.value}`);
+  return true;
+}
+document.addEventListener("change", e => { const el = e.target; if (!(el && el.classList && el.classList.contains("ei-name"))) return;
+  // waits so a tap on a suggestion lands first
+  setTimeout(() => { const row = el.closest(".ei-row"); if (!row || !row.isConnected || (row.querySelector(".ei-sug") && !row.querySelector(".ei-sug").hidden)) return; eiMerge(row); eiSort(); eiTotal(); }, 250); });
 /* Edit items: pick from the inventory list (type + stock + committed shown) so the exact option is chosen (K, Dec 23, 2026). */
 function eiSuggest(inp) {
   const row = inp.closest(".ei-row"); if (!row) return;
@@ -7806,7 +7826,7 @@ document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.cl
 document.addEventListener("input", e => { const el = e.target; if (el && el.classList && el.classList.contains("ei-name")) { el.dataset.pid = ""; const rf = el.closest(".ei-row").querySelector(".ei-ref"); if (rf) rf.innerHTML = eiRefHtml(null); eiSuggest(el); } });
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-eipick]");
-  if (b) { const p = S.products.find(x => x.id === b.dataset.eipick), row = b.closest(".ei-row"); if (p && row) { const inp = row.querySelector(".ei-name"); inp.value = prodLabel(p); inp.dataset.pid = p.id; const rf = row.querySelector(".ei-ref"); if (rf) rf.innerHTML = eiRefHtml(p); const pr = row.querySelector(".ei-p"); if (pr && !pr.value) pr.value = moneyFmt(Number(p.price) || ""); else if (pr) pr.value = moneyFmt(Number(p.price) || ""); row.querySelector(".ei-sug").hidden = true; eiTotal(); } return; }
+  if (b) { const p = S.products.find(x => x.id === b.dataset.eipick), row = b.closest(".ei-row"); if (p && row) { const inp = row.querySelector(".ei-name"); inp.value = prodLabel(p); inp.dataset.pid = p.id; const rf = row.querySelector(".ei-ref"); if (rf) rf.innerHTML = eiRefHtml(p); const pr = row.querySelector(".ei-p"); if (pr && !pr.value) pr.value = moneyFmt(Number(p.price) || ""); else if (pr) pr.value = moneyFmt(Number(p.price) || ""); row.querySelector(".ei-sug").hidden = true; eiMerge(row); eiSort(); eiTotal(); } return; }
   if (!(e.target.closest && e.target.closest(".ei-row"))) document.querySelectorAll(".ei-sug").forEach(x => x.hidden = true);
 });
 function eiRead() {
@@ -7816,7 +7836,7 @@ function eiRead() {
     if (!name || qty <= 0) return;
     const pid = r.querySelector(".ei-name").dataset.pid, p = (pid && S.products.find(x => x.id === pid)) || S.products.find(x => prodLabel(x).toLowerCase() === name.toLowerCase() || (x.name || "").toLowerCase() === name.toLowerCase());
     const pv = r.querySelector(".ei-p").value.replace(/,/g, "");
-    items.push({ ...(r.dataset.from ? { from: r.dataset.from } : {}), productId: p ? p.id : "", name, sku: p ? p.sku || "" : "", qty, price: pv === "" ? (p ? Number(p.price) || 0 : 0) : Number(pv) || 0, cost: p ? Number(p.cost) || 0 : 0 });
+    items.push({ _idx: r.dataset.idx, ...(r.dataset.from ? { from: r.dataset.from } : {}), productId: p ? p.id : "", name, sku: p ? p.sku || "" : "", qty, price: pv === "" ? (p ? Number(p.price) || 0 : 0) : Number(pv) || 0, cost: p ? Number(p.cost) || 0 : 0 });
   });
   return items;
 }
@@ -7845,7 +7865,9 @@ function openItemsEdit(id) {
     <div id="sheet-err" class="confirm" hidden></div>
     <div class="sheet-foot"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn primary" type="submit">Save</button></div>`,
   async () => {
+    [...document.querySelectorAll("#ei-items .ei-row")].forEach(r => { if (r.isConnected) eiMerge(r, (a, b) => a.querySelector(".ei-p").value === b.querySelector(".ei-p").value && ((o.itemFul || {})[a.dataset.idx] || "") === ((o.itemFul || {})[b.dataset.idx] || "")); }); eiSort();
     const items = eiRead(); if (!items.length) return sheetError("Keep at least one item with a quantity.");
+    const itemFul = {}; items.forEach((i, n) => { const v = i._idx != null && (o.itemFul || {})[i._idx]; if (v) itemFul[n] = v; delete i._idx; });
     const sub = items.reduce((a, i) => a + i.qty * i.price, 0), dv = numv("ei-disc");
     const discount = $("#ei-dtype").value === "pct" ? Math.round(sub * dv) / 100 : dv;
     if ($("#ei-dtype").value === "pct" && dv > 100) return sheetError("A discount can't be more than 100%.");
@@ -7855,11 +7877,14 @@ function openItemsEdit(id) {
       items.forEach(i => { if (i.productId) by[i.productId] = (by[i.productId] || 0) - i.qty; });
       for (const [pid, d] of Object.entries(by)) if (d) await adjustStock(pid, d);
     }
-    const upd = { items, ...(!o.noStock && o.stockTaken && !isVoid(o) ? { stockTaken: stockTake(items) } : {}), shipFee: numv("ei-sf"), adjust: numv("ei-adj"), discount, discountNote: val("ei-dnote"), editedItemsAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "", log: logAdd(o, [`edited items/prices (total ${peso2(total(o))} → ${peso2(sub + numv("ei-sf") + numv("ei-adj") - discount)})`]) };
+    const upd = { items, ...(o.itemFul ? { itemFul } : {}), ...(!o.noStock && o.stockTaken && !isVoid(o) ? { stockTaken: stockTake(items) } : {}), shipFee: numv("ei-sf"), adjust: numv("ei-adj"), discount, discountNote: val("ei-dnote"), editedItemsAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "", log: logAdd(o, [`edited items/prices (total ${peso2(total(o))} → ${peso2(sub + numv("ei-sf") + numv("ei-adj") - discount)})`]) };
     await patch("orders", o.id, upd);
+    [...document.querySelectorAll("#ei-items .ei-row")].filter(r => eiName(r) && Number(r.querySelector(".ei-q").value) > 0).forEach((r, n) => { r.dataset.idx = n; });
     Object.assign(o, upd);   // K, Dec 23, 2026: Save keeps the sheet open (later saves must compare with these items, not the old ones)
     toast(`#${o.num} updated · total ${peso2(sub + numv("ei-sf") + numv("ei-adj") - discount)}`);
   });
+  [...document.querySelectorAll("#ei-items .ei-row")].forEach(r => { if (r.isConnected) eiMerge(r, (a, b) => a.querySelector(".ei-p").value === b.querySelector(".ei-p").value && ((o.itemFul || {})[a.dataset.idx] || "") === ((o.itemFul || {})[b.dataset.idx] || "")); });
+  eiSort();
   eiTotal();
 }
 
