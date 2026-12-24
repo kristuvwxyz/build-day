@@ -6350,8 +6350,6 @@ function itTidy(row) {
   const list = $("#items"); if (!list || !row) return;
   const pid = r => r.querySelector(".it-p").value, other = [...list.querySelectorAll(".item-row")].find(r => r !== row && pid(r) && pid(r) === pid(row));
   if (other) { const q = other.querySelector(".it-q"); q.value = (Number(q.value) || 0) + (Number(row.querySelector(".it-q").value) || 0); row.remove(); toast(`Already in this order: quantity is now ${q.value}`); }
-  const name = r => pid(r) ? r.querySelector(".it-s").value : "";
-  [...list.querySelectorAll(".item-row")].sort((a, b) => !name(a) - !name(b) || name(a).localeCompare(name(b), "en", { sensitivity: "base", numeric: true })).forEach(r => list.appendChild(r));
   updateOrderTotal();
 }
 document.addEventListener("input", e => { if (!e.target.matches) return; if (e.target.matches(".it-s")) itemSearch(e.target); else if (e.target.matches(".cu-s")) custSearch(e.target); });
@@ -6428,6 +6426,7 @@ function openOrderForm() {
       items.push({ productId: pid, name: p.name, sku: p.sku || "", qty, price, cost: Number(p.cost) || 0 });
     });
     if (!items.length) return sheetError("Add at least one product with a quantity.");
+    const az = i => prodLabel(S.products.find(x => x.id === i.productId) || { name: i.name }); items.sort((a, b) => az(a).localeCompare(az(b), "en", { sensitivity: "base", numeric: true }));   // A to Z on save
     const cc = contactRead(), cErr = contactCheck(cc); if (cErr) return sheetError(cErr);
     const custIn = val("o-customer").trim(), hit = buyerMatch(cc);
     if (hit && custIn && hit.name.trim().toLowerCase() !== custIn.toLowerCase() && !S.mergeAns) return askMerge(hit);
@@ -7913,7 +7912,7 @@ function eiMerge(row, same) {
 }
 document.addEventListener("change", e => { const el = e.target; if (!(el && el.classList && el.classList.contains("ei-name"))) return;
   // waits so a tap on a suggestion lands first
-  setTimeout(() => { const row = el.closest(".ei-row"); if (!row || !row.isConnected || (row.querySelector(".ei-sug") && !row.querySelector(".ei-sug").hidden)) return; eiMerge(row); eiSort(); eiTotal(); }, 250); });
+  setTimeout(() => { const row = el.closest(".ei-row"); if (!row || !row.isConnected || (row.querySelector(".ei-sug") && !row.querySelector(".ei-sug").hidden)) return; eiMerge(row); eiTotal(); }, 250); });
 /* Edit items: pick from the inventory list (type + stock + committed shown) so the exact option is chosen (K, Dec 23, 2026). */
 function eiSuggest(inp) {
   const row = inp.closest(".ei-row"); if (!row) return;
@@ -7930,7 +7929,7 @@ document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.cl
 document.addEventListener("input", e => { const el = e.target; if (el && el.classList && el.classList.contains("ei-name")) { el.dataset.pid = ""; const rf = el.closest(".ei-row").querySelector(".ei-ref"); if (rf) rf.innerHTML = eiRefHtml(null); eiSuggest(el); } });
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-eipick]");
-  if (b) { const p = S.products.find(x => x.id === b.dataset.eipick), row = b.closest(".ei-row"); if (p && row) { const inp = row.querySelector(".ei-name"); inp.value = prodLabel(p); inp.dataset.pid = p.id; const rf = row.querySelector(".ei-ref"); if (rf) rf.innerHTML = eiRefHtml(p); const pr = row.querySelector(".ei-p"); if (pr && !pr.value) pr.value = moneyFmt(Number(p.price) || ""); else if (pr) pr.value = moneyFmt(Number(p.price) || ""); row.querySelector(".ei-sug").hidden = true; eiMerge(row); eiSort(); eiTotal(); } return; }
+  if (b) { const p = S.products.find(x => x.id === b.dataset.eipick), row = b.closest(".ei-row"); if (p && row) { const inp = row.querySelector(".ei-name"); inp.value = prodLabel(p); inp.dataset.pid = p.id; const rf = row.querySelector(".ei-ref"); if (rf) rf.innerHTML = eiRefHtml(p); const pr = row.querySelector(".ei-p"); if (pr && !pr.value) pr.value = moneyFmt(Number(p.price) || ""); else if (pr) pr.value = moneyFmt(Number(p.price) || ""); row.querySelector(".ei-sug").hidden = true; eiMerge(row); eiTotal(); } return; }
   if (!(e.target.closest && e.target.closest(".ei-row"))) document.querySelectorAll(".ei-sug").forEach(x => x.hidden = true);
 });
 function eiRead() {
@@ -7988,7 +7987,6 @@ function openItemsEdit(id) {
     toast(`#${o.num} updated · total ${peso2(sub + numv("ei-sf") + numv("ei-adj") - discount)}`);
   });
   [...document.querySelectorAll("#ei-items .ei-row")].forEach(r => { if (r.isConnected) eiMerge(r, (a, b) => a.querySelector(".ei-p").value === b.querySelector(".ei-p").value && ((o.itemFul || {})[a.dataset.idx] || "") === ((o.itemFul || {})[b.dataset.idx] || "")); });
-  eiSort();
   eiTotal();
 }
 
