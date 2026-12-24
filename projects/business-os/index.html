@@ -6650,13 +6650,17 @@ const rrButton = (link, label, note) => `<tr><td align="center" style="padding:2
   <a href="${esc(link)}" target="_blank" rel="noopener" style="display:block;background:${RR.brand};color:#ffffff;text-decoration:none;font-weight:400;font-size:11px;letter-spacing:3px;text-transform:uppercase;padding:15px 10px">${label}</a>
   <div style="font-size:11px;line-height:1.7;color:${RR.muted};margin-top:10px">${note}<br><a href="${esc(link)}" target="_blank" rel="noopener" style="color:${RR.muted};word-break:break-all">${esc(link)}</a></div>
 </td></tr>`;
+// Big bank / e-wallet badge above each QR so the buyer sees which is which (K, Dec 24, 2026). Drawn in HTML: no picture files, shows in every email app.
+const RR_MOP = [[/bdo/i, "BDO", "#003B7A", "#FFC20E"], [/bpi/i, "BPI", "#A6192E", "#FFFFFF"], [/g-?cash/i, "GCash", "#007CFF", "#FFFFFF"], [/maya/i, "maya", "#111111", "#50E3A4"]];
+const rrMop = m => { const b = RR_MOP.find(x => x[0].test(m.title + " " + (m.bank || ""))), [, name, bg, fg] = b || [0, m.title, RR.brand, "#FFFFFF"];
+  return `<div style="margin:0 0 8px"><span style="display:inline-block;background:${bg};color:${fg};font-family:Arial,Helvetica,sans-serif;font-size:19px;font-weight:700;font-style:${name === "BDO" || name === "BPI" ? "italic" : "normal"};letter-spacing:.5px;line-height:1;padding:8px 18px;border-radius:6px;min-width:70px">${esc(name)}</span></div>`; };
 function rrManualHTML(o, forEmail) {
   const c = RR, e = esc, ms = payMethods(), src = m => forEmail ? m.url || "" : m.url || m.img || "";
   return `<tr><td align="center" style="padding:24px 32px 4px;text-align:center">
   ${rrCaps("E-wallet or bank transfer", c.brand, 11)}
   <div style="font-size:12px;line-height:1.6;color:${c.muted};margin-top:8px">Scan a code or send to one of our accounts.</div>
   <table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="margin-top:14px">${ms.map((m, k) => `${k % 2 ? "" : "<tr>"}<td align="center"${k % 2 === 0 && k === ms.length - 1 ? ' colspan="2"' : ""} style="padding:6px 4px;text-align:center;vertical-align:top;width:50%">
-    ${src(m) ? `<img src="${e(src(m))}" alt="${e(m.title + " " + m.num)}" width="170" style="display:block;margin:0 auto;width:170px;max-width:100%;height:auto;border:1px solid ${c.line}">` : `${rrCaps(e(m.title), c.gold)}<div style="font-size:12px;color:${c.muted};margin-top:4px">${e(m.name)}</div><div style="font-size:13px;font-weight:400;letter-spacing:1px;margin-top:4px">${e(m.num)}</div>`}
+    ${rrMop(m)}${src(m) ? `<img src="${e(src(m))}" alt="${e(m.title + " " + m.num)}" width="170" style="display:block;margin:0 auto;width:170px;max-width:100%;height:auto;border:1px solid ${c.line}">` : `<div style="font-size:12px;color:${c.muted};margin-top:4px">${e(m.name)}</div><div style="font-size:13px;font-weight:400;letter-spacing:1px;margin-top:4px">${e(m.num)}</div>`}
   </td>${k % 2 || k === ms.length - 1 ? "</tr>" : ""}`).join("")}</table>
   <div style="margin-top:22px;font-size:12px;line-height:1.7">After paying, kindly reply to this email with a screenshot of your payment.<br><span style="color:${c.muted}">We will check it and confirm.</span></div>
 </td></tr>`;
