@@ -292,7 +292,7 @@ input.it-price.disc { color: var(--good); font-weight: 700; }
 .cfs { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cfs legend { font-weight: 700; font-size: 13px; padding: 0 6px; }
 .rr-bar, .rr-act { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.rr-frame { width: 100%; height: 640px; border: 1px solid var(--line); border-radius: 12px; background: #faf7fb; }
+.rr-frame { width: 100%; height: 760px; border: 1px solid var(--line); border-radius: 12px; background: #F2ECE3; }
 .rr-text { white-space: pre-wrap; font-size: 12.5px; background: var(--surface-2); padding: 10px 12px; border-radius: 8px; margin: 6px 0 0; user-select: all; }
 select.tq-st.info { color: var(--info); } select.tq-st.good { color: var(--good); } select.tq-st.bad { color: var(--bad); }
 input.tq-date { width: auto; padding: 3px 6px; font-size: 12.5px; border: 1px solid transparent; background: transparent; }
@@ -6536,14 +6536,16 @@ const PAYVIA = [["bdo", "BDO BNPL"], ["maya", "Card · Maya Checkout"], ["manual
 const payMethods = () => ((S.webmeta.find(d => d.id === "_paymethods") || {}).methods || []);
 function rrManualHTML(o, forEmail) {
   const c = RR, e = esc, ms = payMethods(), src = m => forEmail ? m.url || "" : m.url || m.img || "";
-  const cells = ms.filter(src).map(m => `<td width="50%" align="center" valign="top" style="padding:6px"><img src="${e(src(m))}" alt="${e(m.title + " " + m.num)}" width="240" style="display:block;width:100%;max-width:240px;height:auto;border:0;border-radius:14px"></td>`);
-  const rows = []; for (let i = 0; i < cells.length; i += 2) rows.push(`<tr>${cells[i]}${cells[i + 1] || '<td width="50%"></td>'}</tr>`);
-  return `<tr><td style="padding:18px 28px 4px">
-  <div style="font-size:16px;font-weight:700;color:${c.brand}">Pay by e-wallet or bank transfer</div>
-  <p style="font-size:14px;line-height:1.5;margin:6px 0 10px;color:${c.ink}">Scan a QR code or send to one of our accounts${rrDue(o) ? `. Amount: <b>${e(peso2(rrDue(o)))}</b>` : ""}.</p>
-  ${rows.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows.join("")}</table>` : ""}
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;background:${c.bg};border-radius:10px">${ms.map(m => `<tr><td style="padding:7px 14px;font-size:13px;color:${c.muted};width:70px"><b style="color:${c.ink}">${e(m.title)}</b></td><td style="padding:7px 14px 7px 0;font-size:13px;color:${c.ink}">${e(m.name)} · <b style="color:${c.brand};white-space:nowrap">${e(m.num)}</b></td></tr>`).join("")}</table>
-  <div style="margin-top:14px;padding:12px 14px;border:1.5px solid ${c.gold};border-radius:10px;font-size:14px;line-height:1.5;color:${c.ink}"><b>After paying, reply to this email with a screenshot of your payment receipt.</b> Our team will check it and confirm your payment.</div>
+  return `<tr><td align="center" style="padding:20px 26px 4px;text-align:center">
+  <div style="font-family:${RR_SERIF};font-size:22px;font-weight:600;color:${c.deep}">E-wallet or bank transfer</div>
+  <div style="font-size:13px;line-height:1.6;color:${c.muted};margin-top:2px">Scan a QR code or send to an account below.</div>
+  ${ms.map(m => `<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:16px auto 0"><tr><td align="center" style="text-align:center">
+    ${src(m) ? `<img src="${e(src(m))}" alt="${e(m.title + " " + m.num)}" width="230" style="display:block;margin:0 auto;width:230px;max-width:100%;height:auto;border:1px solid ${c.line};border-radius:6px">` : ""}
+    <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:${c.gold};font-weight:600;margin-top:8px">${e(m.title)}</div>
+    <div style="font-size:13px;color:${c.muted}">${e(m.name)}</div>
+    <div style="font-size:18px;font-weight:600;color:${c.ink};letter-spacing:1px">${e(m.num)}</div>
+  </td></tr></table>`).join("")}
+  <div style="margin-top:18px;padding:12px 14px;border:1px dashed ${c.gold};font-size:13px;line-height:1.6;color:${c.ink};text-align:center"><b>After paying, reply to this email with a screenshot of your payment.</b><br>We will check it and confirm.</div>
 </td></tr>`;
 }
 // Owner device: copy the QR cards into our photo storage once, so emails can show them (email apps block embedded images).
@@ -6595,56 +6597,66 @@ function rrViaPanel(o) {
   return `<div class="panel bdo-box"><div class="bdo-h"><b>How the buyer pays</b></div>${seg}${body}${o.web ? "" : sf}</div>`;
 }
 const payBtns = o => o.payLink && rrPayable(o) && o.payVia !== "manual" ? `<a class="btn sm" href="${esc(o.payLink)}" target="_blank" rel="noopener">💳 Pay link</a><button class="btn sm" type="button" data-copy="${esc(o.payLink)}">Copy pay link</button>` : "";
-const RR = { brand: "#3d1a6e", gold: "#b8913a", ink: "#2a2230", muted: "#7a6f80", line: "#e8e1ec", bg: "#faf7fb" };
+// Website palette and fonts (K, Dec 24, 2026).
+const RR = { brand: "#4A2265", deep: "#2A1240", gold: "#A8864C", goldLight: "#D2B784", ink: "#231831", muted: "#6F6578", line: "#E8DFD2", bg: "#F2ECE3", paper: "#FFFEFB" };
+const RR_SERIF = "'Cormorant Garamond',Georgia,'Times New Roman',serif", RR_SANS = "'Jost',Helvetica,Arial,sans-serif";
 const rrDue = o => o.payment === "paid" || VOIDPAY.has(o.payment) ? 0 : o._bill != null ? o._bill : total(o);
 const rrState = o => o.payment === "paid" ? "PAID" : o.payment === "partial" ? "PARTIALLY PAID" : VOIDPAY.has(o.payment) ? pay(o.payment).name.toUpperCase() : "UNPAID";
 const rrPayable = o => !["paid", "refunded", "voided", "to_refund"].includes(o.payment) && !o.archived;
 const rrDate = o => new Date(o.createdAt || Date.now()).toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Manila" });
 function receiptHTML(o, forEmail) {
   const e = esc, sh = shipOf(o), c = RR, manual = rrPayable(o) && (o.payVia === "manual" || (o.web && isManualWeb(o))), link = rrPayable(o) && !manual && PAYLINK_RE.test(o.payLink || "") ? o.payLink : "";
-  const addr = addrLine(sh);
-  const row = (l, v, b) => `<tr><td style="padding:4px 0;color:${b ? c.ink : c.muted};font-size:14px;${b ? "font-weight:700" : ""}">${l}</td><td align="right" style="padding:4px 0;color:${c.ink};font-size:14px;${b ? "font-weight:700" : ""}">${v}</td></tr>`;
-  const st = rrState(o), stCol = st === "PAID" ? "#2e7d4f" : st === "UNPAID" ? "#b4541a" : c.brand;
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Royal Receipt ${e(onum(o))}</title></head>
-<body style="margin:0;padding:0;background:${c.bg};font-family:Helvetica,Arial,sans-serif;color:${c.ink}">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${c.bg}"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid ${c.line};border-radius:14px;overflow:hidden">
-<tr><td style="background:${c.brand};padding:26px 28px;text-align:center">
-  <div style="font-family:Georgia,'Times New Roman',serif;font-size:26px;color:#ffffff;letter-spacing:.5px">Regal Spritz PH</div>
-  <div style="font-size:11px;letter-spacing:4px;color:${c.gold};margin-top:6px;font-weight:700">&#9819; ROYAL RECEIPT &#9819;</div>
+  const addr = addrLine(sh), st = rrState(o), stCol = st === "PAID" ? "#2e7d4f" : st === "UNPAID" ? "#a4471b" : c.brand;
+  const showDue = rrPayable(o) && (o.payment !== "partial" || o._bill != null);
+  const rule = `<tr><td style="padding:0 26px"><div style="border-top:1px dashed #cdbfa6;font-size:0;line-height:0">&nbsp;</div></td></tr>`;
+  const meta = (l, v, col) => `<tr><td style="padding:3px 0;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:${c.muted}">${l}</td><td align="right" style="padding:3px 0;font-size:14px;font-weight:600;color:${col || c.ink}">${v}</td></tr>`;
+  const sum = (l, v) => `<tr><td style="padding:3px 0;font-size:14px;color:${c.muted}">${l}</td><td align="right" style="padding:3px 0;font-size:14px;color:${c.ink};white-space:nowrap">${v}</td></tr>`;
+  const th = `padding:0 0 8px;font-size:11px;letter-spacing:2px;color:${c.gold};font-weight:600;border-bottom:1px solid ${c.line}`, td = `padding:10px 0;font-size:14px;line-height:1.4;border-bottom:1px solid ${c.line};vertical-align:top;color:${c.ink}`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Royal Receipt ${e(onum(o))}</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet"></head>
+<body style="margin:0;padding:0;background:${c.bg};font-family:${RR_SANS};color:${c.ink}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${c.bg}"><tr><td align="center" style="padding:24px 10px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:420px;background:${c.paper};border-top:4px solid ${c.gold};border-bottom:4px solid ${c.gold};box-shadow:0 14px 34px -22px rgba(42,18,64,.45);font-family:${RR_SANS}">
+<tr><td align="center" style="padding:28px 26px 18px;text-align:center">
+  <div style="font-family:${RR_SERIF};font-size:28px;font-weight:600;letter-spacing:4px;color:${c.deep}">REGAL SPRITZ PH</div>
+  <div style="font-size:11px;letter-spacing:5px;color:${c.gold};font-weight:600;margin-top:6px">ROYAL RECEIPT</div>
+  <div style="font-size:12px;color:${c.muted};margin-top:6px">Mandaluyong City, Philippines</div>
 </td></tr>
-<tr><td style="padding:24px 28px 8px">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-    <td style="font-size:13px;color:${c.muted}">Order<br><b style="font-size:18px;color:${c.ink}">${e(onum(o))}</b><br>${e(rrDate(o))}</td>
-    <td align="right" valign="top"><span style="display:inline-block;padding:5px 12px;border-radius:999px;border:1.5px solid ${stCol};color:${stCol};font-size:12px;font-weight:700;letter-spacing:1px">${e(st)}</span></td>
-  </tr></table>
-  <p style="font-size:15px;line-height:1.5;margin:18px 0 4px">Hi ${e((o.customer || "").split(" ")[0] || "there")}, thank you for your order! Here is your receipt.</p>
+${rule}
+<tr><td style="padding:12px 26px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+  ${meta("Order no.", e(onum(o)))}${meta("Date", e(rrDate(o)))}${o.customer ? meta("Customer", e(o.customer)) : ""}${meta("Status", e(st), stCol)}
+</table></td></tr>
+${rule}
+<tr><td style="padding:16px 26px 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+  <tr><td width="36" style="${th}">QTY</td><td style="${th}">ITEM</td><td align="right" style="${th}">AMOUNT</td></tr>
+  ${(o.items || []).map(i => `<tr><td width="36" style="${td};font-weight:600">${e(i.qty)}</td><td style="${td};padding-right:10px">${e(i.name)}${Number(i.qty) > 1 ? `<div style="font-size:12px;color:${c.muted}">${e(peso2(i.price))} each</div>` : ""}</td><td align="right" style="${td};white-space:nowrap">${e(peso2((Number(i.qty) || 0) * (Number(i.price) || 0)))}</td></tr>`).join("")}
+</table></td></tr>
+<tr><td style="padding:6px 26px 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+  ${sum("Subtotal", e(peso2(itemsTotal(o))))}
+  ${Number(o.shipFee) || !Number(o.adjust) ? sum("Shipping fee", Number(o.shipFee) ? e(peso2(o.shipFee)) : o.pickup ? "Pickup" : o.shipFree ? "Free" : "To follow") : ""}
+  ${Number(o.adjust) ? sum(Number(o.shipFee) ? "Other charges" : "Shipping fee &amp; other charges", e(peso2(o.adjust))) : ""}
+  ${Number(o.discount) ? sum("Discount" + (o.discountNote ? " · " + e(o.discountNote) : ""), "−" + e(peso2(o.discount))) : ""}
+  ${showDue && rrDue(o) !== total(o) ? sum("Order total", e(peso2(total(o)))) : ""}
+</table></td></tr>
+<tr><td style="padding:0 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${c.deep}"><tr><td align="center" style="padding:18px 12px 20px;text-align:center">
+  <div style="font-size:12px;letter-spacing:5px;color:${c.goldLight};font-weight:600">${showDue ? "TOTAL TO PAY" : o.payment === "paid" ? "TOTAL PAID" : "TOTAL"}</div>
+  <div style="font-size:36px;line-height:1.2;font-weight:600;color:#ffffff;margin-top:4px">${e(peso2(showDue ? rrDue(o) : total(o)))}</div>
+</td></tr></table></td></tr>
+${link ? `<tr><td align="center" style="padding:18px 26px 4px;text-align:center">
+  <a href="${e(link)}" target="_blank" rel="noopener" style="display:block;background:${c.brand};color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;letter-spacing:2px;text-transform:uppercase;padding:16px 12px;border-radius:2px;border-bottom:3px solid ${c.gold}">${o.payVia === "bdo" ? "Pay with BDO" : o.payVia === "maya" ? "Pay with card or Maya" : "Pay now"}</a>
+  <div style="font-size:12px;line-height:1.6;color:${c.muted};margin-top:10px">Secure payment link. Or open:<br><a href="${e(link)}" target="_blank" rel="noopener" style="color:${c.brand};word-break:break-all">${e(link)}</a></div>
+</td></tr>` : manual ? rrManualHTML(o, forEmail) : rrPayable(o) ? `<tr><td align="center" style="padding:16px 26px 0;font-size:13px;color:${c.muted};text-align:center">Our team will send your payment link shortly.</td></tr>` : ""}
+<tr><td style="padding:16px 26px 0"></td></tr>
+${rule}
+<tr><td align="center" style="padding:14px 26px;text-align:center;font-size:13px;line-height:1.6">
+  <div style="font-size:11px;letter-spacing:3px;color:${c.gold};font-weight:600">SHIP TO</div>
+  ${addr ? `<b style="font-weight:600">${e(sh.name || o.customer || "")}</b>${sh.phone || o.phone ? " · " + e(sh.phone || o.phone) : ""}<br>${e(addr)}` : "To follow"}
 </td></tr>
-<tr><td style="padding:8px 28px">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ${c.line}">
-    <tr><td style="padding:10px 0 6px;font-size:11px;letter-spacing:1.5px;color:${c.muted};font-weight:700">ITEM</td><td align="center" style="padding:10px 0 6px;font-size:11px;letter-spacing:1.5px;color:${c.muted};font-weight:700">QTY</td><td align="right" style="padding:10px 0 6px;font-size:11px;letter-spacing:1.5px;color:${c.muted};font-weight:700">AMOUNT</td></tr>
-    ${(o.items || []).map(i => `<tr><td style="padding:8px 8px 8px 0;font-size:14px;border-top:1px solid ${c.line}">${e(i.name)}<div style="font-size:12px;color:${c.muted}">${e(peso2(i.price))} each</div></td><td align="center" style="padding:8px 0;font-size:14px;border-top:1px solid ${c.line}">${e(i.qty)}</td><td align="right" style="padding:8px 0;font-size:14px;border-top:1px solid ${c.line};white-space:nowrap">${e(peso2((Number(i.qty) || 0) * (Number(i.price) || 0)))}</td></tr>`).join("")}
-  </table>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:2px solid ${c.ink};margin-top:4px;padding-top:6px">
-    ${row("Subtotal", e(peso2(itemsTotal(o))))}
-    ${Number(o.shipFee) || !Number(o.adjust) ? row("Shipping fee", Number(o.shipFee) ? e(peso2(o.shipFee)) : o.pickup ? "Pickup" : o.shipFree ? "Free" : "To follow") : ""}
-    ${Number(o.adjust) ? row(Number(o.shipFee) ? "Other charges" : "Shipping fee & other charges", e(peso2(o.adjust))) : ""}
-    ${Number(o.discount) ? row("Discount" + (o.discountNote ? " · " + e(o.discountNote) : ""), "−" + e(peso2(o.discount))) : ""}
-    ${row("Total", e(peso2(total(o))), true)}
-    ${o.payment === "paid" ? row("Amount due", e(peso2(0)), true) : o.payment === "partial" ? "" : rrPayable(o) ? row("Amount due", e(peso2(rrDue(o))), true) : ""}
-  </table>
+${rule}
+<tr><td align="center" style="padding:18px 26px 26px;text-align:center">
+  <div style="font-family:${RR_SERIF};font-style:italic;font-size:21px;font-weight:600;color:${c.deep}">Thank you for your order.</div>
+  <div style="font-size:12px;color:${c.muted};line-height:1.7;margin-top:6px">Questions? Just reply to this email.<br><a href="https://regalspritz.com" target="_blank" rel="noopener" style="color:${c.brand};text-decoration:none;font-weight:600">regalspritz.com</a></div>
 </td></tr>
-${link ? `<tr><td align="center" style="padding:18px 28px 6px">
-  <a href="${e(link)}" target="_blank" style="display:inline-block;background:${c.brand};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 34px;border-radius:10px;border-bottom:3px solid ${c.gold}">${o.payVia === "bdo" ? "Pay with BDO" : o.payVia === "maya" ? "Pay now · card / Maya" : "Pay now"}${o.payment === "partial" ? "" : " · " + e(peso2(rrDue(o)))}</a>
-  <div style="font-size:12px;color:${c.muted};margin-top:8px">Secure payment link. If the button doesn't work, open: <a href="${e(link)}" style="color:${c.brand};word-break:break-all">${e(link)}</a></div>
-</td></tr>` : manual ? rrManualHTML(o, forEmail) : rrPayable(o) ? `<tr><td style="padding:14px 28px 0;font-size:13px;color:${c.muted}">Our team will send your payment link shortly.</td></tr>` : ""}
-<tr><td style="padding:18px 28px">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${c.bg};border-radius:10px"><tr>
-    <td valign="top" style="padding:14px 16px;font-size:13px;line-height:1.5;width:50%"><div style="font-size:11px;letter-spacing:1.5px;color:${c.muted};font-weight:700">BILLED TO</div>${e(o.customer || "")}${o.email ? "<br>" + e(o.email) : ""}${o.phone ? "<br>" + e(o.phone) : ""}</td>
-    <td valign="top" style="padding:14px 16px;font-size:13px;line-height:1.5"><div style="font-size:11px;letter-spacing:1.5px;color:${c.muted};font-weight:700">SHIP TO</div>${addr ? `${e(sh.name || o.customer || "")}${sh.phone && sh.phone !== o.phone ? "<br>" + e(sh.phone) : ""}<br>${e(addr)}` : "To follow"}</td>
-  </tr></table>
-</td></tr>
-<tr><td style="padding:6px 28px 26px;text-align:center;font-size:12px;color:${c.muted};line-height:1.6">Questions? Just reply to this email.<br><a href="https://regalspritz.com" style="color:${c.brand};text-decoration:none;font-weight:700">regalspritz.com</a> · Fragrance, fit for royalty.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 function receiptText(o) {
@@ -6652,13 +6664,13 @@ function receiptText(o) {
   const addr = addrLine(sh);
   return [`👑 REGAL SPRITZ PH · ROYAL RECEIPT`, `Order ${onum(o)} · ${rrDate(o)} · ${rrState(o)}`, "",
     `Hi ${(o.customer || "").split(" ")[0] || "there"}, thank you for your order!`, "",
-    ...(o.items || []).map(i => `• ${i.qty}× ${i.name} · ${peso2((Number(i.qty) || 0) * (Number(i.price) || 0))}`), "",
+    ...(o.items || []).map(i => `${i.qty} × ${i.name}\n     ${Number(i.qty) > 1 ? peso2(i.price) + " each = " : ""}${peso2((Number(i.qty) || 0) * (Number(i.price) || 0))}`), "",
     `Subtotal: ${peso2(itemsTotal(o))}`,
     ...(Number(o.shipFee) || !Number(o.adjust) ? [`Shipping fee: ${Number(o.shipFee) ? peso2(o.shipFee) : o.pickup ? "Pickup" : o.shipFree ? "Free" : "To follow"}`] : []),
     ...(Number(o.adjust) ? [`${Number(o.shipFee) ? "Other charges" : "Shipping & other charges"}: ${peso2(o.adjust)}`] : []),
     ...(Number(o.discount) ? [`Discount: −${peso2(o.discount)}`] : []),
     `TOTAL: ${peso2(total(o))}`,
-    ...(rrPayable(o) && o.payment !== "partial" ? [`Amount due: ${peso2(rrDue(o))}`] : []),
+    ...(rrPayable(o) && (o.payment !== "partial" || o._bill != null) ? [`👑 TOTAL TO PAY: ${peso2(rrDue(o))}`] : []),
     ...(link ? ["", `💳 Pay here: ${link}`] : manual ? ["", "💳 Pay by e-wallet or bank transfer:", ...payMethods().map(m => `• ${m.title} · ${m.name} · ${m.num}`), "After paying, reply with a screenshot of your payment receipt. Our team will check it and confirm your payment."] : rrPayable(o) ? ["", "We'll send your payment link shortly."] : []),
     "", `Ship to: ${addr ? `${sh.name || o.customer || ""}, ${addr}` : "to follow"}`,
     "", "Thank you! · regalspritz.com"].join("\n");
@@ -11181,9 +11193,13 @@ document.addEventListener("click", guard(async ev => {
     case "rr-sf-save": { const o = S.orders.find(x => x.id === b.dataset.id); if (!o) return; const v = numv("rr-sf"), free = !!($("#rr-free") && $("#rr-free").checked);
       if (v === (Number(o.shipFee) || 0) && free === !!o.shipFree) { toast("No change."); return; }
       await patch("orders", o.id, { shipFee: v, shipFree: free && !v, log: logAdd(o, [`set Shipping fee → ${v ? peso2(v) : free ? "Free" : "none"}`]) });
-      toast(`Shipping fee saved · total ${peso2(total({ ...o, shipFee: v }))}. Tap Email to send the updated receipt.`); openReceipt(o.id); return; }
+      toast(`Shipping fee saved · total ${peso2(total({ ...o, shipFee: v }))}. Tap Email to send the updated receipt.`);
+      const cur = rrFind(o.id) || o; if (cur.payVia === "maya" && cur.payLink && rrPayable(cur)) await mayaLink(cur, true, true);   // the Maya link carries the amount
+      openReceipt(o.id); return; }
     case "rr-via": { const o = rrFind(b.dataset.id); if (!o) return; const v = (o.web && isManualWeb(o)) ? "manual" : b.dataset.v;
       await rrPatch(o, { payVia: v, ...(v === "maya" ? { mop: "Maya" } : v === "bdo" ? { mop: "BDO" } : {}), log: logAdd(o, [`set how the buyer pays → ${(PAYVIA.find(x => x[0] === v) || [, v])[1]}`]) });
+      const cur = rrFind(o.id) || o;
+      if (v === "maya" && !/maya/i.test(cur.payLink || "") && S.site && S.site.maya && rrPayable(cur)) { toast("Making the Maya link…"); await mayaLink(cur, false, true); }
       openReceipt(o.id); return; }
     case "rr-maya": { const o = rrFind(b.dataset.id); if (!o) return; b.disabled = true; b.textContent = "Making link…"; await mayaLink(o); openReceipt(o.id); return; }
     case "rr-bdo-save": { const o = rrFind(b.dataset.id); if (!o) return; const l = ($("#rr-bdo") || {}).value ? $("#rr-bdo").value.trim() : "";
