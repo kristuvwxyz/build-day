@@ -1484,6 +1484,27 @@ b.lstat { display: inline-block; padding: 3px 10px; }
 .ei-row textarea.ei-name { width: 100%; min-width: 0; resize: none; field-sizing: content; min-height: 44px; line-height: 1.3; overflow: hidden; }
 .ei-box { font-size: 13px !important; padding: 10px 2px !important; }
 .ei-row .ei-sug { position: sticky; left: 0; top: auto; right: auto; width: calc(var(--ei-n) + 60px); }
+/* Create order (K, Dec 24, 2026): wide, items first like Edit items, two columns below, chips instead of drop-downs */
+.sheet:has(.on-form) { width: min(1040px, 100%); }
+.on-form { display: flex; flex-direction: column; gap: 14px; }
+.on-head, #items .item-row { display: grid; grid-template-columns: minmax(0, 1fr) 58px 96px 84px 84px 30px; gap: 6px; align-items: center; }
+.on-head { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.on-head span:nth-child(n+2) { text-align: center; } .on-head span:nth-child(4) { color: #b4412f; } .on-head span:nth-child(5) { color: #7a5a14; }
+#items .item-row .it-ref { display: contents; }
+#items .item-row input { text-align: center; }
+#items .item-row textarea.it-s { width: 100%; min-width: 0; resize: none; field-sizing: content; min-height: 42px; line-height: 1.3; overflow: hidden; border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 10px; font: inherit; font-size: 16px; color: inherit; }
+.on-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.on-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.chipset { display: flex; flex-wrap: wrap; gap: 6px; }
+.chipset button { border: 1px solid var(--line); background: var(--surface); color: inherit; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.chipset button[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+@media (max-width: 760px) {
+  .on-cols { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .on-head, #items .item-row { grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 30px; }
+  .on-head span:nth-child(1) { display: none; }
+  #items .item-row .it-pick { grid-column: 1 / -1; }
+  #items .item-row { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+}
 </style>
 
 <div class="app">
@@ -6345,9 +6366,18 @@ function stockClamp(rows, pidOf, qtyEl, held) {
 const itClamp = () => stockClamp([...document.querySelectorAll("#sheet .item-row")], r => r.querySelector(".it-p").value, r => r.querySelector(".it-q"), {});
 const eiClamp = () => { if (S.eiHeld) stockClamp([...document.querySelectorAll("#sheet .ei-row")], r => r.querySelector(".ei-name").dataset.pid, r => r.querySelector(".ei-q"), S.eiHeld); };
 document.addEventListener("change", e => { const c = e.target.classList; if (!c) return; if (c.contains("it-q")) { itClamp(); updateOrderTotal(); } else if (c.contains("ei-q")) { eiClamp(); eiTotal(); } });
+// Chips instead of drop-downs (K's preference): the hidden select keeps the value, the buttons set it.
+function chipSelects(root) {
+  root.querySelectorAll("select[data-chips]").forEach(sel => {
+    const box = document.createElement("div"); box.className = "chipset";
+    const paint = () => { box.innerHTML = [...sel.options].map(o => `<button type="button" data-v="${esc(o.value)}" aria-pressed="${o.value === sel.value}">${esc(o.textContent)}</button>`).join(""); };
+    box.addEventListener("click", e => { const b = e.target.closest("button[data-v]"); if (!b) return; sel.value = b.dataset.v; sel.dispatchEvent(new Event("change", { bubbles: true })); paint(); });
+    sel.addEventListener("change", paint); sel.hidden = true; sel.after(box); paint();
+  });
+}
 function itemRow(i = {}) {
   const p0 = i.productId && S.products.find(x => x.id === i.productId);
-  return `<div class="item-row"><div class="it-pick"><input type="hidden" class="it-p" value="${p0 ? p0.id : ""}"><input class="it-s" type="search" placeholder="Type product name…" autocomplete="off" aria-label="Product" value="${p0 ? esc(prodLabel(p0)) : ""}"><div class="it-list" hidden></div></div><input class="it-q num" type="number" min="1" step="1" value="${i.qty || 1}" aria-label="Quantity"><input inputmode="decimal" class="money it-price num" value="${moneyFmt(i.price ?? "")}" placeholder="Price" aria-label="Unit price"><button class="btn ghost sm" type="button" data-act="rm-item" aria-label="Remove item">×</button></div>`;
+  return `<div class="item-row"><div class="it-pick"><input type="hidden" class="it-p" value="${p0 ? p0.id : ""}"><textarea class="it-s" rows="1" placeholder="Search inventory…" autocomplete="off" aria-label="Product">${p0 ? esc(prodLabel(p0)) : ""}</textarea><div class="it-list" hidden></div></div><input class="it-q num" type="number" min="1" step="1" value="${i.qty || 1}" aria-label="Quantity"><input inputmode="decimal" class="money it-price num" value="${moneyFmt(i.price ?? "")}" placeholder="Price" aria-label="Unit price"><span class="it-ref">${eiRefHtml(p0)}</span><button class="btn ghost sm" type="button" data-act="rm-item" aria-label="Remove item">×</button></div>`;
 }
 function itemSearch(inp) {
   const box = inp.parentElement, list = box.querySelector(".it-list"), q = squash(inp.value || "");
@@ -6393,6 +6423,7 @@ function itTidy(row) {
 document.addEventListener("input", e => { if (!e.target.matches) return; if (e.target.matches(".it-s")) itemSearch(e.target); else if (e.target.matches(".cu-s")) custSearch(e.target); });
 document.addEventListener("keydown", e => {
   if (!e.target.matches || !e.target.matches(".it-s, .cu-s")) return;
+  if (e.key === "Enter" && e.target.tagName === "TEXTAREA") e.preventDefault();
   const list = e.target.parentElement.querySelector(".it-list"), bs = [...list.querySelectorAll("button")], cur = bs.findIndex(b => b.classList.contains("on"));
   if (e.key === "Escape") { list.hidden = true; return; }
   if (list.hidden || !bs.length) return;
@@ -6408,6 +6439,7 @@ function updateOrderTotal() {
   let t = 0, srp = 0;
   document.querySelectorAll("#sheet .item-row").forEach(r => { const q = Number(r.querySelector(".it-q").value) || 0, p = S.products.find(x => x.id === r.querySelector(".it-p").value), pr = r.querySelector(".it-price"), v = pr.value === "" && p ? Number(p.price) || 0 : mnum(pr);
     t += q * v; srp += q * (p ? Number(p.price) || 0 : v);
+    const rf = r.querySelector(".it-ref"); if (rf) rf.innerHTML = eiRefHtml(p);
     pr.classList.toggle("disc", !!p && pr.value !== "" && v < (Number(p.price) || 0)); pr.title = p && v < (Number(p.price) || 0) ? `SRP ${peso2(p.price)} · ${peso2((Number(p.price) || 0) - v)} off` : ""; });
   const d = orderDisc(null, t), el = $("#order-total");
   if (el) el.innerHTML = (srp > t - d + 0.004 && srp ? `<s style="color:var(--muted);font-weight:400;font-size:13px">${peso2(srp)}</s> ` : "") + peso2(t - d + (numv("o-sf") || 0));
@@ -6426,32 +6458,35 @@ function openOrderForm() {
   const num = nextNum();
   openSheet(`
     <h3>${S.db && !S.loaded.orders ? `Create order <small style="font-size:13px;color:var(--muted);font-weight:500">· the order # is given when you save</small>` : `Create order #${num}`}</h3>
-    <div class="row">
-      <div class="field"><label for="o-date">Date</label><input id="o-date" type="date" value="${today()}"></div>
-      <div class="field"><label for="o-platform">Channel</label><select id="o-platform">${opts(PLATFORMS)}</select></div>
-    </div>
-    <div class="row">
+    <div class="on-form">
+    <div class="field on-items"><label>Items</label><div class="on-head"><span>Item</span><span>Qty</span><span>Price</span><span>Cost</span><span>SRP</span><span></span></div><div id="items" style="display:flex;flex-direction:column;gap:6px">${itemRow()}</div><button class="btn sm" type="button" data-act="add-item" style="align-self:flex-start;margin-top:4px">+ Add item</button></div>
+    <div class="on-cols">
+    <div class="on-col">
       <div class="field"><label for="o-customer">Customer name</label><div class="it-pick cu-pick"><input id="o-customer" class="cu-s" type="search" autocomplete="off" placeholder="Type a name — past customers show up"><div class="it-list" hidden></div></div></div>
+      ${contactFields({})}
+      <div class="row">
+        <div class="field"><label for="o-date">Date</label><input id="o-date" type="date" value="${today()}"></div>
+        <div class="field"><label for="o-ref">Platform order #</label><input id="o-ref" autocomplete="off" placeholder="Shopee / TikTok ref"></div>
+      </div>
+      <div class="field"><label>Channel</label><select id="o-platform" data-chips>${opts(PLATFORMS)}</select></div>
     </div>
-    ${contactFields({})}
-    <div class="field"><label>Items <span style="font-weight:400;color:var(--muted)">(product · qty · unit price: change the price to give a discount)</span></label><div id="items" style="display:flex;flex-direction:column;gap:6px">${itemRow()}</div><button class="btn sm" type="button" data-act="add-item" style="align-self:flex-start;margin-top:4px">+ Add item</button></div>
-    <div class="row">
-      <div class="field"><label for="o-disc">Discount</label><div style="display:flex;gap:6px"><input inputmode="decimal" class="money" id="o-disc" placeholder="0" style="flex:1;min-width:0"><select id="o-dtype" aria-label="Discount type" style="width:auto"><option value="amt">₱</option><option value="pct">%</option></select></div></div>
-      <div class="field"><label for="o-dnote">Discount reason (optional)</label><input id="o-dnote" placeholder="e.g. loyal buyer, promo code" autocomplete="off"></div>
-    </div>
-    <div class="row">
-      <div class="field"><label for="o-sf">Shipping fee (buyer pays, ₱)</label><input inputmode="decimal" class="money" id="o-sf" placeholder="0" data-auto="1"><div id="o-sf-hint" style="font-size:12px;color:var(--muted)">Fills in from the province (J&T: Luzon ₱130 · Visayas ₱160 · Mindanao ₱170).</div></div>
-      <div class="field"><label for="o-ship">Shipping you paid (₱)</label><input inputmode="decimal" class="money" id="o-ship" placeholder="0"></div>
-    </div>
-    <div class="field"><label for="o-via">How will the buyer pay?</label><select id="o-via"><option value="">Choose later</option>${PAYVIA.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></div>
-    <div class="row">
-      <div class="field"><label for="o-pay">Payment status</label><select id="o-pay">${opts(PAYMENTS.filter(p => !VOIDPAY.has(p.id)), "pending")}</select></div>
+    <div class="on-col">
+      <div class="field"><label>How will the buyer pay?</label><select id="o-via" data-chips><option value="">Choose later</option>${PAYVIA.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></div>
+      <div class="field"><label>Payment status</label><select id="o-pay" data-chips>${opts(PAYMENTS.filter(p => !VOIDPAY.has(p.id)), "pending")}</select></div>
       <div class="field"><label for="o-ful">Fulfillment status</label><select id="o-ful">${opts(FUL_PICK, "to_confirm")}</select></div>
+      <div class="row">
+        <div class="field"><label for="o-sf">Shipping fee (buyer)</label><input inputmode="decimal" class="money" id="o-sf" placeholder="0" data-auto="1"><div id="o-sf-hint" style="font-size:11px;color:var(--muted)">Fills in from the province.</div></div>
+        <div class="field"><label for="o-ship">Shipping you paid</label><input inputmode="decimal" class="money" id="o-ship" placeholder="0"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="o-disc">Discount</label><div style="display:flex;gap:6px"><input inputmode="decimal" class="money" id="o-disc" placeholder="0" style="flex:1;min-width:0"><select id="o-dtype" aria-label="Discount type" style="width:auto"><option value="amt">₱</option><option value="pct">%</option></select></div></div>
+        <div class="field"><label for="o-dnote">Discount reason</label><input id="o-dnote" placeholder="optional" autocomplete="off"></div>
+      </div>
+      <div class="field"><label for="o-note">Note</label><textarea id="o-note" rows="2"></textarea></div>
+      <div class="total-line"><span>Order total</span><span id="order-total" class="num">₱0.00</span></div>
     </div>
-    <div class="field"><label for="o-note">Note</label><textarea id="o-note" rows="2"></textarea></div>
-    <div class="field"><label for="o-ref">Platform order # (optional)</label><input id="o-ref" autocomplete="off" placeholder="Shopee / TikTok ref"></div>
-    <div class="total-line"><span>Order total</span><span id="order-total" class="num">₱0.00</span></div>
-    <div style="font-size:12px;color:var(--muted)">Saving deducts these quantities from inventory.</div>
+    </div>
+    </div>
     <div id="sheet-err" class="confirm" hidden></div>
     <div class="sheet-foot"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn primary" type="submit">Save order</button></div>`,
   async () => {
@@ -6488,7 +6523,7 @@ function openOrderForm() {
     closeSheet(); toast(`Order #${fnum} saved. Inventory updated.${fresh ? " New buyer added to Customers." : ""}${S.dpNote ? " Pre-order → Partially paid (50% DP); set Fully paid when the balance is paid." : ""}`); S.dpNote = false;
     if (!isCancelled(order.payment, fulfillment)) { const nw = S.orders.find(x => x.num === fnum); if (nw) payViaStart(nw); }
   });
-  addrInit();
+  addrInit(); chipSelects($("#sheet"));
 }
 
 /* ---------- buyer records: first order makes a Customers record; same email or phone asks to merge ---------- */
