@@ -83,10 +83,12 @@ select.lcell { width: auto; max-width: 118px; padding-right: 2px; }
 .pbox > span { color: var(--muted); font-size: 12px; }
 .pbox .lcell { border: 0; background: transparent; width: 84px; text-align: right; padding: 4px 2px; }
 .pbox:focus-within { border-color: var(--gold); }
-.ltable th, .ltable td { padding-left: 12px; padding-right: 12px; }
+.ltable th, .ltable td { padding-left: 6px; padding-right: 6px; }
 .ltable th + th, .ltable td + td { border-left: 1px solid var(--line); }
-.ltable th:nth-child(-n+3), .ltable td:nth-child(-n+3) { border-left: 0; }
-.ltable th:nth-child(n+4), .ltable td:nth-child(n+4) { text-align: center; }
+.ltable td.lthumb, .ltable td.lthumb + td { border-left: 0; }
+.ltable th, .ltable td, .ltable th.r, .ltable td.r { text-align: center; }
+.ltable th.lph, .ltable td.lprod, .ltable td.lvar { text-align: left; }
+@media (min-width: 641px) { .ltable .pbadges { float: none; display: flex; justify-content: center; margin: 0; } .ltable td.r .ro-box, .ltable .pbox input.lcell { text-align: center; } }
 .ltable .cb { width: 34px; padding-right: 0; }
 .bulk input.lb-num { width: 96px; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; background: var(--bg); }
 .ltable input.lcell { text-align: center; } .ltable .pbox input.lcell { text-align: right; }
@@ -232,6 +234,7 @@ body .field select, body .item-row select { -webkit-appearance: none; appearance
   .ltable tbody tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px; position: relative; padding: 12px; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
   .ltable tbody tr.sel { border-color: var(--info); }
   .ltable tbody td { display: block; padding: 0 !important; border: 0 !important; background: transparent !important; text-align: left !important; min-width: 0 !important; grid-column: span 2; font-size: 13.5px; white-space: normal; }
+  .ltable tbody td[data-k="status"] { order: 1; }
   .ltable tbody td.cb { position: absolute; top: 10px; right: 10px; width: auto; }
   .ltable tbody td.lthumb { grid-column: 1 / 2; width: auto; }
   .ltable tbody td.lthumb + td { grid-column: 2 / 5; padding-right: 30px !important; }
@@ -2962,14 +2965,29 @@ function cropPhoto(file, out = 256) {
     img.src = url;
   });
 }
+// K, Dec 24: favourites are picked from our own inventory, shown as brand + scent name only (no size / tester).
 function perfumeCatalog() {
   const set = new Map();
-  const add = n => { n = String(n || "").replace(/\s+/g, " ").trim(); if (n.length > 2 && !set.has(n.toLowerCase())) set.set(n.toLowerCase(), n); };
-  S.scents.forEach(s => add(s.scent));
-  S.bir.forEach(b => (b.rows || []).forEach(r => String(r.item || "").split(" / ").forEach(add)));
-  S.products.forEach(p => add([p.brand, p.name, p.size].filter(Boolean).join(" ")));
-  S.orders.forEach(o => (o.items || []).forEach(i => add(i.name)));
+  for (const p of S.products) { if (p.category === "beauty" || p.category === "secondreign") continue;
+    const n = [p.brand, scentBase(p.name)].filter(Boolean).join(" ").replace(/\s+/g, " ").trim(); if (n.length > 2 && !set.has(n.toLowerCase())) set.set(n.toLowerCase(), n); }
   return [...set.values()].sort((a, b) => a.localeCompare(b));
+}
+// The bottle only, cut out from one of our own listing photos (a tester / unsealed photo first: no box).
+async function bottleCut(scent) {
+  const key = x => scentNorm(x).join(" "), want = key(scent);
+  const list = S.products.filter(p => key([p.brand, scentBase(p.name)].join(" ")) === want && (p.photo || (p.imgs || [])[0]));
+  if (!list.length) return "";
+  const score = p => ({ Tester: 6, "Unsealed, New": 5, Partial: 4, Sealed: 2 })[p.ptype] || 0;
+  const p = list.sort((a, b) => score(b) - score(a) || ((b.status || "active") === "active") - ((a.status || "active") === "active"))[0];
+  const src = [(p.photoOrig || [])[0], p.tplFrom, p.photo, (p.imgs || [])[0]].find(u => /^https?:/.test(u || ""));
+  if (!src) return "";
+  const c = await cleanCut(await annBlob(src)), w = c.width, h = c.height, d = c.getContext("2d").getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return "";
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, k = Math.min(1, 260 / Math.max(bw, bh)), o = document.createElement("canvas");
+  o.width = Math.max(1, Math.round(bw * k)); o.height = Math.max(1, Math.round(bh * k)); o.getContext("2d").drawImage(c, x0, y0, bw, bh, 0, 0, o.width, o.height);
+  return o.toDataURL("image/png");
 }
 function avatar(m, size = 40, bottle = true) {
   const sc = scentOf(m.id), canSet = !S.readOnly, simg = scentImgOf(m.id), ph = photoOf(m);
@@ -2994,7 +3012,7 @@ function openScentForm(mid) {
   openSheet(`<h3>${esc(m.nickname || m.name)}'s favorite scent</h3>
     <div style="display:flex;gap:14px;align-items:center">${avatar(m, 64, false)}<div style="font-size:13px;color:var(--muted)">Shows as the little bottle on ${esc(m.nickname || m.name)}'s photo. Change it anytime.</div></div>
     <div class="field"><label for="sc-name">Search perfume</label><input id="sc-name" list="sc-list" value="${esc(scentOf(mid))}" placeholder="Type a brand or name, e.g. Good Girl, Sauvage" autocomplete="off"><datalist id="sc-list">${cat.map(s => `<option value="${esc(s)}">`).join("")}</datalist>
-      <div style="font-size:12px;color:var(--muted)">${cat.length.toLocaleString("en-PH")} perfumes from your website and sales records. Pick one from your website and its bottle photo is added automatically.</div></div>
+      <div style="font-size:12px;color:var(--muted)"><span id="sc-note">${cat.length.toLocaleString("en-PH")} scents from our inventory. Pick one and its bottle is cut out from the listing photo.</span></div></div>
     <div class="field"><label>Bottle picture</label>
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
         <span class="scent-prev" id="sc-prev">${cur ? `<img src="${esc(cur)}" alt="">` : BOTTLE}</span>
@@ -3013,6 +3031,14 @@ function openScentForm(mid) {
     closeSheet(); toast(scent ? `Saved: ${scent}.` : "Scent cleared.");
   });
   S.scentFor = mid;
+  const inp = $("#sc-name");
+  if (inp) inp.addEventListener("change", async () => {
+    const v = inp.value.trim(), note = $("#sc-note"); if (!cat.includes(v)) return;
+    if (note) note.textContent = "Removing the background…";
+    try { const png = await bottleCut(v); if (inp.value.trim() !== v || !png) { if (note) note.textContent = "No photo for this one yet. You can upload one."; return; }
+      scentDraftImg = png; const p = $("#sc-prev"); if (p) p.innerHTML = `<img src="${png}" alt="">`; if (note) note.textContent = "Bottle ready. Tap Save."; }
+    catch (e) { console.warn("bottle cut", e); if (note) note.textContent = "Couldn't cut out this photo. You can upload one."; }
+  });
 }
 // Signature scent pictures (K, Oct 12, 2026): iPhone HEIC photos are converted first, and the plain border around the bottle
 // is trimmed so the bottle fills the little circle on the team chart.
@@ -3067,7 +3093,7 @@ function shiftScents() {
   const day = mToday();
   const on = activeTeam().filter(m => { const r = attRec(day, m.id); return r && r.in && !r.out; }).sort((a, b) => String(a.idNumber || "zzz").localeCompare(String(b.idNumber || "zzz")));
   const live = canOrders() && S.live != null ? `<button type="button" class="live-pill" data-act="live-now" title="People on regalspritz.com right now (updates every 30 seconds)"><span class="live-dot"></span><b class="num" id="live-n">${S.live}</b> live on website</button>` : "";
-  return `<section class="panel shiftstage"><div class="head"><h2>On shift now · what we're wearing</h2><span class="ss-counts"><span class="live-pill"><span class="live-dot" style="background:var(--gold)"></span><b class="num">${on.length}</b> staff online</span>${live}</span></div>
+  return `<section class="panel shiftstage"><div class="head"><h2>On shift now · favorite scents</h2><span class="ss-counts"><span class="live-pill"><span class="live-dot" style="background:var(--gold)"></span><b class="num">${on.length}</b> staff online</span>${live}</span></div>
     ${on.length ? "" : `<div style="font-size:13px;color:var(--muted)">Nobody is timed in yet.</div>`}
     <div class="ss-row">${on.map((m, i) => { const sc = scentOf(m.id), img = scentImgOf(m.id), br = onBreak(attRec(day, m.id));
       return `<div class="ss-card${br ? " brk" : ""}" style="--d:${(i * 0.7).toFixed(1)}s"><div class="ss-bottle"><i class="ss-mist"></i><i class="ss-mist m2"></i><i class="ss-mist m3"></i><span class="ss-glow"></span>${img ? `<img src="${esc(img)}" alt="">` : `<span class="ss-svg">${BOTTLE}</span>`}</div>
@@ -4831,12 +4857,12 @@ const ORDER_COLS = {
 const TABLE_COLS = {
   orders: { all: ["num", "source", "date", "items", "ikind", "customer", "total", "payment", "mop", "fulfillment", "courier", "tracking", "waybill", "note", "activity", "phone", "address", "actions"], show: ["num", "source", "date", "items", "ikind", "customer", "total", "payment", "mop", "fulfillment", "courier", "tracking", "note", "activity"],
     byDept: { PACKING: ["num", "date", "customer", "items", "ikind", "address", "phone", "courier", "waybill", "fulfillment", "payment", "actions"] } },
-  listings: { personal: true, labels: { badges: { label: "Badges" }, size: { label: "Size" }, type: { label: "Type" }, cat: { label: "Collection" }, barcode: { label: "Barcode" }, kind: { label: "On hand / Pre-order" }, eta: { label: "ETA" }, price: { label: "SRP", cls: "r pcell" }, compare: { label: "Compare at", cls: "r pcell" }, cost: { label: "Cost", cls: "r pcell" }, stock: { label: "In stock", cls: "r" }, committed: { label: "Committed", cls: "r" }, status: { label: "Status" }, web: { label: "Website" } },
-    all: ["badges", "size", "type", "status", "cat", "barcode", "kind", "eta", "price", "compare", "cost", "stock", "committed", "web"], show: ["badges", "size", "type", "status", "cat", "barcode", "kind", "eta", "price", "compare", "cost", "stock", "committed", "web"] },
+  listings: { personal: true, labels: { badges: { label: "Badges" }, size: { label: "Size" }, type: { label: "Type" }, cat: { label: "Collection" }, barcode: { label: "Barcode" }, kind: { label: "OH / PO" }, eta: { label: "ETA" }, price: { label: "SRP", cls: "r pcell" }, compare: { label: "Compare at", cls: "r pcell" }, cost: { label: "Cost", cls: "r pcell" }, stock: { label: "In stock", cls: "r" }, committed: { label: "Committed", cls: "r" }, status: { label: "Status" }, web: { label: "Website" } },
+    all: ["status", "size", "type", "stock", "committed", "cost", "price", "compare", "kind", "eta", "badges", "cat", "barcode", "web"], show: ["status", "size", "type", "stock", "committed", "cost", "price", "compare", "kind", "eta", "badges", "cat", "barcode", "web"] },
   packing: { all: ["num", "date", "customer", "items", "ikind", "address", "phone", "courier", "waybill", "fulfillment", "payment", "mop", "total", "actions"], show: ["num", "date", "customer", "items", "ikind", "address", "phone", "courier", "waybill", "fulfillment", "payment", "actions"] },
 };
 // Listings columns are saved per person; order tables per department.
-const colKey = table => TABLE_COLS[table].personal ? `u_${myMemberId() || S.uid || "me"}_${table}` : `${ctxDept()}_${table}`;
+const colKey = table => TABLE_COLS[table].personal ? `u_${myMemberId() || S.uid || "me"}_${table}${table === "listings" ? "2" : ""}` : `${ctxDept()}_${table}`;
 const colLabel = (table, k) => (TABLE_COLS[table].labels || ORDER_COLS)[k].label;
 const colPref = table => S.colprefs.find(p => p.id === colKey(table));
 // Department tabs (K, Oct 15, 2026): each person can drag them into their own order (saved in colprefs).
@@ -7278,7 +7304,7 @@ const scentVars = p => { const k = scentKeyOf(p); return S.products.filter(x => 
 const VAR_RANK = ["Sealed", "Boxed, New", "Unsealed, New", "Tester", "Partial", "Set", "Mini", "Vial", "Decant", "Other"];
 const varSort = (a, b) => ((a.status || "active") !== "active") - ((b.status || "active") !== "active") || (VAR_RANK.indexOf(a.ptype) + 1 || 99) - (VAR_RANK.indexOf(b.ptype) + 1 || 99) || sizeKey(b.size || "") - sizeKey(a.size || "") || (a.kind === "preorder") - (b.kind === "preorder");
 const scentMainOf = list => list.find(x => x.scentMain) || [...list].sort(varSort)[0];
-const varLabel = p => [p.size, p.ptype, p.kind === "preorder" ? "Pre-order" + (p.eta ? " · " + p.eta : "") : "On hand"].filter(Boolean).join(" · ");
+const varLabel = p => [p.size, typeName(p.ptype), p.kind === "preorder" ? "Pre-order" + (p.eta ? " · " + p.eta : "") : "On hand"].filter(Boolean).join(" · ");
 const prNeeds = p => { const w = prWant(p); return !!w && JSON.stringify(w) !== JSON.stringify(tplImgs(p)); };
 // Fragrantica's official scent card (K, Oct 23, 2026): when a listing has a Fragrantica link / id and NO scent card yet, copy Fragrantica's own
 // English perfume card in as photo 2 (https://www.fragrantica.com/mdimg/perfume-social-cards/en-p_c_<id>.jpeg). If a card photo is already there, nothing is fetched.
@@ -7782,7 +7808,8 @@ const badgesOf = p => { const b = Array.isArray(p.badges) ? p.badges : []; retur
 const COMMON_SIZES = ["1.5ml", "2ml", "5ml", "10ml", "15ml", "30ml", "40ml", "50ml", "60ml", "75ml", "80ml", "90ml", "100ml", "125ml", "150ml", "200ml"];
 const sizeKey = s => { const m = String(s).match(/^([\d.]+)\s*(ml|g)$/i); return m ? (m[2].toLowerCase() === "g" ? 1e4 : 0) + Number(m[1]) : 1e6; };
 function listOptions(field, base = []) { const c = {}; for (const p of S.products) { const v = String(p[field] || "").trim(); if (v) c[v] = (c[v] || 0) + 1; } return [...new Set([...base, ...Object.keys(c)])]; }
-const LIST_TYPES = ["Sealed", "Tester", "Partial", "Unsealed, New", "Boxed, New", "Set", "Mini", "Vial", "Decant", "Other"];
+const LIST_TYPES = ["Sealed", "Tester", "Unsealed, New", "Partial", "Mini", "Set", "Decant"];
+const typeName = t => ({ "Unsealed, New": "Unsealed", "Mini": "Minis" })[t] || t;
 const WEB_CATS = [["her", "For her"], ["him", "For him"], ["unisex", "Unisex"], ["arabian", "Arabian"], ["beauty", "Beauty"], ["secondreign", "Second Reign"]];   // Second Reign = pre-loved gadgets & bags (K, Oct 22, 2026)
 const SITE = "https://www.regalspritz.com/";
 // Old links point to regal.famcoventures.com. Same page path, new domain.
@@ -7965,7 +7992,7 @@ function varRowHtml(v, main, isNew) {
   return `<tr data-var="${esc(v.id)}"${isNew ? ' data-new="1"' : ""}>
     <td><label class="var-ph" title="Change this option's photo">${v.photo ? `<img src="${esc(v.photo)}" alt="">` : BOTTLE}<input type="file" accept="image/*" data-varph="1" hidden></label><input type="hidden" data-vf="img" value=""></td>
     <td><input data-vf="size" list="p-size-list" value="${esc(v.size || "")}" aria-label="Size" style="width:74px"></td>
-    <td><select data-vf="ptype" aria-label="Type"><option value="">–</option>${opt([...new Set([...LIST_TYPES, v.ptype].filter(Boolean))].map(t => [t, t]), v.ptype || "")}</select></td>
+    <td><select data-vf="ptype" aria-label="Type"><option value="">–</option>${opt([...new Set([...LIST_TYPES, v.ptype].filter(Boolean))].map(t => [t, typeName(t)]), v.ptype || "")}</select></td>
     <td><select data-vf="kind" aria-label="On hand or pre-order">${opt([["onhand", "On hand"], ["preorder", "Pre-order"]], v.kind === "preorder" ? "preorder" : "onhand")}</select></td>
     <td><select data-vf="eta" aria-label="ETA"${v.kind === "preorder" ? "" : " disabled"}><option value="">–</option>${opt([...new Set([...MONTHS, v.eta].filter(Boolean))].map(m => [m, m]), v.eta || "")}</select></td>
     <td><input data-vf="price" class="money" inputmode="decimal" value="${moneyFmt(v.price)}" aria-label="SRP" style="width:82px"></td>
@@ -8081,7 +8108,7 @@ function openProductForm(id, preset = {}) {
     <div class="field"><label for="p-desc">Description</label><textarea id="p-desc" rows="3">${esc(p.description || "")}</textarea></div>
     <div class="row">
       ${id ? "" : `<div class="field"><label for="p-size">Size</label><input id="p-size" list="p-size-list" value="${esc(p.size || "")}" placeholder="Pick or type, e.g. 100ml" autocomplete="off"><datalist id="p-size-list">${listOptions("size", COMMON_SIZES).sort((a, b) => sizeKey(a) - sizeKey(b) || a.localeCompare(b)).map(z => `<option value="${esc(z)}"></option>`).join("")}</datalist></div>`}
-      ${id ? "" : `<div class="field"><label for="p-type">Type</label><select id="p-type"><option value="">–</option>${[...new Set([...LIST_TYPES, p.ptype].filter(Boolean))].map(t => `<option ${p.ptype === t ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`}
+      ${id ? "" : `<div class="field"><label for="p-type">Type</label><select id="p-type"><option value="">–</option>${[...new Set([...LIST_TYPES, p.ptype].filter(Boolean))].map(t => `<option value="${esc(t)}" ${p.ptype === t ? "selected" : ""}>${esc(typeName(t))}</option>`).join("")}</select></div>`}
     </div>
     ${id ? "" : `<div class="row">
       <div class="field"><label for="p-price">Selling price (₱)</label><input id="p-price" class="money" inputmode="decimal" value="${moneyFmt(p.price)}"></div>
@@ -8152,9 +8179,13 @@ function openProductForm(id, preset = {}) {
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const LSORTS = { name: p => (p.brand + " " + p.name).toLowerCase(), size: p => (p.size || "").toLowerCase(), type: p => (p.ptype || "").toLowerCase(), cat: p => p.category || "unisex", kind: p => p.kind || "", eta: p => { const i = MONTHS.indexOf(p.eta); return i < 0 ? 99 : i; }, price: p => Number(p.price) || 0, compare: p => Number(p.compareAt) || 0, cost: p => Number(p.cost) || 0, stock: p => Number(p.stock) || 0, committed: p => committedOf(p), status: p => p.status || "active", web: p => p.webSync || "", edited: p => p.editedAt || p.createdAt || 0 };
 // Heading row of a scent with several options: main photo, brand, name; click opens the whole listing.
-function lGroupHead(g, ncols) {
+function lCell(p, k) {
+  const can = !S.readOnly;
+  return `<td data-k="status" data-l="Status">${can ? `<select class="status lstat lstat-${p.status || "active"} st-${(p.status || "active") === "active" ? "green" : (p.status === "hidden" ? "red" : "grey")}" data-lset="status" data-id="${p.id}" aria-label="Status">${Object.entries(LIST_STATUS).map(([k, st]) => `<option value="${k}" ${(p.status || "active") === k ? "selected" : ""}>${k === "hidden" ? "Inactive" : st.name}</option>`).join("")}</select>` : `<b class="lstat lstat-${p.status || "active"}">${esc((LIST_STATUS[p.status || "active"] || {}).name)}</b>`}</td>`;
+}
+function lGroupHead(g, ncols, st) {
   const all = scentVars(g[0]).sort(varSort), m = scentMainOf(all) || g[0], live = all.filter(onSite).length;
-  return `<tr class="lgrp" data-lrow="${m.id}"><td class="cb"></td><td class="lthumb">${m.photo ? `<img src="${esc(m.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : BOTTLE}</td>
+  return `<tr class="lgrp" data-lrow="${m.id}"><td class="cb"></td>${st ? "<td></td>" : ""}<td class="lthumb">${m.photo ? `<img src="${esc(m.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : BOTTLE}</td>
     <td colspan="${ncols + 1}" class="lprod"><div class="lp-brand">${esc(m.brand || "")}</div><div class="lp-name" style="font-size:16px">${esc(scentBase(m.name))}</div>
       <span class="lgrp-n">${all.length} options · ${live} on the website${all.length > g.length ? ` · ${g.length} shown by the filter` : ""}</span></td></tr>`;
 }
@@ -8179,6 +8210,7 @@ function viewListings() {
   S.lsel = S.lsel || new Set(); for (const id of [...S.lsel]) if (!all.some(p => p.id === id)) S.lsel.delete(id);
   const can = !S.readOnly, cols = visCols("listings").filter(k => !(k === "eta" && f === "onhand"));
   const th = (k, l, c) => sortTh(k, l, c || "", ls, "lsort");
+  const lst1 = cols.includes("status"), lcols = cols.filter(k => k !== "status");   // K, Dec 24: Status comes before Product
   const etaOpts = p => { const opts2 = [...new Set([...MONTHS, p.eta].filter(Boolean))]; return `<option value="">–</option>${opts2.map(m => `<option ${p.eta === m ? "selected" : ""}>${esc(m)}</option>`).join("")}`; };
   return `${webPushErr && counts.pending ? `<div class="notice" style="background:var(--info-bg);color:var(--info)"><span><strong>Website:</strong> ${counts.pending} change${counts.pending === 1 ? "" : "s"} couldn’t reach <a href="${SITE}" target="_blank" rel="noopener">your website</a> yet (${esc(webPushErr)}). RS OS keeps trying on its own.</span></div>` : ""}
     <div class="bigsearch">${svg("search")}<input id="liq" type="search" placeholder="Search name, brand, SKU, barcode or ETA" value="${esc(S.liq || "")}" aria-label="Search listings" autocomplete="off"><button type="button" class="btn sm" data-act="liq-scan" title="Find a listing by scanning its barcode" aria-label="Scan barcode to search" style="flex:none">📷 Scan</button><input id="liq-cam" type="file" accept="image/*" capture="environment" hidden><input id="l-bc-cam" type="file" accept="image/*" capture="environment" hidden></div>
@@ -8192,7 +8224,7 @@ function viewListings() {
       ${f !== "all" || q || lb || lc || lbd ? `<button class="btn ghost" type="button" data-act="l-clear">✕ Clear filters</button>` : ""}
       <button class="btn" type="button" data-act="columns" data-table="listings">⚙︎ Columns</button></div>
     ${can && S.lsel.size ? (() => { const o = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`; return `<div class="bulk"><strong>${S.lsel.size} selected</strong>
-      <select data-lbulk="ptype" aria-label="Set type"><option value="">Set type…</option>${LIST_TYPES.map(t => o(t, t)).join("")}</select>
+      <select data-lbulk="ptype" aria-label="Set type"><option value="">Set type…</option>${LIST_TYPES.map(t => o(t, typeName(t))).join("")}</select>
       <select data-lbulk="category" aria-label="Set collection"><option value="">Set collection…</option>${WEB_CATS.map(([k, l]) => o(k, l)).join("")}</select>
       <select data-lbulk="kind" aria-label="Set on hand or pre-order"><option value="">Set on hand / pre-order…</option>${o("onhand", "On hand")}${o("preorder", "Pre-order")}</select>
       <select data-lbulk="eta" aria-label="Set ETA"><option value="">Set ETA (pre-orders)…</option>${MONTHS.map(m => o(m, m)).join("")}</select>
@@ -8205,24 +8237,23 @@ function viewListings() {
       <span id="lb-del-slot"><button class="btn sm danger" type="button" data-act="lb-ask-del">Delete…</button></span>
       <button class="btn ghost sm" type="button" data-act="lb-clear">Clear selection</button></div>`; })() : ""}
     <datalist id="l-size-list">${listOptions("size", COMMON_SIZES).sort((a, b) => sizeKey(a) - sizeKey(b) || a.localeCompare(b)).map(z => `<option value="${esc(z)}"></option>`).join("")}</datalist>
-    <div class="table-wrap lwrap"><table class="otable ltable" data-own="1"><thead><tr><th class="cb">${can ? `<input type="checkbox" id="l-selall" aria-label="Select all ${rows.length} listings in this view" ${rows.length && rows.every(p => S.lsel.has(p.id)) ? "checked" : ""}>` : ""}</th><th></th>${th("name", "Product")}${cols.map(k => th(k, colLabel("listings", k), TABLE_COLS.listings.labels[k].cls)).join("")}</tr></thead>
-    <tbody>${pageG.map(g => (g.length > 1 ? lGroupHead(g, cols.length) : "") + g.map(p => { const sub = g.length > 1, out = p.kind !== "preorder" && (Number(p.stock) || 0) <= 0; return `<tr data-lrow="${p.id}" class="${S.lsel.has(p.id) ? "sel" : ""}${sub ? " lsub" : ""}"><td class="cb">${can ? `<input type="checkbox" data-lsel="${p.id}" aria-label="Select ${esc(p.name)}" ${S.lsel.has(p.id) ? "checked" : ""}>` : ""}</td>
-      <td class="lthumb">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : BOTTLE}</td>
-      ${sub ? `<td class="lvar">${esc(varLabel(p))}${scentSuffix(p.name) ? ` <span style="color:var(--muted);font-weight:400">${esc(scentSuffix(p.name).trim())}</span>` : ""}${p.status === "hidden" ? ` <span class="chip">Archived</span>` : p.status === "draft" ? ` <span class="chip">Draft</span>` : ""}</td>` : `<td class="lprod" style="min-width:220px"><div class="lp-brand">${esc(p.brand || "")}</div><div class="lp-name">${esc(p.name)}${p.status === "hidden" ? ` <span class="chip">Archived</span>` : p.status === "draft" ? ` <span class="chip">Draft</span>` : ""}</div></td>`}
-      ${cols.map(k => ({
+    <div class="table-wrap lwrap"><table class="otable ltable" data-own="1"><thead><tr><th class="cb">${can ? `<input type="checkbox" id="l-selall" aria-label="Select all ${rows.length} listings in this view" ${rows.length && rows.every(p => S.lsel.has(p.id)) ? "checked" : ""}>` : ""}</th>${lst1 ? th("status", "Status") : ""}<th></th>${th("name", "Product", "lph")}${lcols.map(k => th(k, colLabel("listings", k), TABLE_COLS.listings.labels[k].cls)).join("")}</tr></thead>
+    <tbody>${pageG.map(g => (g.length > 1 ? lGroupHead(g, lcols.length, lst1) : "") + g.map(p => { const sub = g.length > 1, out = p.kind !== "preorder" && (Number(p.stock) || 0) <= 0; return `<tr data-lrow="${p.id}" class="${S.lsel.has(p.id) ? "sel" : ""}${sub ? " lsub" : ""}"><td class="cb">${can ? `<input type="checkbox" data-lsel="${p.id}" aria-label="Select ${esc(p.name)}" ${S.lsel.has(p.id) ? "checked" : ""}>` : ""}</td>
+      ${lst1 ? lCell(p, "status") : ""}<td class="lthumb">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : BOTTLE}</td>
+      ${sub ? `<td class="lvar">${esc(varLabel(p))}${scentSuffix(p.name) ? ` <span style="color:var(--muted);font-weight:400">${esc(scentSuffix(p.name).trim())}</span>` : ""}${p.status === "hidden" ? ` <span class="chip">Archived</span>` : p.status === "draft" ? ` <span class="chip">Draft</span>` : ""}</td>` : `<td class="lprod" style="min-width:180px"><div class="lp-brand">${esc(p.brand || "")}</div><div class="lp-name">${esc(p.name)}${p.status === "hidden" ? ` <span class="chip">Archived</span>` : p.status === "draft" ? ` <span class="chip">Draft</span>` : ""}</div></td>`}
+      ${lcols.map(k => ({
         badges: () => `<td><span class="pbadges">${badgesOf(p).map(b => `<span class="chip ${b === "New arrival" ? "warn" : b === "On sale" || b === "Clearance sale" ? "bad" : "info"}">${esc(b === "New arrival" ? "New" : b)}</span>`).join("") || `<span style="color:var(--muted)">–</span>`}</span></td>`,
-        size: () => `<td class="nowrap">${can ? `<input class="lcell" data-lset="size" data-id="${p.id}" list="l-size-list" value="${esc(p.size || "")}" aria-label="Size" style="width:78px">` : esc(p.size || "")}</td>`,
-        type: () => `<td class="nowrap">${can ? `<select class="lcell" data-lset="ptype" data-id="${p.id}" aria-label="Type"><option value="">–</option>${[...new Set([...LIST_TYPES, p.ptype].filter(Boolean))].map(t => `<option ${p.ptype === t ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>` : esc(p.ptype || "")}</td>`,
+        size: () => `<td class="nowrap">${can ? `<input class="lcell" data-lset="size" data-id="${p.id}" list="l-size-list" value="${esc(p.size || "")}" aria-label="Size" style="width:62px">` : esc(p.size || "")}</td>`,
+        type: () => `<td class="nowrap">${can ? `<select class="lcell" data-lset="ptype" data-id="${p.id}" aria-label="Type"><option value="">–</option>${[...new Set([...LIST_TYPES, p.ptype].filter(Boolean))].map(t => `<option value="${esc(t)}" ${p.ptype === t ? "selected" : ""}>${esc(typeName(t))}</option>`).join("")}</select>` : esc(p.ptype || "")}</td>`,
         cat: () => `<td class="nowrap">${(() => { const c = p.category || "unisex", opts = [...WEB_CATS, ...(WEB_CATS.some(x => x[0] === c) ? [] : [[c, c]])]; return can ? `<select class="lcell" data-lset="category" data-id="${p.id}" aria-label="Collection">${opts.map(([k, l]) => `<option value="${esc(k)}" ${c === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>` : esc((opts.find(x => x[0] === c) || [c, c])[1]); })()}</td>`,
-        barcode: () => `<td class="nowrap">${can ? `<span class="bc-cell"><input class="lcell num" data-lset="barcode" data-id="${p.id}" value="${esc(p.barcode || "")}" placeholder="–" inputmode="numeric" aria-label="Barcode" style="width:128px"><button type="button" class="btn ghost sm" data-act="l-bc-scan" data-id="${p.id}" title="Scan this item's barcode" aria-label="Scan barcode">📷</button></span>` : esc(p.barcode || "–")}</td>`,
-        kind: () => `<td class="nowrap">${can ? `<select class="status ${poOut(p) ? "st-red" : p.kind === "preorder" ? "st-blue" : "st-grey"}" data-lset="kind" data-id="${p.id}" aria-label="On hand or pre-order"><option value="onhand" ${p.kind !== "preorder" ? "selected" : ""}>On hand</option><option value="preorder" ${p.kind === "preorder" ? "selected" : ""}>Pre-order</option></select>${poOut(p) ? `<div class="s" style="color:var(--bad,#b3261e);font-size:11px">Sold out · qty 0</div>` : ""}` : poOut(p) ? `<span class="chip bad">Sold out (pre-order)</span>` : p.kind === "preorder" ? `<span class="chip info">Pre-order</span>` : `<span class="chip">On hand</span>`}</td>`,
+        barcode: () => `<td class="nowrap">${can ? `<span class="bc-cell"><input class="lcell num" data-lset="barcode" data-id="${p.id}" value="${esc(p.barcode || "")}" placeholder="–" inputmode="numeric" aria-label="Barcode" style="width:112px"><button type="button" class="btn ghost sm" data-act="l-bc-scan" data-id="${p.id}" title="Scan this item's barcode" aria-label="Scan barcode">📷</button></span>` : esc(p.barcode || "–")}</td>`,
+        kind: () => `<td class="nowrap">${can ? `<select class="status ${poOut(p) ? "st-red" : p.kind === "preorder" ? "st-blue" : "st-grey"}" data-lset="kind" data-id="${p.id}" aria-label="On hand or pre-order"><option value="onhand" ${p.kind !== "preorder" ? "selected" : ""}>OH</option><option value="preorder" ${p.kind === "preorder" ? "selected" : ""}>PO</option></select>${poOut(p) ? `<div class="s" style="color:var(--bad,#b3261e);font-size:11px">Sold out · qty 0</div>` : ""}` : poOut(p) ? `<span class="chip bad">Sold out (pre-order)</span>` : p.kind === "preorder" ? `<span class="chip info">Pre-order</span>` : `<span class="chip">On hand</span>`}</td>`,
         eta: () => `<td>${p.kind === "preorder" ? (can ? `<select class="status st-blue" data-lset="eta" data-id="${p.id}" aria-label="ETA">${etaOpts(p)}</select>` : esc(p.eta || "–")) : `<span class="ro-box" style="color:var(--muted)">–</span>`}</td>`,
         price: () => `<td class="r num nowrap pcell">${can ? `<span class="pbox"><span>₱</span><input class="lcell num money" inputmode="decimal" data-lset="price" data-id="${p.id}" value="${moneyFmt(p.price)}" placeholder="SRP" aria-label="SRP"></span>` : peso(p.price)}</td>`,
         compare: () => `<td class="r num nowrap pcell">${can ? `<span class="pbox"><span>₱</span><input class="lcell num money" inputmode="decimal" data-lset="compareAt" data-id="${p.id}" value="${Number(p.compareAt) ? moneyFmt(p.compareAt) : ""}" placeholder="Compare" aria-label="Compare-at price"></span>` : p.compareAt ? peso(p.compareAt) : "–"}</td>`,
         cost: () => `<td class="r num nowrap pcell">${can ? `<span class="pbox"><span>₱</span><input class="lcell num money" inputmode="decimal" data-lset="cost" data-id="${p.id}" value="${Number(p.cost) ? moneyFmt(p.cost) : ""}" placeholder="Cost" aria-label="Cost"></span>` : p.cost ? peso(p.cost) : "–"}</td>`,
-        stock: () => `<td class="r num nowrap">${can ? `<input class="lcell num" type="number" step="1" data-lset="stock" data-id="${p.id}" min="0" value="${Math.max(0, Number(p.stock) || 0)}" aria-label="Units in stock" style="width:62px;text-align:right;${out ? "color:var(--bad)" : ""}">` : `<span style="color:${out ? "var(--bad)" : "inherit"}">${Number(p.stock) || 0}</span>`}</td>`,
-        committed: () => `<td class="r num nowrap">${(() => { const c = committedOf(p); return c ? `<button type="button" class="linkish num ro-box" data-commit="${p.id}" title="See the orders holding these" style="font-weight:700;text-align:left;width:100%">${c}</button>` : `<span class="ro-box" style="color:var(--muted)">0</span>`; })()}</td>`,
-        status: () => `<td>${can ? `<select class="status lstat lstat-${p.status || "active"} st-${(p.status || "active") === "active" ? "green" : (p.status === "hidden" ? "red" : "grey")}" data-lset="status" data-id="${p.id}" aria-label="Status">${Object.entries(LIST_STATUS).map(([k, st]) => `<option value="${k}" ${(p.status || "active") === k ? "selected" : ""}>${k === "hidden" ? "Inactive" : st.name}</option>`).join("")}</select>` : `<b class="lstat lstat-${p.status || "active"}">${esc((LIST_STATUS[p.status || "active"] || {}).name)}</b>`}</td>`,
+        stock: () => `<td class="r num nowrap">${can ? `<input class="lcell num" type="number" step="1" data-lset="stock" data-id="${p.id}" min="0" value="${Math.max(0, Number(p.stock) || 0)}" aria-label="Units in stock" style="width:52px;text-align:center;${out ? "color:var(--bad)" : ""}">` : `<span style="color:${out ? "var(--bad)" : "inherit"}">${Number(p.stock) || 0}</span>`}</td>`,
+        committed: () => `<td class="r num nowrap">${(() => { const c = committedOf(p); return c ? `<button type="button" class="linkish num ro-box" data-commit="${p.id}" title="See the orders holding these" style="font-weight:700;text-align:center;width:100%">${c}</button>` : `<span class="ro-box" style="color:var(--muted)">0</span>`; })()}</td>`,
         web: () => `<td class="nowrap">${p.webSync === "pending" ? `<span class="chip info">Sending…</span>` : onSite(p) ? `<a class="site-link" href="${esc(webUrl(p))}" target="_blank" rel="noopener" title="Open this product on regalspritz.com">View on site ↗</a>` : `<span style="color:var(--muted);font-size:12px">Not on site</span>`}</td>`
       })[k]().replace(/^<td/, `<td data-k="${k}" data-l="${esc(TABLE_COLS.listings.labels[k].label)}"`)).join("")}</tr>`; }).join("")).join("")}</tbody></table>
     ${rows.length ? "" : `<div class="empty" style="padding:16px">${all.length ? "No listings match." : "No listings yet. Click “Add listing”."}</div>`}</div>
