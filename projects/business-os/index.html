@@ -2854,7 +2854,7 @@ function enhanceSearch() {
 function globalSearch(inp) {
   const res = inp.parentElement.querySelector(".gs-res"); const q = inp.value.trim().toLowerCase().replace(/^#/, "");
   if (!q) { res.hidden = true; return; }
-  const list = [...S.orders, ...S.archived].filter(o => orderMatchesQ(o, q)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 8);
+  const list = smartFilter([...S.orders, ...S.archived], (o, level) => orderMatchesQ(o, q, level)).rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 8);
   res.innerHTML = list.length ? list.map(o => `<button type="button" data-gso="${o.id}"><b>${esc(onum(o))}</b><span>${esc(o.customer || "")}</span><small>${o.archived ? "Cancelled" : esc(ful(o.fulfillment).name)} · ${peso(total(o))}</small></button>`).join("") : `<div class="gs-empty">No orders match “${esc(inp.value)}”.</div>`;
   res.hidden = false;
 }
@@ -4783,11 +4783,62 @@ function statsStrip() {
 
 /* ---------- orders: table ---------- */
 const squash = x => String(x || "").toLowerCase().replace(/[\s#\-]/g, "");
-function orderMatchesQ(o, q) {
+/* ---------- forgiving search (K, Dec 24, 2026: "kahit di exact name, sana nahahanap or nasu-suggest") ----------
+   Level 0: every word found, in any order, with gender / brand short names. Level 1: small typos allowed.
+   Level 2: closest suggestions (at least half of the words). smartFilter() uses the first level that finds something. */
+const SM_SKIP = new Set(["for", "pour", "the", "de", "by", "of", "le", "la", "and", "perfume", "parfum", "eau"]);
+const SM_SAME = [["men", "man", "mens", "homme", "him", "uomo", "male"], ["women", "woman", "womens", "femme", "her", "donna", "female", "ladies"], ["edt", "toilette"], ["edp"], ["preorder", "po"], ["tester", "tstr"], ["ml"]];
+const SM_ALIAS = { ysl: "yves saint laurent", ck: "calvin klein", ch: "carolina herrera", jpg: "jean paul gaultier", mfk: "maison francis kurkdjian", pdm: "parfums de marly", mm: "maison margiela", dg: "dolce gabbana", ga: "giorgio armani", jm: "jo malone", lv: "louis vuitton", tf: "tom ford", vs: "victorias secret", mj: "marc jacobs" };
+const smNorm = x => String(x || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/['’]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const smWords = new Map();   // text → its words (kept while the page is open)
+function smHay(text) {
+  let h = smWords.get(text);
+  if (!h) { if (smWords.size > 30000) smWords.clear(); const t = smNorm(text); h = { t: " " + t + " ", j: t.replace(/ /g, ""), w: t.split(" ") }; smWords.set(text, h); }
+  return h;
+}
+// True when a and b differ by at most `max` typed mistakes (missing, extra, wrong or swapped letter).
+function smNear(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return false;
+  let prev2 = null, prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let low = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1);
+      cur[j] = v; if (v < low) low = v;
+    }
+    if (low > max) return false; prev2 = prev; prev = cur;
+  }
+  return prev[b.length] <= max;
+}
+function smWordHit(h, w, typos) {
+  const same = SM_SAME.find(g => g.includes(w));
+  if (same && same.length > 1) return same.some(x => h.t.includes(" " + x + " "));
+  if (/^\d/.test(w)) return h.j.includes(w);
+  if (SM_ALIAS[w] && h.t.includes(SM_ALIAS[w])) return true;
+  if (w.length < 3) return h.t.includes(" " + w);
+  if (h.j.includes(w)) return true;
+  if (!typos || w.length < 4) return false;
+  const max = w.length >= 7 ? 2 : 1;
+  return h.w.some(x => x.length >= 3 && (smNear(w, x, max) || (x.length > w.length && smNear(w, x.slice(0, w.length), 1))));
+}
+function smartHit(text, q, level = 0) {
+  let ws = smNorm(q).split(" ").filter(Boolean); if (!ws.length) return true;
+  const key = ws.filter(w => !SM_SKIP.has(w)); if (key.length) ws = key;
+  const h = smHay(text);
+  if (level < 2) return ws.every(w => smWordHit(h, w, level > 0));
+  return ws.length > 1 && ws.filter(w => smWordHit(h, w, true)).length >= Math.ceil(ws.length / 2);
+}
+function smartFilter(list, test) {
+  for (let level = 0; level < 3; level++) { const rows = list.filter(x => test(x, level)); if (rows.length) return { rows, level }; }
+  return { rows: [], level: 0 };
+}
+const smNote = (level, q) => level ? `<div class="notice" style="font-size:13px">No exact match for “${esc(q)}”. Showing ${level === 1 ? "close spellings" : "the closest suggestions"}.</div>` : "";
+function orderMatchesQ(o, q, level = 0) {
   const dq0 = squash(q).replace(/^rs/, "");
   if (/^\d{1,6}$/.test(dq0)) return [o.num, ...(o.merged || []), o.web ? o.ref : ""].some(n => squash(n).replace(/^[a-z]+/, "").includes(dq0)) || String(o.tracking || "").includes(dq0);
   const hay = [o.num, o.customer, o.email, o.ref, o.phone, o.tracking, ...(o.merged || []), o.assignee ? memberName(o.assignee) : "", plat(o.platform), ...(o.tags || []), ...(o.items || []).map(i => i.name)].join(" ").toLowerCase();
-  if (hay.includes(q.replace(/^#/, ""))) return true;
+  if (hay.includes(q.replace(/^#/, "")) || smartHit(hay, q, level)) return true;
   const sq = squash(q); if (sq.length < 3) return false;
   const dq = sq.replace(/^rs/, "");
   return [o.num, ...(o.merged || []), o.tracking, o.ref, o.phone].some(v => squash(v).includes(sq)) || (/^\d+$/.test(dq) && [o.num, ...(o.merged || [])].some(n => squash(n).replace(/^[a-z]+/, "").includes(dq)));
@@ -4837,7 +4888,7 @@ async function openShopFound(num) {
 function filteredOrders() {
   const q = S.of.q.trim().toLowerCase();
   const vw = S.of.view;
-  const rows = allOrderRows().filter(o => {
+  const base = allOrderRows().filter(o => {
     if (o.web && o.fulfillment === "cancelled" && S.of.ful !== "cancelled") return false; // shown in Cancelled orders
     if (S.cx.show === "shipped" && (o.fulfillment !== "fulfilled" || o.archived)) return false;   // Shipped tab
     if (S.cx.show === "pending" && !isPendingOrder(o)) return false;
@@ -4855,9 +4906,11 @@ function filteredOrders() {
     if (vw === "on_hold" && o.fulfillment !== "on_hold") return false;
     if (vw === "open" && (isVoid(o) || !(OPEN_FUL.has(o.fulfillment) || o.payment !== "paid"))) return false;
     if (vw === "archived" && !(isVoid(o) || (o.payment === "paid" && !OPEN_FUL.has(o.fulfillment)))) return false;
-    if (q && !orderMatchesQ(o, q)) return false;
     return true;
-  }).sort(orderSorter());
+  });
+  const found = q ? smartFilter(base, (o, level) => orderMatchesQ(o, q, level)) : { rows: base, level: 0 };
+  S.of.qlevel = found.level;
+  const rows = found.rows.sort(orderSorter());
   // Searching: active orders first, finished ones (shipped and paid, cancelled) after, each group keeping the chosen sort.
   return q ? [...rows.filter(activeRow), ...rows.filter(o => !activeRow(o))] : rows;
 }
@@ -5407,6 +5460,7 @@ function viewOrders() {
     ${ofActive() ? `<button class="btn ghost" type="button" data-act="of-clear">✕ Clear filters</button>` : ""}
     <button class="btn" type="button" data-act="columns" data-table="orders">⚙︎ Columns</button>
   </div>
+  ${S.of.q ? smNote(S.of.qlevel, S.of.q.trim()) : ""}
   ${S.of.q && !all.length && ofActive() && (S.of.month || S.of.view !== "all" || S.of.ful !== "all" || S.of.pay !== "all") && S.orders.some(o => orderMatchesQ(o, S.of.q.trim().toLowerCase())) ? `<div class="notice">Some orders match “${esc(S.of.q)}” but your filters hide them. <button class="btn sm" type="button" data-act="of-clear-keepq">Show them</button></div>` : ""}
   <div id="shopfind-slot">${shopFindPanel()}</div>
   ${bulk}
@@ -5416,7 +5470,7 @@ function viewOrders() {
     <span>${all.length ? `${S.page * PAGE + 1}–${Math.min(all.length, S.page * PAGE + PAGE)} of ${all.length.toLocaleString("en-PH")}` : "0 orders"}</span>
     <button class="btn sm" type="button" data-page="1" ${S.page >= pages - 1 ? "disabled" : ""} aria-label="Next page">›</button>
   </div><span style="font-size:12px;color:var(--muted)">${orderRole() === "status" ? "Finance can change payment and fulfillment status." : orderRole() === "pack" ? "Packing can change fulfillment, courier and tracking." : orderRole() === "view" ? "View only." : ""}</span></div>
-${(() => { const q = (S.of.q || "").trim().toLowerCase(); if (!q) return ""; const am = S.archived.filter(o => orderMatchesQ(o, q)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 10); return am.length ? `<div class="panel shopfind"><div class="head"><h2>In Cancelled orders</h2><span class="s">${am.length} match${am.length === 1 ? "" : "es"}</span></div>${am.map(o => `<div class="sf-row"><div style="min-width:0"><b>${esc(onum(o))}</b> · ${esc(o.customer || "")}<div class="s">${fmtDate(o.date || dstr(o.createdAt || 0))}${o.archivedReason ? " · " + esc(o.archivedReason) : ""} · archived ${esc(relTime(o.archivedAt))}</div></div><button class="btn sm" type="button" data-open="${o.id}">Open</button></div>`).join("")}</div>` : ""; })()}`;
+${(() => { const q = (S.of.q || "").trim().toLowerCase(); if (!q) return ""; const am = smartFilter(S.archived, (o, level) => orderMatchesQ(o, q, level)).rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 10); return am.length ? `<div class="panel shopfind"><div class="head"><h2>In Cancelled orders</h2><span class="s">${am.length} match${am.length === 1 ? "" : "es"}</span></div>${am.map(o => `<div class="sf-row"><div style="min-width:0"><b>${esc(onum(o))}</b> · ${esc(o.customer || "")}<div class="s">${fmtDate(o.date || dstr(o.createdAt || 0))}${o.archivedReason ? " · " + esc(o.archivedReason) : ""} · archived ${esc(relTime(o.archivedAt))}</div></div><button class="btn sm" type="button" data-open="${o.id}">Open</button></div>`).join("")}</div>` : ""; })()}`;
 }
 
 /* Supplier "To order" lists (K, Oct 13, 2026): paid / downpaid orders for a supplier's pre-orders that haven't been placed with
@@ -6115,7 +6169,8 @@ function viewCustomers() {
   const cs = S.csort || { sort: "spent", dir: "desc" };
   const assigneeOf = c => { const os = c.orderIds.map(id => S.orders.find(o => o.id === id)).filter(o => o && o.assignee).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)); return os[0] ? os[0].assignee : ""; };
   const CS = { name: c => (c.name || "").toLowerCase(), phone: c => c.phone || "", loc: c => (c.city || c.address || "").toLowerCase(), assigned: c => assigneeOf(c) ? memberName(assigneeOf(c)).toLowerCase() : "~", channels: c => [...c.platforms].join(), orders: c => c.orders, spent: c => c.spent, last: c => c.last || 0, tags: c => (c.tags || []).join() };
-  const rows = all.filter(c => !q || [c.name, c.email, c.phone, c.address, ...(c.tags || [])].join(" ").toLowerCase().includes(q)).sort((a, b) => { const f = CS[cs.sort] || CS.spent, x = f(a), y = f(b); return (typeof x === "string" ? x.localeCompare(y, "en", { numeric: true }) : x - y) * (cs.dir === "asc" ? 1 : -1); });
+  const cbase = q ? smartFilter(all, (c, level) => smartHit([c.name, c.email, c.phone, c.address, ...(c.tags || [])].join(" "), q, level)).rows : all.slice();
+  const rows = cbase.sort((a, b) => { const f = CS[cs.sort] || CS.spent, x = f(a), y = f(b); return (typeof x === "string" ? x.localeCompare(y, "en", { numeric: true }) : x - y) * (cs.dir === "asc" ? 1 : -1); });
   const pages = Math.max(1, Math.ceil(rows.length / PAGE)); if (S.cpage >= pages) S.cpage = pages - 1;
   const page = rows.slice(S.cpage * PAGE, S.cpage * PAGE + PAGE);
   const repeat = all.filter(c => c.orders > 1).length;
@@ -6262,8 +6317,7 @@ function itemSearch(inp) {
   const box = inp.parentElement, list = box.querySelector(".it-list"), q = squash(inp.value || "");
   box.querySelector(".it-p").value = "";
   if (!q) { list.hidden = true; return; }
-  const words = (inp.value || "").toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = S.products.filter(p => p.status !== "draft").map(p => [p, (prodLabel(p) + " " + (p.ptype || "") + " " + (p.sku || "")).toLowerCase()]).filter(([, t]) => words.every(w => t.includes(w)))
+  const hits = smartFilter(S.products.filter(p => p.status !== "draft"), (p, level) => smartHit(prodLabel(p) + " " + (p.ptype || "") + " " + (p.sku || ""), inp.value, level)).rows.map(p => [p])
     .sort((a, b) => ((Number(b[0].stock) || 0) > 0) - ((Number(a[0].stock) || 0) > 0) || prodLabel(a[0]).localeCompare(prodLabel(b[0]))).slice(0, 40);
   list.innerHTML = hits.length ? hits.map(([p], k) => { const n = Number(p.stock) || 0, pre = p.kind === "preorder";
     return `<button type="button" data-pick="${p.id}" class="${k ? "" : "on"}${!pre && n <= 0 ? " out" : ""}"><span>${esc(prodLabel(p))}${p.ptype ? ` <b class="sug-t">${esc(p.ptype)}</b>` : ""}${p.kind === "preorder" && p.eta ? ` <b class="sug-t">ETA ${esc(p.eta)}</b>` : ""}</span><small>${pre ? "Pre-order" : n + " left"} · ${peso(p.price)}</small></button>`; }).join("") : `<div class="none">No product matches “${esc(inp.value)}”.</div>`;
@@ -7830,7 +7884,7 @@ function eiSuggest(inp) {
   let box = row.querySelector(".ei-sug"); if (!box) { box = document.createElement("div"); box.className = "ei-sug"; row.appendChild(box); }
   const words = inp.value.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) { box.hidden = true; return; }
-  const hits = S.products.filter(p => p.status !== "draft").map(p => [p, (prodLabel(p) + " " + (p.ptype || "") + " " + (p.sku || "")).toLowerCase()]).filter(([, t]) => words.every(w => t.includes(w)))
+  const hits = smartFilter(S.products.filter(p => p.status !== "draft"), (p, level) => smartHit(prodLabel(p) + " " + (p.ptype || "") + " " + (p.sku || ""), inp.value, level)).rows.map(p => [p])
     .sort((a, b) => ((Number(b[0].stock) || 0) > 0) - ((Number(a[0].stock) || 0) > 0) || prodLabel(a[0]).localeCompare(prodLabel(b[0]))).slice(0, 30);
   box.innerHTML = hits.length ? hits.map(([p]) => { const n = Number(p.stock) || 0, c = committedOf(p), pre = p.kind === "preorder";
     return `<button type="button" data-eipick="${esc(p.id)}"><span>${esc(prodLabel(p))}${p.ptype ? ` <b class="sug-t">${esc(p.ptype)}</b>` : ""}${pre ? ` <b class="sug-t">Pre-order${p.eta ? " · " + esc(p.eta) : ""}</b>` : ""}</span><small>Stock <b>${n}</b> · Committed <b>${c || 0}</b> · Cost <b>${Number(p.cost) ? peso(p.cost) : "–"}</b> · SRP <b>${peso(p.price)}</b></small></button>`; }).join("") : `<div class="none">No inventory item matches.</div>`;
@@ -8496,10 +8550,10 @@ function viewListings() {
   const fs = az ? p => [p.brand, p.name].join(" ").trim() : LSORTS[ls.sort] || LSORTS.edited, dir = az || ls.dir === "asc" ? 1 : -1;
   const inF = p => (f === "all" || (f === "onhand" ? p.kind !== "preorder" : f === "preorder" ? p.kind === "preorder" : f === "out" ? isOut(p) : f === "pending" ? p.webSync === "pending" : (p.status || "active") === f)) && (f === "hidden" || !arch(p));
   const rackN = { all: 0, fragrance: 0, cosmetics: 0, other: 0 }; for (const p of all) if (inF(p)) { rackN.all++; rackN[rackOf(p)]++; }
-  const rows = all.filter(p => (f === "all" || (f === "onhand" ? p.kind !== "preorder" : f === "preorder" ? p.kind === "preorder" : f === "out" ? isOut(p) : f === "pending" ? p.webSync === "pending" : (p.status || "active") === f))
-    && (f === "hidden" || q || !arch(p)) && (rk === "all" || rackOf(p) === rk) && (!lb || (p.brand || "") === lb) && (!lc || collsOf(p).includes(lc)) && (!lbd || (lbd === "_none" ? !badgesOf(p).length : lbd === "_any" ? badgesOf(p).length : badgesOf(p).includes(lbd)))
-    && (!q || qWords.every(w => [p.brand, p.name, p.sku, p.barcode, p.category, p.size, p.ptype, p.webId, p.eta, p.kind === "preorder" ? "pre-order preorder" : "on hand"].join(" ").toLowerCase().includes(w))))
-    .sort((a, b) => { const x = fs(a), y = fs(b); return (typeof x === "string" ? x.localeCompare(y, "en", { numeric: true }) : x - y) * dir; });
+  const lbase = all.filter(p => (f === "all" || (f === "onhand" ? p.kind !== "preorder" : f === "preorder" ? p.kind === "preorder" : f === "out" ? isOut(p) : f === "pending" ? p.webSync === "pending" : (p.status || "active") === f))
+    && (f === "hidden" || q || !arch(p)) && (rk === "all" || rackOf(p) === rk) && (!lb || (p.brand || "") === lb) && (!lc || collsOf(p).includes(lc)) && (!lbd || (lbd === "_none" ? !badgesOf(p).length : lbd === "_any" ? badgesOf(p).length : badgesOf(p).includes(lbd))));
+  const lfound = q ? smartFilter(lbase, (p, level) => smartHit([p.brand, p.name, p.sku, p.barcode, p.category, p.size, p.ptype, p.webId, p.eta, p.kind === "preorder" ? "pre-order preorder" : "on hand"].join(" "), q, level)) : { rows: lbase, level: 0 };
+  const rows = lfound.rows.sort((a, b) => { const x = fs(a), y = fs(b); return (typeof x === "string" ? x.localeCompare(y, "en", { numeric: true }) : x - y) * dir; });
   // One scent = one listing: options of the same scent are shown together under one heading (paged by scent).
   const groups = [], gix = new Map(); for (const p of rows) { const k = scentKeyOf(p); if (!gix.has(k)) { gix.set(k, groups.length); groups.push([]); } groups[gix.get(k)].push(p); }
   groups.forEach(g => g.sort(varSort));
@@ -8513,6 +8567,7 @@ function viewListings() {
   const etaOpts = p => { const opts2 = [...new Set([...MONTHS, p.eta].filter(Boolean))]; return `<option value="">–</option>${opts2.map(m => `<option ${p.eta === m ? "selected" : ""}>${esc(m)}</option>`).join("")}`; };
   return `${webPushErr && counts.pending ? `<div class="notice" style="background:var(--info-bg);color:var(--info)"><span><strong>Website:</strong> ${counts.pending} change${counts.pending === 1 ? "" : "s"} couldn’t reach <a href="${SITE}" target="_blank" rel="noopener">your website</a> yet (${esc(webPushErr)}). RS OS keeps trying on its own.</span></div>` : ""}
     <div class="bigsearch">${svg("search")}<input id="liq" type="search" placeholder="Search name, brand, SKU, barcode or ETA" value="${esc(S.liq || "")}" aria-label="Search listings" autocomplete="off"><button type="button" class="btn sm" data-act="liq-scan" title="Find a listing by scanning its barcode" aria-label="Scan barcode to search" style="flex:none">📷 Scan</button><input id="liq-cam" type="file" accept="image/*" capture="environment" hidden><input id="l-bc-cam" type="file" accept="image/*" capture="environment" hidden></div>
+    ${q ? smNote(lfound.level, q) : ""}
     <div class="toolbar"><div class="seg" role="group" aria-label="Type">${RACKS.map(([k, l]) => `<button type="button" data-lrack="${k}" aria-pressed="${rk === k}">${l} <span style="opacity:.6">${rackN[k]}</span></button>`).join("")}</div></div>
     <div class="toolbar"><div class="seg" role="group" aria-label="Filter">${[["all", "All"], ["onhand", "On hand"], ["preorder", "Pre-order"], ["out", "Sold out"], ["hidden", "Archive"], ...(counts.draft ? [["draft", "Draft"]] : [])].map(([k, l]) => `<button type="button" data-lfilter="${k}" aria-pressed="${f === k}">${l} <span style="opacity:.6">${counts[k]}</span></button>`).join("")}</div>
       <details class="o-filt" ${innerWidth > 640 || f !== "all" || lb || lc || lbd ? "open" : ""}><summary>⇅ Sort &amp; filter${lb || lc || lbd ? " · on" : ""}</summary><div class="o-filt-in">
