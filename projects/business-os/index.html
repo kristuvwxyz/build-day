@@ -5761,6 +5761,7 @@ async function restoreOrder(o) {
   // Cancelling put the bottles back on the shelf; restoring the order takes them off again.
   const retake = !!o.restocked && !o.noStock && !isCancelled(payment, fulfillment);
   if (retake) upd.restocked = false;
+  if (retake) { const short = await stockShort(o.stockTaken || qtyByProduct(o.items)); if (short.length) { toast(`${onum(o)} not restored. ${short.join(" · ")}`); return false; } }
   if (S.db) await wdb().collection("orders").doc(o.id).update(upd);
   else { S.archived = S.archived.filter(x => x.id !== o.id); S.orders.push(Object.assign(o, upd)); render(); }
   if (retake) { if (o.stockTaken) await applyStockMap(o.stockTaken, -1); else for (const i of o.items || []) if (i.productId) await adjustStock(i.productId, -(Number(i.qty) || 0)); }
@@ -6309,6 +6310,41 @@ function productOptions(sel) {
 }
 // Product picker: type a few letters, matching products appear (not one long dropdown).
 const prodLabel = p => [p.brand, p.name, p.size].filter(Boolean).join(" ");
+/* ---------- STRICT stock (K, Dec 24, 2026: "0 na, nakapaglagay pa ko... be STRICT"): no order can take more than what is left ---------- */
+const stockLeft = p => Math.max(0, Math.floor(Number(p && p.stock) || 0));
+const noStockMsg = (p, can) => can > 0 ? `Only ${can} left: ${prodLabel(p)}` : `No stock left: ${prodLabel(p)}. It can’t be added.`;
+// The saved number, so another device's sale a moment ago counts too.
+async function freshStock(pid) {
+  const local = stockLeft(S.products.find(x => x.id === pid));
+  if (!S.db) return local;
+  try { const f = await wdb().collection("products").doc(pid).get(); const d = f && (f.exists === undefined || f.exists) && f.data ? f.data() : null; return d && d.stock != null ? stockLeft(d) : local; } catch (e) { return local; }
+}
+// need = { productId: pieces wanted }, held = pieces this order already has. Returns the lines that ask for too many.
+async function stockShort(need, held = {}) {
+  const out = [];
+  for (const [pid, q] of Object.entries(need)) {
+    const had = held[pid] || 0; if (q <= had) continue;
+    const p = S.products.find(x => x.id === pid); if (!p) continue;
+    const can = had + await freshStock(pid); if (q > can) out.push(noStockMsg(p, can));
+  }
+  return out;
+}
+const qtyByProduct = items => (items || []).reduce((m, i) => { if (i.productId) m[i.productId] = (m[i.productId] || 0) + (Number(i.qty) || 0); return m; }, {});
+// Lowers the typed quantities the moment they go over (Create order and Edit items).
+function stockClamp(rows, pidOf, qtyEl, held) {
+  const byPid = {};
+  for (const r of rows) { const pid = pidOf(r); if (pid) (byPid[pid] = byPid[pid] || []).push(r); }
+  for (const [pid, rs] of Object.entries(byPid)) {
+    const p = S.products.find(x => x.id === pid); if (!p) continue;
+    const can = (held[pid] || 0) + stockLeft(p); let over = rs.reduce((a, r) => a + (Number(qtyEl(r).value) || 0), 0) - can;
+    if (over <= 0) continue;
+    for (const r of [...rs].reverse()) { const q = qtyEl(r), cut = Math.min(over, Number(q.value) || 0); q.value = (Number(q.value) || 0) - cut; over -= cut; if (over <= 0) break; }
+    toast(noStockMsg(p, can));
+  }
+}
+const itClamp = () => stockClamp([...document.querySelectorAll("#sheet .item-row")], r => r.querySelector(".it-p").value, r => r.querySelector(".it-q"), {});
+const eiClamp = () => { if (S.eiHeld) stockClamp([...document.querySelectorAll("#sheet .ei-row")], r => r.querySelector(".ei-name").dataset.pid, r => r.querySelector(".ei-q"), S.eiHeld); };
+document.addEventListener("change", e => { const c = e.target.classList; if (!c) return; if (c.contains("it-q")) { itClamp(); updateOrderTotal(); } else if (c.contains("ei-q")) { eiClamp(); eiTotal(); } });
 function itemRow(i = {}) {
   const p0 = i.productId && S.products.find(x => x.id === i.productId);
   return `<div class="item-row"><div class="it-pick"><input type="hidden" class="it-p" value="${p0 ? p0.id : ""}"><input class="it-s" type="search" placeholder="Type product name…" autocomplete="off" aria-label="Product" value="${p0 ? esc(prodLabel(p0)) : ""}"><div class="it-list" hidden></div></div><input class="it-q num" type="number" min="1" step="1" value="${i.qty || 1}" aria-label="Quantity"><input inputmode="decimal" class="money it-price num" value="${moneyFmt(i.price ?? "")}" placeholder="Price" aria-label="Unit price"><button class="btn ghost sm" type="button" data-act="rm-item" aria-label="Remove item">×</button></div>`;
@@ -6341,9 +6377,11 @@ function custPick(btn) {
 }
 function itemPick(btn) {
   const box = btn.closest(".it-pick"), p = S.products.find(x => x.id === btn.dataset.pick); if (!p) return;
+  const used = [...document.querySelectorAll("#sheet .item-row")].filter(r => r !== box.closest(".item-row") && r.querySelector(".it-p").value === p.id).reduce((a, r) => a + (Number(r.querySelector(".it-q").value) || 0), 0);
+  if (used >= stockLeft(p)) { toast(noStockMsg(p, stockLeft(p))); box.querySelector(".it-s").value = ""; box.querySelector(".it-list").hidden = true; return; }
   const hid = box.querySelector(".it-p"); hid.value = p.id; box.querySelector(".it-s").value = prodLabel(p); box.querySelector(".it-list").hidden = true;
   hid.dispatchEvent(new Event("change", { bubbles: true }));
-  itTidy(box.closest(".item-row"));
+  itTidy(box.closest(".item-row")); itClamp(); updateOrderTotal();
 }
 // Create order (K, Dec 24, 2026): one line per item (adding it again raises the quantity, the typed price stays) and lines run A to Z.
 function itTidy(row) {
@@ -6427,6 +6465,7 @@ function openOrderForm() {
     });
     if (!items.length) return sheetError("Add at least one product with a quantity.");
     const az = i => prodLabel(S.products.find(x => x.id === i.productId) || { name: i.name }); items.sort((a, b) => az(a).localeCompare(az(b), "en", { sensitivity: "base", numeric: true }));   // A to Z on save
+    const short = await stockShort(qtyByProduct(items)); if (short.length) return sheetError(short.join(" · "));
     const cc = contactRead(), cErr = contactCheck(cc); if (cErr) return sheetError(cErr);
     const custIn = val("o-customer").trim(), hit = buyerMatch(cc);
     if (hit && custIn && hit.name.trim().toLowerCase() !== custIn.toLowerCase() && !S.mergeAns) return askMerge(hit);
@@ -7929,7 +7968,9 @@ document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.cl
 document.addEventListener("input", e => { const el = e.target; if (el && el.classList && el.classList.contains("ei-name")) { el.dataset.pid = ""; const rf = el.closest(".ei-row").querySelector(".ei-ref"); if (rf) rf.innerHTML = eiRefHtml(null); eiSuggest(el); } });
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-eipick]");
-  if (b) { const p = S.products.find(x => x.id === b.dataset.eipick), row = b.closest(".ei-row"); if (p && row) { const inp = row.querySelector(".ei-name"); inp.value = prodLabel(p); inp.dataset.pid = p.id; const rf = row.querySelector(".ei-ref"); if (rf) rf.innerHTML = eiRefHtml(p); const pr = row.querySelector(".ei-p"); if (pr && !pr.value) pr.value = moneyFmt(Number(p.price) || ""); else if (pr) pr.value = moneyFmt(Number(p.price) || ""); row.querySelector(".ei-sug").hidden = true; eiMerge(row); eiTotal(); } return; }
+  if (b) { const p = S.products.find(x => x.id === b.dataset.eipick), row = b.closest(".ei-row"); if (p && row && S.eiHeld) { const used = [...document.querySelectorAll("#sheet .ei-row")].filter(r => r !== row && r.querySelector(".ei-name").dataset.pid === p.id).reduce((a, r) => a + (Number(r.querySelector(".ei-q").value) || 0), 0), can = (S.eiHeld[p.id] || 0) + stockLeft(p);
+      if (used >= can) { const inp = row.querySelector(".ei-name"); inp.value = ""; inp.dataset.pid = ""; row.querySelector(".ei-sug").hidden = true; toast(noStockMsg(p, can)); eiTotal(); return; } }
+    if (p && row) { const inp = row.querySelector(".ei-name"); inp.value = prodLabel(p); inp.dataset.pid = p.id; const rf = row.querySelector(".ei-ref"); if (rf) rf.innerHTML = eiRefHtml(p); const pr = row.querySelector(".ei-p"); if (pr && !pr.value) pr.value = moneyFmt(Number(p.price) || ""); else if (pr) pr.value = moneyFmt(Number(p.price) || ""); row.querySelector(".ei-sug").hidden = true; eiMerge(row); eiClamp(); eiTotal(); } return; }
   if (!(e.target.closest && e.target.closest(".ei-row"))) document.querySelectorAll(".ei-sug").forEach(x => x.hidden = true);
 });
 function eiRead() {
@@ -7952,6 +7993,9 @@ function eiTotal() {
 }
 function openItemsEdit(id) {
   const o = S.orders.find(x => x.id === id); if (!o) return;
+  const low = v => String(v || "").toLowerCase();
+  const held = isVoid(o) ? null : qtyByProduct((o.items || []).map(i => ({ qty: i.qty, productId: i.productId || (S.products.find(x => low(prodLabel(x)) === low(i.name) || low(x.name) === low(i.name)) || {}).id })));
+  S.eiHeld = held;
   openSheet(`
     <h3>Edit #${esc(o.num)}: items & prices</h3>
     <div style="font-size:12px;color:var(--muted)">Changes stay inside the Business OS. Shopify keeps its own copy.</div>
@@ -7970,6 +8014,12 @@ function openItemsEdit(id) {
   async () => {
     [...document.querySelectorAll("#ei-items .ei-row")].forEach(r => { if (r.isConnected) eiMerge(r, (a, b) => a.querySelector(".ei-p").value === b.querySelector(".ei-p").value && ((o.itemFul || {})[a.dataset.idx] || "") === ((o.itemFul || {})[b.dataset.idx] || "")); }); eiSort();
     const items = eiRead(); if (!items.length) return sheetError("Keep at least one item with a quantity.");
+    if (held) {
+      const known = new Set((o.items || []).map(i => low(i.name)));
+      const loose = items.find(i => !i.productId && !known.has(low(i.name)) && !isFreeItem(i));
+      if (loose) return sheetError(`Pick “${loose.name}” from the list, so its stock can be checked.`);
+      const short = await stockShort(qtyByProduct(items), held); if (short.length) return sheetError(short.join(" · "));
+    }
     const itemFul = {}; items.forEach((i, n) => { const v = i._idx != null && (o.itemFul || {})[i._idx]; if (v) itemFul[n] = v; delete i._idx; });
     const sub = items.reduce((a, i) => a + i.qty * i.price, 0), dv = numv("ei-disc");
     const discount = $("#ei-dtype").value === "pct" ? Math.round(sub * dv) / 100 : dv;
@@ -7983,6 +8033,7 @@ function openItemsEdit(id) {
     const upd = { items, ...(o.itemFul ? { itemFul } : {}), ...(!o.noStock && o.stockTaken && !isVoid(o) ? { stockTaken: stockTake(items) } : {}), shipFee: numv("ei-sf"), adjust: numv("ei-adj"), discount, discountNote: val("ei-dnote"), editedItemsAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "", log: logAdd(o, [`edited items/prices (total ${peso2(total(o))} → ${peso2(sub + numv("ei-sf") + numv("ei-adj") - discount)})`]) };
     await patch("orders", o.id, upd);
     [...document.querySelectorAll("#ei-items .ei-row")].filter(r => eiName(r) && Number(r.querySelector(".ei-q").value) > 0).forEach((r, n) => { r.dataset.idx = n; });
+    if (held) { for (const k of Object.keys(held)) delete held[k]; Object.assign(held, qtyByProduct(items)); }
     Object.assign(o, upd);   // K, Dec 23, 2026: Save keeps the sheet open (later saves must compare with these items, not the old ones)
     toast(`#${o.num} updated · total ${peso2(sub + numv("ei-sf") + numv("ei-adj") - discount)}`);
   });
@@ -11427,7 +11478,7 @@ document.addEventListener("click", guard(async ev => {
       if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Tap again to cancel"; return; }
       if (o.fulfillment !== "cancelled") await updateOrder(o, { fulfillment: "cancelled" }); else await archiveOrder(o, "Cancelled");
       closeSheet(); render(); toast(`${onum(o)} cancelled · moved to Cancelled orders.`); return; }
-    case "restore-order": { const o = findOrder(id); if (o) { await restoreOrder(o); S.asel.delete(id); closeSheet(); toast(`${onum(o)} restored · back to ${pay(o.archivedPrev?.payment || o.shopPay || "pending").name} · ${ful(o.archivedPrev?.fulfillment || o.shopFul || "unfulfilled").name}.`); } return; }
+    case "restore-order": { const o = findOrder(id); if (o) { if (await restoreOrder(o) === false) return; S.asel.delete(id); closeSheet(); toast(`${onum(o)} restored · back to ${pay(o.archivedPrev?.payment || o.shopPay || "pending").name} · ${ful(o.archivedPrev?.fulfillment || o.shopFul || "unfulfilled").name}.`); } return; }
     case "dispute-toggle": { const o = findOrder(id); if (!o) return; const on = isDispute(o);
       await patch("orders", o.id, on ? { tags: (o.tags || []).filter(t => normTag(t) !== "DISPUTE"), disputeResolvedAt: Date.now(), log: logAdd(o, ["marked the dispute as resolved"]) } : { tags: [...(o.tags || []), "DISPUTE"], log: logAdd(o, ["marked the order as a dispute"]) });
       toast(on ? `${onum(o)}: dispute resolved.` : `${onum(o)} marked as a dispute (see Disputes).`); openOrderDetails(o.id); return; }
@@ -11443,7 +11494,7 @@ document.addEventListener("click", guard(async ev => {
     case "exp-sel-del": { if (!confirm(`Delete ${pickIds("exp").length} expense(s)?`)) return; return pickRun("exp", "Expenses deleted", async id => { const x = S.expenses.find(r => r.id === id); if (!x) return false; await remove("expenses", id); if (x.file) removeFile(x.file); }); }
     case "disp-ok": { const o = findOrder(id); if (!o) return; await patch("orders", o.id, { tags: (o.tags || []).filter(t => normTag(t) !== "DISPUTE"), disputeResolvedAt: Date.now(), log: logAdd(o, ["marked the dispute as resolved"]) }); toast(`${onum(o)}: dispute resolved.`); if (!S.db) render(); return; }
     case "a-clear": S.asel.clear(); render(); return;
-    case "a-unarch": { const os = S.archived.filter(o => S.asel.has(o.id)); for (const o of os) await restoreOrder(o); S.asel.clear(); render(); toast(`Restored ${os.length} order${os.length === 1 ? "" : "s"} with their last statuses.`); return; }
+    case "a-unarch": { const os = S.archived.filter(o => S.asel.has(o.id)); let n = 0; for (const o of os) if (await restoreOrder(o) !== false) n++; S.asel.clear(); render(); if (n === os.length) toast(`Restored ${n} order${n === 1 ? "" : "s"} with their last statuses.`); return; }
     case "a-del": { const os = S.archived.filter(o => S.asel.has(o.id)); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = `Tap again to delete ${os.length} forever`; b.classList.add("danger"); return; } for (const o of os) await remove("orders", o.id); if (!S.db) S.archived = S.archived.filter(x => !S.asel.has(x.id)); S.asel.clear(); render(); toast(`Deleted ${os.length} order${os.length === 1 ? "" : "s"} for good.`); return; }
     case "ask-del-forever": { const o = findOrder(id); if (!o) return; if (b.dataset.sure) { await remove("orders", id); if (!S.db) { S.archived = S.archived.filter(x => x.id !== id); render(); } toast(`${onum(o)} deleted for good.`); } else { b.dataset.sure = "1"; b.textContent = "Tap again to delete forever"; b.classList.add("danger"); } return; }
     case "sup-list": return openSupplierList();
