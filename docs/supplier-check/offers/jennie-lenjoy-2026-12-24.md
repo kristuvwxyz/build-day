@@ -83,6 +83,6 @@ Indexes [6, 7, 8, 11, 16, 21, 22, 39, 42, 52, 53, 56, 69, 72, 90, 100, 102, 103,
 | Acqua di Parma Blu Mediterraneo Fico di Amalfi EDT  100ml | 8028713816642 | 60.4 | 240 | 7,500 |
 
 ## Made so far
-- Batch 1 (Dec 24): L'Interdit EDP 50, Flora Gorgeous Orchid 100, Gucci Bloom EDP 100, La Bomba EDP 80 (ids pmjennie<barcode>). Batch 2: Burberry Her 100+50, The Amara, California Reverie, Guilty pour Femme 90. Batch 3: Versace Bright Crystal Absolu 50, Gucci Bloom EDP 30. 61 left (go-upc was rate-limiting; need other box + bottle sources).
+- Batch 1 (Dec 24): L'Interdit EDP 50, Flora Gorgeous Orchid 100, Gucci Bloom EDP 100, La Bomba EDP 80 (ids pmjennie<barcode>). Batch 2: Burberry Her 100+50, The Amara, California Reverie, Guilty pour Femme 90. Batch 3: Versace Bright Crystal Absolu 50, Gucci Bloom EDP 30. Batch 4: La Bomba Intensa 80, Gardenia Intense 100, Guilty Absolute Homme 90, Nil 100, Ombre Leather Parfum 100, Tiffany Love Him 90. 55 left. Box + bottle shots also found via fragranceoutlet / perfumeonline / aurafragrance search/suggest.json (scratchpad shopfind.py).
 - White boxes: RS OS can cut through them; check photo 1 (fixed with tplpy2 + box polygon).
 - Method: photo from go-upc.com/search?q=<barcode> (about 10 lookups, then it rate-limits), keep only box + bottle shots of the right size; Fragrantica card; upload from the RS OS pane (insert needs path "products/<id>"); RS OS puts the photo on marble by itself.
