@@ -1487,6 +1487,7 @@ b.lstat { display: inline-block; padding: 3px 10px; }
 /* Create order (K, Dec 24, 2026): wide, items first like Edit items, two columns below, chips instead of drop-downs */
 .sheet:has(.on-form) { width: min(1040px, 100%); }
 .on-form { display: flex; flex-direction: column; gap: 14px; }
+.on-form .cfs > div:last-child:not(.row):not(.field) { display: none; }   /* no address note here */
 .on-head, #items .item-row { display: grid; grid-template-columns: minmax(0, 1fr) 58px 96px 84px 84px 30px; gap: 6px; align-items: center; }
 .on-head { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .on-head span:nth-child(n+2) { text-align: center; } .on-head span:nth-child(4) { color: #b4412f; } .on-head span:nth-child(5) { color: #7a5a14; }
