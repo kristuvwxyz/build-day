@@ -9,7 +9,7 @@ const isOutW = p => p.kind === "preorder" ? !!p.soldOut : !((Number(p.stock) || 
 const badgesOf = p => { const b = Array.isArray(p.badges) ? p.badges : []; return p.isNew && !b.includes("New arrival") ? ["New arrival", ...b] : b; };
 
 // HK suppliers (K, Dec 23, 2026): their pre-orders are Manual Processing + BDO only at checkout (no Maya): we gather orders, confirm with the supplier, then bill.
-const HK_SUP = /^S-(MEI|LINZ|BAI|JC|100|ROM)$/i;
+const HK_SUP = /^S-(MEI|LINZ|BAI|JC|100|ROM|JENNIE)$/i;
 
 // Second copies of a swatch or notes card already in the same listing (K, Dec 23, 2026). Hidden on the site only; the photos stay in RS OS.
 const TWIN = new Set(["161c84e8fce179d8ad4f0b97b0caab37.jpg", "3fd48a681ff86c0f5788c3b981502c15.jpg", "73b85b90fb267aed0336e1041fb84312.jpg", "9f8460d4d84aec4fa90da8d0483a8300.jpg", "c64a453d8003909a63722d3e5bdf4a30.jpg", "d44b47917b341ff49074128238afe385.jpg", "nars-210_2-0a0pz4.jpg", "nars-224_3-9rl7n6.jpg", "nars-233_2-pyg33c.jpg", "nars-235_2-9eivmr.jpg", "nars-237_2-8k59km.jpg", "nars-239_2-27s3qi.jpg", "nars-dg_2-ymv6qw.jpg", "nars-gl_2-o12p91.jpg"]);
