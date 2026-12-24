@@ -6621,7 +6621,9 @@ function rrParts(name) {
 }
 function rrProduct(i) {
   const list = S.products || []; let p = i.productId && list.find(x => x.id === i.productId);
-  if (!p) { const k = squash(rrParts(i.name).title); p = k.length > 6 && list.find(x => squash((x.brand || "") + x.name) === k && (x.imgs || [])[0]); }
+  if (!p) { const k = squash(rrParts(i.name).title); p = k.length > 6 && list.find(x => squash((x.brand || "") + x.name) === k && (x.imgs || [])[0]);
+    // else the same words both ways (handles YSL / Yves Saint Laurent), so a flanker is never shown for the plain scent
+    if (!p && k.length > 6) { const t = rrParts(i.name).title; p = list.find(x => (x.imgs || [])[0] && smartHit((x.brand || "") + " " + x.name, t) && smartHit(t + " " + (SM_ALIAS[smNorm(t).split(" ")[0]] || ""), x.name)); } }
   return p || null;
 }
 function rrEta(p, o) {
@@ -6633,8 +6635,8 @@ const rrItems = (items, o) => {
   const rows = (items || []).map(i => { const n = rrParts(i.name), p = rrProduct(i), u = p && (p.imgs || [])[0]; return { i, n, p, img: /^https:\/\//.test(u || "") ? u : "" }; });
   const pics = rows.some(r => r.img);
   return `<tr><td style="padding:14px 32px 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-  <tr><td width="28" style="padding-bottom:6px">${rrCaps("Qty", RR.brand)}</td><td ${pics ? 'colspan="2" ' : ""}style="padding-bottom:6px">${rrCaps("Item", RR.brand)}</td><td align="right" style="padding-bottom:6px">${rrCaps("Amount", RR.brand)}</td></tr>
-  ${rows.map(({ i, n, p, img }) => { const sub = [n.pre ? "Pre-order" : "", ...n.det, n.pre ? rrEta(p, o) : ""].filter(Boolean).join(" · "); return `<tr><td width="28" style="padding:9px 0;font-size:13px;vertical-align:top">${esc(i.qty)}</td>${pics ? `<td width="56" style="padding:9px 0;vertical-align:top">${img ? `<img src="${esc(img)}" alt="" width="46" height="46" style="display:block;width:46px;height:46px;object-fit:cover;border:1px solid ${RR.line}">` : ""}</td>` : ""}<td style="padding:9px 10px 9px 0;font-size:13px;line-height:1.45;vertical-align:top">${esc(n.title)}${sub ? `<div style="font-size:11px;color:${RR.muted};margin-top:2px">${esc(sub)}</div>` : ""}${Number(i.qty) > 1 ? `<div style="font-size:11px;color:${RR.muted}">${esc(peso2(i.price))} each</div>` : ""}</td><td align="right" style="padding:9px 0;font-size:13px;white-space:nowrap;vertical-align:top">${esc(peso2((Number(i.qty) || 0) * (Number(i.price) || 0)))}</td></tr>`; }).join("")}
+  <tr><td width="40" style="padding-bottom:6px">${rrCaps("Qty", RR.brand)}</td><td ${pics ? 'colspan="2" ' : ""}style="padding-bottom:6px">${rrCaps("Item", RR.brand)}</td><td align="right" style="padding-bottom:6px">${rrCaps("Amount", RR.brand)}</td></tr>
+  ${rows.map(({ i, n, p, img }) => { const sub = [n.pre ? "Pre-order" : "", ...n.det, n.pre ? rrEta(p, o) : ""].filter(Boolean).join(" · "); return `<tr><td width="40" style="padding:9px 0;font-size:13px;vertical-align:top">${esc(i.qty)}</td>${pics ? `<td width="56" style="padding:9px 0;vertical-align:top">${img ? `<img src="${esc(img)}" alt="" width="46" height="46" style="display:block;width:46px;height:46px;object-fit:cover;border:1px solid ${RR.line}">` : ""}</td>` : ""}<td style="padding:9px 10px 9px 0;font-size:13px;line-height:1.45;vertical-align:top">${esc(n.title)}${sub ? `<div style="font-size:11px;color:${RR.muted};margin-top:2px">${esc(sub)}</div>` : ""}${Number(i.qty) > 1 ? `<div style="font-size:11px;color:${RR.muted}">${esc(peso2(i.price))} each</div>` : ""}</td><td align="right" style="padding:9px 0;font-size:13px;white-space:nowrap;vertical-align:top">${esc(peso2((Number(i.qty) || 0) * (Number(i.price) || 0)))}</td></tr>`; }).join("")}
 </table></td></tr>`;
 };
 // When to pay: 2 days, same as the balance bill; website Manual Processing orders have 24 hours.
