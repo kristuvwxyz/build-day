@@ -6312,7 +6312,7 @@ function productOptions(sel) {
 const prodLabel = p => [p.brand, p.name, p.size].filter(Boolean).join(" ");
 /* ---------- STRICT stock (K, Dec 24, 2026: "0 na, nakapaglagay pa ko... be STRICT"): no order can take more than what is left ---------- */
 const stockLeft = p => Math.max(0, Math.floor(Number(p && p.stock) || 0));
-const noStockMsg = (p, can) => can > 0 ? `Only ${can} left: ${prodLabel(p)}` : `No stock left: ${prodLabel(p)}. It can’t be added.`;
+const noStockMsg = (p, can) => { const c = committedOf(p); return (can > 0 ? `Only ${can} left: ${prodLabel(p)}` : `No stock left: ${prodLabel(p)}. It can’t be added.`) + (c ? ` (${c} committed to open orders)` : ""); };
 // The saved number, so another device's sale a moment ago counts too.
 async function freshStock(pid) {
   const local = stockLeft(S.products.find(x => x.id === pid));
@@ -6356,7 +6356,7 @@ function itemSearch(inp) {
   const hits = smartFilter(S.products.filter(p => p.status !== "draft"), (p, level) => smartHit(prodLabel(p) + " " + (p.ptype || "") + " " + (p.sku || ""), inp.value, level)).rows.map(p => [p])
     .sort((a, b) => ((Number(b[0].stock) || 0) > 0) - ((Number(a[0].stock) || 0) > 0) || prodLabel(a[0]).localeCompare(prodLabel(b[0]))).slice(0, 40);
   list.innerHTML = hits.length ? hits.map(([p], k) => { const n = Number(p.stock) || 0, pre = p.kind === "preorder";
-    return `<button type="button" data-pick="${p.id}" class="${k ? "" : "on"}${!pre && n <= 0 ? " out" : ""}"><span>${esc(prodLabel(p))}${p.ptype ? ` <b class="sug-t">${esc(p.ptype)}</b>` : ""}${p.kind === "preorder" && p.eta ? ` <b class="sug-t">ETA ${esc(p.eta)}</b>` : ""}</span><small>${pre ? "Pre-order" : n + " left"} · ${peso(p.price)}</small></button>`; }).join("") : `<div class="none">No product matches “${esc(inp.value)}”.</div>`;
+    return `<button type="button" data-pick="${p.id}" class="${k ? "" : "on"}${!pre && n <= 0 ? " out" : ""}"><span>${esc(prodLabel(p))}${p.ptype ? ` <b class="sug-t">${esc(p.ptype)}</b>` : ""}${p.kind === "preorder" && p.eta ? ` <b class="sug-t">ETA ${esc(p.eta)}</b>` : ""}</span><small>${pre ? "Pre-order · " : ""}${n} left${committedOf(p) ? " · " + committedOf(p) + " committed" : ""} · ${peso(p.price)}</small></button>`; }).join("") : `<div class="none">No product matches “${esc(inp.value)}”.</div>`;
   list.hidden = false;
 }
 // Customer name: matching past customers (name, phone, email) appear as you type; picking one fills name and phone.
