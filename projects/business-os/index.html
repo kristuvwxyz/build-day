@@ -4987,7 +4987,7 @@ function openTabsArrange(dep) {
   colDragInit(document.getElementById("colrows"));
 }
 // Orders tabs (K, Dec 21, 2026): default = most used first; each person arranges their own (saved per person in colprefs, others unaffected).
-const ORDER_TAB_DEFAULT = ["today", "all", "pending", "payconf", "toship", "bill", "refund", "cx", "ret", "shipped", "arch"];
+const ORDER_TAB_DEFAULT = ["all", "pending", "payconf", "toship", "bill", "refund", "cx", "ret", "shipped", "arch"];
 const ORDER_TAB_NAMES = { today: "Today", all: "ALL", pending: "PENDING", toship: "To ship", payconf: "Payment conf", bill: "To bill", refund: "For refund", cx: "Cancellation requests", ret: "Returns", shipped: "Shipped", arch: "Cancelled" };
 const orderTabIds = () => tabOrder("ordertabs", ORDER_TAB_DEFAULT);
 function openOrderTabsArrange() {
@@ -5364,10 +5364,9 @@ function viewOrders() {
       ${canShip() ? `<button class="btn sm primary" type="button" data-act="jnt-file" style="margin-left:auto">J&T booking file</button>` : ""}</div>` : "";
   // K (Dec 21, 2026): Manual Processing and BDO link requests live inside To bill now (one place for everything to collect).
   if (S.cx.show === "manual" || S.cx.show === "bdo") { S.cx.bsub = "new"; S.cx.show = "bill"; }
-  const arT = canAll(), cxOn = S.cx.show === true && S.site, arOn = S.cx.show === "arch" && arT, bdOn = S.cx.show === "bdo" && S.site && canPay(), rtOn = S.cx.show === "ret" && S.site, mpOn = S.cx.show === "manual" && S.site && canPay(), shOn = S.cx.show === "shipped", tsOn = S.cx.show === "toship", tdOn = S.cx.show === "today", rfOn = S.cx.show === "refund" && canPay(), pdOn = S.cx.show === "pending", blOn = S.cx.show === "bill" && canPay(), pcOn = S.cx.show === "payconf" && S.site && canPay();
+  const arT = canAll(), cxOn = S.cx.show === true && S.site, arOn = S.cx.show === "arch" && arT, bdOn = S.cx.show === "bdo" && S.site && canPay(), rtOn = S.cx.show === "ret" && S.site, mpOn = S.cx.show === "manual" && S.site && canPay(), shOn = S.cx.show === "shipped", tsOn = S.cx.show === "toship", tdOn = false, rfOn = S.cx.show === "refund" && canPay(), pdOn = S.cx.show === "pending", blOn = S.cx.show === "bill" && canPay(), pcOn = S.cx.show === "payconf" && S.site && canPay();
   const none = !cxOn && !arOn && !bdOn && !rtOn && !mpOn && !shOn && !tsOn && !tdOn && !blOn && !pdOn && !rfOn && !pcOn;
   const otDefs = {
-    today: [true, `<button type="button" data-cx="today" aria-pressed="${tdOn}">Today <span style="color:var(--muted)">${allOrderRows().filter(needsToday).length}</span></button>`],
     all: [true, `<button type="button" data-cx="0" aria-pressed="${none}">ALL</button>`],
     pending: [true, `<button type="button" data-cx="pending" aria-pressed="${pdOn}">PENDING <span style="color:var(--muted)">${allOrderRows().filter(isPendingOrder).length}</span></button>`],
     toship: [true, `<button type="button" data-cx="toship" aria-pressed="${tsOn}">To ship <span style="color:var(--muted)">${allOrderRows().filter(o => o.fulfillment === "unfulfilled" && !o.archived && !isVoid(o)).length}</span></button>`],
