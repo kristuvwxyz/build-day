@@ -8139,7 +8139,7 @@ function varRowHtml(v, main, isNew) {
 function varsHtml(p) {
   const vars = scentVars(p).filter(v => v.id === p.id || !v.varDeleted).sort(varSort), m = scentMainOf(vars) || p;   // deleted (archived) options stay out of the table
   return `<div class="field"><label>Variations <span style="font-weight:400;color:var(--muted)">· one listing per scent. Each option has its own photo (tap it to change); “Main” is the listing’s main photo.</span></label>
-    <div class="table-wrap var-wrap"><table class="otable var-table"><thead><tr><th>Photo</th><th>Size</th><th>Type</th><th>Stock</th><th title="Units held by open orders that aren't shipped yet">Committed</th><th>OH / PO</th><th>ETA</th><th>Cost</th><th>SRP</th><th>Compare at</th><th>Badge</th><th>Supplier</th><th>Main</th><th></th></tr></thead>
+    <div class="table-wrap var-wrap"><table class="otable var-table" data-own="1"><thead><tr><th>Photo</th><th>Size</th><th>Type</th><th>Stock</th><th title="Units held by open orders that aren't shipped yet">Committed</th><th>OH / PO</th><th>ETA</th><th>Cost</th><th>SRP</th><th>Compare at</th><th>Badge</th><th>Supplier</th><th>Main</th><th></th></tr></thead>
     <tbody id="var-rows">${vars.map(v => varRowHtml(v, v.id === m.id)).join("")}</tbody></table></div>
     <datalist id="p-size-list">${listOptions("size", COMMON_SIZES).sort((a, b) => sizeKey(a) - sizeKey(b) || a.localeCompare(b)).map(z => `<option value="${esc(z)}"></option>`).join("")}</datalist>
     <div><button class="btn sm" type="button" data-act="var-add" data-id="${esc(p.id)}">+ Add variation</button></div></div>`;
