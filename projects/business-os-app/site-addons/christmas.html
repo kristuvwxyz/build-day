@@ -11,7 +11,18 @@
   radial-gradient(circle at 16px 5px,#2c8a5f 0 1.9px,transparent 2.5px) 0 0/32px 10px repeat-x,
   radial-gradient(circle at 26px 5px,#b3202f 0 2.5px,transparent 3.1px) 0 0/32px 10px repeat-x,
   linear-gradient(#0f3326,#0f3326) 0 0/100% 1px no-repeat}
-.rs-xm-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}
+.rs-xm-snow{position:fixed;left:0;top:0;pointer-events:none;z-index:40}
+/* Snow resting on boxes is part of each box (not painted on the snow layer), so it scrolls with it. */
+html.rs-xm main .card:has(>.card-media)::before,html.rs-xm main .btn-crown::before,html.rs-xm main .btn-block:not(.btn-royal)::before,
+html.rs-xm .rs-find::after,html.rs-xm main .chip::after,html.rs-xm main .hx-gifts .tabs button::after{
+  content:"";position:absolute;left:0;right:0;top:-8px;bottom:auto;width:auto;height:14px;margin:0;pointer-events:none;z-index:2;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' xmlns:x='http://www.w3.org/1999/xlink' width='240' height='14'%3E%3Cdefs%3E%3Cpath id='a' d='M0 2.6C4 2.5 8 3.0 12 3.5C16 4.1 20 4.6 24 4.8C28 5.0 32 5.0 36 4.9C40 4.8 44 4.8 48 5.0C52 5.1 56 5.4 60 5.4C64 5.5 68 5.2 72 4.7C76 4.1 80 3.3 84 2.8C88 2.3 92 2.2 96 2.7C100 3.1 104 4.0 108 4.8C112 5.6 116 6.2 120 6.2C124 6.3 128 5.8 132 5.3C136 4.7 140 4.2 144 4.0C148 3.8 152 3.8 156 3.9C160 4.0 164 4.0 168 3.8C172 3.7 176 3.4 180 3.4C184 3.3 188 3.6 192 4.1C196 4.7 200 5.5 204 6.0C208 6.5 212 6.6 216 6.1C220 5.7 224 4.8 228 4.0C232 3.2 236 2.6 240 2.6L240 10.5C236 9.7 232 8.4 228 8.1C224 7.8 220 8.5 216 9.4C212 10.3 208 11.0 204 10.9C200 10.8 196 10.1 192 10.0C188 9.8 184 10.2 180 10.2C176 10.3 172 9.8 168 9.1C164 8.5 160 8.0 156 8.4C152 8.9 148 10.3 144 11.0C140 11.7 136 11.5 132 10.8C128 10.1 124 9.2 120 9.1C116 9.0 112 9.5 108 9.6C104 9.7 100 9.2 96 9.0C92 8.8 88 9.1 84 9.9C80 10.7 76 11.6 72 11.5C68 11.5 64 10.3 60 9.4C56 8.5 52 8.1 48 8.6C44 9.0 40 9.8 36 10.0C32 10.2 28 9.8 24 9.8C20 9.7 16 10.2 12 10.7C8 11.2 4 11.2 0 10.5Z'/%3E%3C/defs%3E%3Cg fill='none' stroke='%2352678f' stroke-opacity='.11'%3E%3Cuse x:href='%23a' stroke-width='4.4'/%3E%3Cuse x:href='%23a' stroke-width='2.8'/%3E%3Cuse x:href='%23a' stroke-width='1.4'/%3E%3C/g%3E%3Cuse x:href='%23a' fill='%23fff'/%3E%3C/svg%3E") 0 0/240px 14px repeat-x;
+  -webkit-mask:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent);mask:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent)}
+html.rs-xm main .card:nth-child(3n+2)::before,html.rs-xm main .chip:nth-child(even)::after{background-position:-90px 0}
+html.rs-xm main .card:nth-child(3n)::before{background-position:-165px 0}
+html.rs-xm .rs-find,html.rs-xm main .chip{position:relative}
+html.rs-xm main .btn-crown,html.rs-xm main .btn-block:not(.btn-royal){overflow:visible}
+html.rs-xm main .rail:has(>.card),html.rs-xm main .toolbar .chips:not([hidden]){padding-top:9px!important;margin-top:-9px!important}
 </style>
 <script>
 (function () {
@@ -25,78 +36,50 @@
     g.className = 'rs-xm-garland';
     bar.after(g);
     if (reduce || document.querySelector('.rs-xm-snow')) return;
-    // Netflix-style snow (K, Dec 24, from the screen recording): very fine slow flakes,
-    // and snow that settles on the top edge of buttons and photos.
+    // Netflix-style snow (K, Dec 24): very fine slow flakes. Snow resting on boxes is in the CSS above.
+    function mark() { document.documentElement.classList.toggle('rs-xm', !skip.test(location.hash)); }
+    mark(); addEventListener('hashchange', mark);
     var c = document.createElement('canvas');
     c.className = 'rs-xm-snow';
     document.body.appendChild(c);
     var x = c.getContext('2d'), W = 0, H = 0, flakes = [], t = 0, last = 0;
     var dpr = Math.min(window.devicePixelRatio || 1, 2), N = innerWidth < 700 ? 75 : 170;
-    function size() { W = innerWidth; H = innerHeight; c.width = W * dpr; c.height = H * dpr; x.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    function size() { // a phone's address bar sliding away while scrolling must not restart the snow
+      if (innerWidth === W && innerHeight <= H) return;
+      H = innerWidth === W ? innerHeight : Math.max(innerHeight, innerWidth < 700 ? screen.height : 0); W = innerWidth;
+      c.width = W * dpr; c.height = H * dpr; c.style.width = W + 'px'; c.style.height = H + 'px';
+    }
     size(); addEventListener('resize', size);
+    // one flake with its soft shadow, drawn once and stamped (much lighter on phones)
+    var dot = document.createElement('canvas'), d = dot.getContext('2d');
+    dot.width = dot.height = 48;
+    var halo = d.createRadialGradient(24, 24, 7, 24, 24, 24);
+    halo.addColorStop(0, 'rgba(96,116,150,.42)'); halo.addColorStop(.5, 'rgba(96,116,150,.14)'); halo.addColorStop(1, 'rgba(96,116,150,0)');
+    d.fillStyle = halo; d.fillRect(0, 0, 48, 48);
+    d.fillStyle = '#fff'; d.shadowColor = '#fff'; d.shadowBlur = 5;
+    d.beginPath(); d.arc(24, 24, 9, 0, 6.283); d.fill();
     for (var i = 0; i < N; i++) {
       var big = i % 14 === 0;
       flakes.push({ x: Math.random() * W, y: Math.random() * H, r: big ? 1.9 + Math.random() * .6 : .7 + Math.random() * .9,
         v: 12 + Math.random() * 26 + (big ? 10 : 0), p: Math.random() * 6.28, s: .4 + Math.random() * .9, a: .6 + Math.random() * .4 });
     }
-    var SEL = '.card-media, .stage, main button, main select, main a.btn, .rs-find, main input[type=search]';
-    var targets = [], born = new WeakMap(), scanned = -9;
-    function boxed(el) { // only things with a visible edge: photos, or a filled / fully bordered box
-      if (el.matches('.card-media, .stage')) return true;
-      var s = getComputedStyle(el);
-      return s.backgroundColor !== 'rgba(0, 0, 0, 0)' || (parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== 'none');
-    }
-    function scan() {
-      targets = [];
-      var all = document.querySelectorAll(SEL);
-      for (var i = 0; i < all.length && targets.length < 60; i++) {
-        var r = all[i].getBoundingClientRect();
-        if (r.width > 60 && r.height > 24 && r.bottom > 0 && r.top < H && boxed(all[i])) targets.push(all[i]);
-      }
-    }
-    function cap(el) {
-      var r = el.getBoundingClientRect();
-      if (r.top < 4 || r.top > H - 4 || r.width < 60) return;
-      var hit = document.elementFromPoint(r.left + r.width / 2, r.top + 3);
-      if (!hit || !(hit === el || el.contains(hit))) return; // hidden under the header or a drawer
-      var b = born.get(el);
-      if (!b) { b = { t: t, seed: Math.random() * 100 }; born.set(el, b); }
-      var grow = .35 + .65 * Math.min((t - b.t) / 14, 1);
-      var rad = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, r.height / 2);
-      var L = r.left + rad * .6, R = r.right - rad * .6, y = r.top + 1, max = (r.width > 180 ? 5.5 : 4) * grow;
-      x.beginPath(); x.moveTo(L, y + 1);
-      for (var px = L; px <= R; px += 4) {
-        var edge = Math.min(1, (px - L) / 14, (R - px) / 14);
-        var bump = .55 + .25 * Math.sin(px * .09 + b.seed) + .2 * Math.sin(px * .23 + b.seed * 3);
-        x.lineTo(px, y - max * Math.max(.12, edge) * bump);
-      }
-      x.lineTo(R, y + 1);
-      x.quadraticCurveTo((L + R) / 2, y + 2.4, L, y + 1);
-      x.fill();
-    }
     function frame(now) {
-      var dt = Math.min((now - last) / 1000 || 0, .05); last = now; t += dt;
-      if (skip.test(location.hash)) x.clearRect(0, 0, W, H);
-      else if (!document.hidden) {
-        x.clearRect(0, 0, W, H);
-        if (t - scanned > .8) { scanned = t; scan(); }
-        x.fillStyle = 'rgba(255,255,255,.96)';
-        x.shadowColor = 'rgba(96,116,150,.55)'; x.shadowBlur = 3 * dpr; x.shadowOffsetY = .5 * dpr;
-        for (var k = 0; k < targets.length; k++) cap(targets[k]);
-        x.shadowBlur = 2 * dpr; x.shadowOffsetY = 0;
-        var wind = Math.sin(t * .17) * 7;
-        for (var i = 0; i < flakes.length; i++) {
-          var f = flakes[i];
-          f.y += f.v * dt;
-          f.x += (wind + Math.sin(t * f.s + f.p) * 9) * dt;
-          if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
-          if (f.x > W + 4) f.x = -4; else if (f.x < -4) f.x = W + 4;
-          x.globalAlpha = f.a;
-          x.beginPath(); x.arc(f.x, f.y, f.r, 0, 6.283); x.fill();
-        }
-        x.globalAlpha = 1;
-      }
       requestAnimationFrame(frame);
+      var dt = Math.min((now - last) / 1000 || 0, .05); last = now; t += dt;
+      x.setTransform(dpr, 0, 0, dpr, 0, 0);
+      x.clearRect(0, 0, W, H);
+      if (skip.test(location.hash)) return;
+      var wind = Math.sin(t * .17) * 7;
+      for (var i = 0; i < flakes.length; i++) {
+        var f = flakes[i];
+        f.y += f.v * dt;
+        f.x += (wind + Math.sin(t * f.s + f.p) * 9) * dt;
+        if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
+        if (f.x > W + 4) f.x = -4; else if (f.x < -4) f.x = W + 4;
+        x.globalAlpha = f.a;
+        var q2 = f.r + 1.8; x.drawImage(dot, f.x - q2, f.y - q2, q2 * 2, q2 * 2);
+      }
+      x.globalAlpha = 1;
     }
     requestAnimationFrame(frame);
   }
