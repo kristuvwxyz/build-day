@@ -40,7 +40,7 @@ var C=[['For Her','#/shop?cat=her',IMG.her],['For Him','#/shop?cat=him',IMG.him]
 var cols=el('hx-cols','<div class="cg">'+C.map(function(c,i){return '<a class="c'+i+'" href="'+c[1]+'"><img src="'+E(c[2])+'" alt="" loading="lazy"><span>'+c[0]+'</span></a>'}).join('')+'</div>');
 var bdo=el('hx-bdo','<a href="#/bdo-installment"><b>0% for up to 12 months</b><span>with your BDO credit card</span></a>');
 var seenB={},pre=P.filter(function(p){return p.kind==='preorder'&&!p.soldOut&&p.max!==0&&p.cat!=='beauty'&&p.imgs&&p.imgs[0]}).sort(function(a,b){return (Date.parse(b.created||'')||0)-(Date.parse(a.created||'')||0)}).filter(function(p){return !seenB[p.brand]&&(seenB[p.brand]=1)}).slice(0,4);
-var po=el('hx-gifts hx-po','<div class="hd"><h2>New pre-orders</h2><a href="#/shop?avail=pre">View all</a></div><div class="grid">'+pre.map(function(p){return '<a class="gc" href="#/p/'+E(p.id)+'"><img src="'+E(p.imgs[0])+'" alt="'+E(p.brand+' '+p.name)+'" loading="lazy"><b>'+E(p.name)+'</b><i>'+E(p.brand)+'</i><u>'+peso(p.price)+'</u></a>'}).join('')+'</div>');
+var po=el('hx-gifts hx-po','<div class="hd"><h2>New Pre-Orders</h2><a href="#/shop?avail=pre">View All</a></div><div class="grid">'+pre.map(function(p){return '<a class="gc" href="#/p/'+E(p.id)+'"><img src="'+E(p.imgs[0])+'" alt="'+E(p.brand+' '+p.name)+'" loading="lazy"><b>'+E(p.name)+'</b><i>'+E(p.brand)+'</i><u>'+peso(p.price)+'</u></a>'}).join('')+'</div>');
 if(bdoOver)bdo.style.display='none';
 app.append(hero,gifts,cols,po,bdo);
 }

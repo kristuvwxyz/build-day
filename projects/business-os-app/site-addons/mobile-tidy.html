@@ -2,7 +2,7 @@
   Regal Spritz PH: phone tidy-up (K's picks).
   1) The bottom Add to Cart bar shows whenever the page's own button is off screen (also before reaching it).
   2) Shop categories sit in one swipeable row.
-  3) Sale tags read "13% off"; a size-less option no longer starts with a dot.
+  3) Sale tags just read "Sale" (K, Dec 24: the percent did not match the prices shown); a size-less option no longer starts with a dot.
   4) Shorter home page on phones: one row of reviews, smaller creator videos.
 -->
 <style>
@@ -28,8 +28,7 @@
     if (add && add.offsetParent) { var r = add.getBoundingClientRect(); show = r.top > window.innerHeight - 20 || r.bottom < 80; }
     document.body.classList.toggle('rs-bar', show);
     document.querySelectorAll('.badge.clr, .off-pill').forEach(function (el) {
-      var m = /^(.*?)-(\d+)%$/.exec(el.textContent.trim());
-      if (m) setText(el, m[1] + m[2] + '% off');
+      if (/%/.test(el.textContent)) setText(el, 'Sale');
     });
     document.querySelectorAll('.ps-opt > span').forEach(function (el) {
       if (/^\s*·\s*/.test(el.textContent)) setText(el, el.textContent.replace(/^\s*·\s*/, ''));

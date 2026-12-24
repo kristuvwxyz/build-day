@@ -1,0 +1,87 @@
+<!-- 2026-12-24, evening (K, whole-site review): lighter shop on phones, plain "Sale" tags, one red sale price everywhere,
+     shorter Pre-Order filters, arrows on filter boxes, shorter review cards, same tag spacing, readable small labels. -->
+<style>
+/* 1. phones never show the hover photo, so they don't download it */
+@media (hover:none),(max-width:860px){.card img.alt{display:none!important}}
+/* 3. sale price is the same red as in the shop */
+html body main#app .hx-gifts .gc u.rs-sale{color:#c0182b!important}
+html body main#app .hx-gifts .gc u.rs-sale s{color:#6f6578!important}
+html.rs-clr-pdp body main#app .pdp-info .pdp-price,html.rs-clr-pdp body .m-buybar b{color:#c0182b!important}
+/* 5. arrows on the filter boxes */
+html.rs-v-shop body .toolbar .tool-right .select{appearance:none!important;-webkit-appearance:none!important;padding:0 22px 0 9px!important;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' fill='none' stroke='%234b2a63' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 8px center!important;background-size:10px 7px!important}
+.toolbar .select.rs-eta{display:none}
+/* 4. Pre-Order on phones: arrival month joins the filter row, note on one line */
+@media(max-width:860px){
+html.rs-v-shop body .toolbar .tool-right .select,html.rs-v-shop body .toolbar .tool-right .stock-tog{font-size:13.5px!important}
+html.rs-v-shop body .toolbar:not(:has(.rs-eta)) .tool-right{grid-template-columns:auto 1fr auto!important;gap:6px!important}
+html.rs-v-shop body .toolbar:not(:has(.rs-eta)) .tool-right>*{font-size:13px!important}
+html.rs-v-shop body .toolbar:not(:has(.rs-eta)) .tool-right .select{width:100%!important;padding:0 20px 0 8px!important;background-position:right 7px center!important}
+html.rs-v-shop body .toolbar:has(.rs-eta) .chips[data-group=eta]{display:none!important}
+html.rs-v-shop body .toolbar .select.rs-eta{display:block!important}
+html.rs-v-shop body .toolbar:has(.rs-eta) .tool-right{grid-template-columns:1fr 1.1fr 1fr!important}
+html.rs-v-shop body .po-note{border:0!important;background:none!important;padding:0!important}
+html.rs-v-shop body .po-note svg{display:none!important}
+}
+/* 6. home reviews: long ones stop at 3 lines (2 when there are customer photos), so short ones have no empty space */
+.rv-latest>.rv>p{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.rv-latest>.rv>h4{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-latest>.rv:has(>.rv-pics)>p{-webkit-line-clamp:2}
+.rv-latest{padding-left:0!important;scroll-padding-left:0!important}
+/* titles no longer show faintly through the header while scrolling */
+html body .site-header{background-color:#fdfbf7!important}
+/* 7. tags sit the same way on every card */
+@media(max-width:640px){html body main#app .rail>.card .card-media .badge{top:6px!important;left:6px!important}}
+/* 8. room under the ETA box */
+html.rs-v-pdp body main#app .pdp-info .eta-pill{margin-bottom:8px!important}
+/* 10. small labels people can read */
+main .ab-stats span{font-size:12px!important;letter-spacing:.02em!important;line-height:1.35!important}
+main .svt-cmp .svt-l,main .svt-cmp .svt-r{font-size:12px!important}
+</style>
+<script>
+(function () {
+  var timer = 0, map = null, count = 0;
+  function find(id) {
+    var L = window.RS_PRODUCTS || [];
+    if (!map || count !== L.length) { map = {}; count = L.length; for (var i = 0; i < L.length; i++) if (L[i] && L[i].id) map[L[i].id] = L[i]; }
+    return map[id];
+  }
+  function onSale(href) {
+    var m = /#\/p\/([^?&#\/]+)/.exec(href || ''), p = m && find(decodeURIComponent(m[1]));
+    return !!(p && p.clr > 0 && p.was > p.price);
+  }
+  function text(el, t) { if (el && el.textContent !== t) el.textContent = t; }
+  function run() {
+    timer = 0;
+    var i, l = document.querySelectorAll('.hx-gifts .gc');
+    for (i = 0; i < l.length; i++) { var u = l[i].querySelector('u'); if (u) u.classList.toggle('rs-sale', onSale(l[i].getAttribute('href'))); }
+    document.documentElement.classList.toggle('rs-clr-pdp', onSale(location.hash));
+    l = document.querySelectorAll('.pdp-info [data-buy]');
+    for (i = 0; i < l.length; i++) if (l[i].textContent.trim() === 'Buy it now') text(l[i], 'Buy It Now');
+    var tb = document.querySelector('.toolbar'), eta = tb && tb.querySelector('.chips[data-group=eta]'), right = tb && tb.querySelector('.tool-right');
+    if (!right) return;
+    var sel = right.querySelector('.rs-eta');
+    if (!eta || eta.hidden) { if (sel) sel.remove(); return; }
+    var chips = eta.querySelectorAll('.chip'), sig = [].map.call(chips, function (c) { return c.dataset.v; }).join('|');
+    if (!sel || sel.dataset.sig !== sig) {
+      if (sel) sel.remove();
+      sel = document.createElement('select');
+      sel.className = 'select rs-eta'; sel.dataset.sig = sig; sel.setAttribute('aria-label', 'Arrival month');
+      for (i = 0; i < chips.length; i++) sel.add(new Option(chips[i].textContent.trim(), chips[i].dataset.v));
+      sel.addEventListener('change', function (e) {
+        e.stopPropagation();
+        var c = document.querySelector('.toolbar .chips[data-group=eta] .chip[data-v="' + this.value + '"]');
+        if (c) c.click();
+      });
+      right.insertBefore(sel, right.firstChild);
+    }
+    var on = eta.querySelector('.chip.on');
+    if (on && sel.value !== on.dataset.v) sel.value = on.dataset.v;
+    var s = document.querySelector('.po-note span'), a = s && s.querySelector('a');
+    if (a && innerWidth <= 860 && s.firstChild.nodeType === 3 && s.firstChild.nodeValue !== 'Pay 50% or full now. Ships on arrival. ') s.firstChild.nodeValue = 'Pay 50% or full now. Ships on arrival. ';
+  }
+  function soon() { if (!timer) timer = setTimeout(run, 60); }
+  new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  addEventListener('hashchange', soon);
+  soon();
+})();
+</script>
