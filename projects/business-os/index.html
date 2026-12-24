@@ -1434,6 +1434,56 @@ details.o-filt > summary { display: none; list-style: none; }
 .ss-counts .live-pill { margin: 0; }
 @media (max-width: 640px) { .ro-box { display: block; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; min-height: 30px; background: var(--surface); } }
 @media (max-width: 640px) { .ltable tbody tr[data-lrow] td[data-k="price"] .pbox input.lcell, .ltable tbody tr[data-lrow] td[data-k="cost"] .pbox input.lcell { border: 0 !important; background: transparent !important; padding: 2px 2px !important; min-height: 0; } }
+
+.ei-row .ei-ref { display: contents; }
+.ei-box { font-size: 12.5px; padding: 8px 4px; border: 1px dashed var(--line); border-radius: 8px; text-align: center; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.ei-row .ei-sug { grid-column: 1 / -1; }
+
+.k-cost { color: #b4412f; font-weight: 700; }
+.k-srp { color: #7a5a14; font-weight: 700; }
+.ei-box { font-size: 11px !important; padding: 4px 2px !important; border-style: solid !important; font-weight: 700; }
+.ei-box.k-cost { background: color-mix(in srgb, #d9604a 14%, var(--surface)); border-color: color-mix(in srgb, #d9604a 45%, var(--line)) !important; }
+.ei-box.k-srp { background: color-mix(in srgb, var(--gold) 20%, var(--surface)); border-color: var(--gold) !important; }
+.ei-head { font-size: 10px !important; }
+.ei-head span:nth-child(4) { color: #b4412f; } .ei-head span:nth-child(5) { color: #7a5a14; }
+
+select.lstat, b.lstat { font-weight: 800 !important; letter-spacing: .02em; border-radius: 8px; }
+.lstat-active { background: #dff3e6 !important; color: #17683a !important; border-color: #8fd0a6 !important; }
+.lstat-draft { background: #ffe9a8 !important; color: #7a4b00 !important; border: 2px solid #e0a400 !important; box-shadow: 0 0 0 3px rgba(224,164,0,.22); }
+.lstat-hidden { background: #eceaf0 !important; color: #5b5666 !important; }
+b.lstat { display: inline-block; padding: 3px 10px; }
+
+.ss-mist { display: none !important; }
+.ss-bottle { animation-duration: 6s; will-change: transform; backface-visibility: hidden; }
+.ss-bottle img { filter: none; box-shadow: 0 6px 12px rgba(0,0,0,.12); background: #fff; padding: 3px; box-sizing: border-box; }
+.ss-glow { animation: none; opacity: .6; }
+
+.lprod .lp-brand { font-weight: 700; color: var(--gold); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; line-height: 1.2; margin-bottom: 3px; }
+.lprod .lp-name { font-weight: 650; font-size: 15px; line-height: 1.3; color: var(--fg); word-break: normal; overflow-wrap: anywhere; }
+.lprod .lgrp-n { display: block; margin-top: 4px; }
+.ltable tbody tr.lsub td.lvar { font-weight: 650; font-size: 14px; padding-left: 18px; border-left: 3px solid var(--gold); }
+.ltable tbody tr.lsub { background: color-mix(in srgb, var(--gold) 3%, var(--surface)); }
+@media (max-width: 640px) {
+  .ltable tbody tr.lgrp { border-left: 5px solid var(--gold); padding: 10px 12px; margin-top: 12px; border-radius: 12px 12px 0 0; }
+  .ltable tbody tr.lsub { margin-left: 14px; border-left: 3px solid color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 0; margin-top: 0; }
+  .ltable tbody tr.lsub td.lvar { border-left: 0; padding-left: 0; font-size: 15px; }
+  .ltable tbody tr.lsub:last-of-type { border-radius: 0 0 12px 12px; }
+}
+
+.ltable td.lprod > div { display: block !important; }
+.ltable td.lprod .lp-brand { color: var(--gold); font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; line-height: 1.2; margin: 0 0 2px; }
+.ltable td.lprod .lp-name { color: var(--fg); font-size: 15px; font-weight: 600; line-height: 1.25; }
+.ltable tr.lgrp td.lprod .lgrp-n { display: block; margin: 3px 0 0; }
+
+/* Edit items (K, Dec 24, 2026): the item name is read in full; Qty, Price, Cost and SRP scroll sideways */
+.ei-scroll { overflow-x: auto; display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; --ei-n: min(280px, 64vw); }
+.ei-head, .ei-row { grid-template-columns: minmax(var(--ei-n), 1fr) 54px 88px 84px 84px 30px !important; gap: 6px !important; min-width: calc(var(--ei-n) + 370px); flex: none; }
+.ei-head span:nth-child(4), .ei-head span:nth-child(5) { text-align: center; }
+.ei-row textarea.ei-name { width: 100%; min-width: 0; resize: none; field-sizing: content; min-height: 44px; line-height: 1.3; overflow: hidden; }
+.ei-row .ei-name, .ei-head span:first-child { position: sticky; left: 0; z-index: 2; }
+.ei-head span:first-child { background: var(--surface); }
+.ei-box { font-size: 13px !important; padding: 10px 2px !important; }
+.ei-row .ei-sug { position: sticky; left: 0; top: auto; right: auto; width: calc(var(--ei-n) + 60px); }
 </style>
 
 <div class="app">
@@ -7740,7 +7790,7 @@ async function restockDecide(id, yes) {
 /* ---------- internal order edit: items, prices, discount ---------- */
 const eiProd = (pid, name) => (pid && S.products.find(x => x.id === pid)) || (name && S.products.find(x => prodLabel(x).toLowerCase() === String(name).trim().toLowerCase())) || null;
 const eiRefHtml = p => `<span class="ei-box k-cost">${p && Number(p.cost) ? peso(p.cost) : "–"}</span><span class="ei-box k-srp">${p ? peso(p.price) : "–"}</span>`;
-const editItemRow = (i = {}) => `<div class="ei-row" ${i.from ? `data-from="${esc(i.from)}"` : ""}><input class="ei-name" autocomplete="off" data-pid="${esc(i.productId || "")}" value="${esc(i.name || "")}" placeholder="Search inventory…" aria-label="Item"><input class="ei-q num" type="number" min="0" step="1" value="${i.qty ?? 1}" aria-label="Qty"><input inputmode="decimal" class="money ei-p num" value="${moneyFmt(i.price ?? "")}" placeholder="Price" aria-label="Unit price"><div class="ei-ref">${eiRefHtml(eiProd(i.productId, i.name))}</div><button class="btn ghost sm" type="button" data-act="ei-rm" aria-label="Remove item">×</button></div>`;
+const editItemRow = (i = {}) => `<div class="ei-row" ${i.from ? `data-from="${esc(i.from)}"` : ""}><textarea class="ei-name" rows="2" autocomplete="off" data-pid="${esc(i.productId || "")}" placeholder="Search inventory…" aria-label="Item">${esc(i.name || "")}</textarea><input class="ei-q num" type="number" min="0" step="1" value="${i.qty ?? 1}" aria-label="Qty"><input inputmode="decimal" class="money ei-p num" value="${moneyFmt(i.price ?? "")}" placeholder="Price" aria-label="Unit price"><div class="ei-ref">${eiRefHtml(eiProd(i.productId, i.name))}</div><button class="btn ghost sm" type="button" data-act="ei-rm" aria-label="Remove item">×</button></div>`;
 /* Edit items: pick from the inventory list (type + stock + committed shown) so the exact option is chosen (K, Dec 23, 2026). */
 function eiSuggest(inp) {
   const row = inp.closest(".ei-row"); if (!row) return;
@@ -7753,6 +7803,7 @@ function eiSuggest(inp) {
     return `<button type="button" data-eipick="${esc(p.id)}"><span>${esc(prodLabel(p))}${p.ptype ? ` <b class="sug-t">${esc(p.ptype)}</b>` : ""}${pre ? ` <b class="sug-t">Pre-order${p.eta ? " · " + esc(p.eta) : ""}</b>` : ""}</span><small>Stock <b>${n}</b> · Committed <b>${c || 0}</b> · Cost <b>${Number(p.cost) ? peso(p.cost) : "–"}</b> · SRP <b>${peso(p.price)}</b></small></button>`; }).join("") : `<div class="none">No inventory item matches.</div>`;
   box.hidden = false;
 }
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.classList && e.target.classList.contains("ei-name")) e.preventDefault(); });
 document.addEventListener("input", e => { const el = e.target; if (el && el.classList && el.classList.contains("ei-name")) { el.dataset.pid = ""; const rf = el.closest(".ei-row").querySelector(".ei-ref"); if (rf) rf.innerHTML = eiRefHtml(null); eiSuggest(el); } });
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-eipick]");
@@ -7782,7 +7833,7 @@ function openItemsEdit(id) {
   openSheet(`
     <h3>Edit #${esc(o.num)}: items & prices</h3>
     <div style="font-size:12px;color:var(--muted)">Changes stay inside the Business OS. Shopify keeps its own copy.</div>
-    <div class="field"><label>Items</label><div class="ei-head"><span>Item</span><span>Qty</span><span>Price</span><span>Cost</span><span>SRP</span><span></span></div><div id="ei-items" style="display:flex;flex-direction:column;gap:6px">${(o.items || []).map(editItemRow).join("") || editItemRow()}</div>
+    <div class="field"><label>Items</label><div class="ei-scroll"><div class="ei-head"><span>Item</span><span>Qty</span><span>Price</span><span>Cost</span><span>SRP</span><span></span></div><div id="ei-items" style="display:flex;flex-direction:column;gap:6px">${(o.items || []).map(editItemRow).join("") || editItemRow()}</div></div>
       <button class="btn sm" type="button" data-act="ei-add" style="align-self:flex-start;margin-top:4px">+ Add item</button></div>
     <div class="row">
       <div class="field"><label for="ei-sf">Shipping fee (₱)</label><input inputmode="decimal" class="money" id="ei-sf" value="${moneyFmt(Number(o.shipFee) || "")}" placeholder="0"></div>
@@ -10713,47 +10764,6 @@ function payslipHTML(c, per) {
   #head-actions > .btn { flex: 0 0 auto; white-space: nowrap; padding: 4px 9px !important; font-size: 12px !important; min-height: 0 !important; line-height: 1.3; }
   #head-actions > .btn.primary { flex: 0 0 auto; margin-left: auto; font-size: 13px !important; padding: 6px 12px !important; }
 }
-
-.ei-row .ei-ref { display: contents; }
-.ei-box { font-size: 12.5px; padding: 8px 4px; border: 1px dashed var(--line); border-radius: 8px; text-align: center; color: var(--muted); white-space: nowrap; overflow: hidden; }
-.ei-row .ei-sug { grid-column: 1 / -1; }
-
-.k-cost { color: #b4412f; font-weight: 700; }
-.k-srp { color: #7a5a14; font-weight: 700; }
-.ei-box { font-size: 11px !important; padding: 4px 2px !important; border-style: solid !important; font-weight: 700; }
-.ei-box.k-cost { background: color-mix(in srgb, #d9604a 14%, var(--surface)); border-color: color-mix(in srgb, #d9604a 45%, var(--line)) !important; }
-.ei-box.k-srp { background: color-mix(in srgb, var(--gold) 20%, var(--surface)); border-color: var(--gold) !important; }
-.ei-row, .ei-head { grid-template-columns: minmax(0, 1fr) 46px 72px 62px 62px 22px !important; gap: 4px !important; }
-.ei-head { font-size: 10px !important; }
-.ei-head span:nth-child(4) { color: #b4412f; } .ei-head span:nth-child(5) { color: #7a5a14; }
-
-select.lstat, b.lstat { font-weight: 800 !important; letter-spacing: .02em; border-radius: 8px; }
-.lstat-active { background: #dff3e6 !important; color: #17683a !important; border-color: #8fd0a6 !important; }
-.lstat-draft { background: #ffe9a8 !important; color: #7a4b00 !important; border: 2px solid #e0a400 !important; box-shadow: 0 0 0 3px rgba(224,164,0,.22); }
-.lstat-hidden { background: #eceaf0 !important; color: #5b5666 !important; }
-b.lstat { display: inline-block; padding: 3px 10px; }
-
-.ss-mist { display: none !important; }
-.ss-bottle { animation-duration: 6s; will-change: transform; backface-visibility: hidden; }
-.ss-bottle img { filter: none; box-shadow: 0 6px 12px rgba(0,0,0,.12); background: #fff; padding: 3px; box-sizing: border-box; }
-.ss-glow { animation: none; opacity: .6; }
-
-.lprod .lp-brand { font-weight: 700; color: var(--gold); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; line-height: 1.2; margin-bottom: 3px; }
-.lprod .lp-name { font-weight: 650; font-size: 15px; line-height: 1.3; color: var(--fg); word-break: normal; overflow-wrap: anywhere; }
-.lprod .lgrp-n { display: block; margin-top: 4px; }
-.ltable tbody tr.lsub td.lvar { font-weight: 650; font-size: 14px; padding-left: 18px; border-left: 3px solid var(--gold); }
-.ltable tbody tr.lsub { background: color-mix(in srgb, var(--gold) 3%, var(--surface)); }
-@media (max-width: 640px) {
-  .ltable tbody tr.lgrp { border-left: 5px solid var(--gold); padding: 10px 12px; margin-top: 12px; border-radius: 12px 12px 0 0; }
-  .ltable tbody tr.lsub { margin-left: 14px; border-left: 3px solid color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 0; margin-top: 0; }
-  .ltable tbody tr.lsub td.lvar { border-left: 0; padding-left: 0; font-size: 15px; }
-  .ltable tbody tr.lsub:last-of-type { border-radius: 0 0 12px 12px; }
-}
-
-.ltable td.lprod > div { display: block !important; }
-.ltable td.lprod .lp-brand { color: var(--gold); font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; line-height: 1.2; margin: 0 0 2px; }
-.ltable td.lprod .lp-name { color: var(--fg); font-size: 15px; font-weight: 600; line-height: 1.25; }
-.ltable tr.lgrp td.lprod .lgrp-n { display: block; margin: 3px 0 0; }
 </style></head><body><div class="page">
   <div class="hd"><div><h1>Regal Spritz PH</h1><div class="sub">Payslip</div></div><div class="per"><b>Pay period</b>${e(per.label)}</div></div>
   <div class="bd">
