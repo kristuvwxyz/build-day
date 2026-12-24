@@ -1,0 +1,35 @@
+<!--
+  Regal Spritz PH: the card photo (feed, shop, search) is the listing's MAIN photo picked in RS OS
+  (K, Dec 24, 2026). The card still opens the option that is in stock. The feed sends it as "mimg".
+-->
+<script>
+(function () {
+  var map = null, count = 0, timer = 0;
+  function products() {
+    var L = window.RS_PRODUCTS || [];
+    if (map && count === L.length) return map;
+    map = {}; count = L.length;
+    for (var i = 0; i < L.length; i++) if (L[i] && L[i].id) map[L[i].id] = L[i];
+    return map;
+  }
+  function run() {
+    timer = 0;
+    if (/^#\/(account|cart|checkout)/.test(location.hash)) return;
+    var P = products(), list = document.querySelectorAll('a.card-media img:not(.alt), a.so-row .so-img img');
+    for (var i = 0; i < list.length; i++) {
+      var img = list[i], a = img.closest('a'), m = a && /#\/p\/([^?&#\/]+)/.exec(a.getAttribute('href') || '');
+      var p = m && P[decodeURIComponent(m[1])];
+      if (!p || !p.mimg || img.getAttribute('data-rs-main') === p.mimg) continue;
+      var plain = document.createElement('img');
+      plain.alt = img.alt || ''; plain.loading = 'lazy'; plain.decoding = 'async';
+      plain.setAttribute('data-rs-main', p.mimg); plain.src = p.mimg;
+      var stage = img.closest('.stage');
+      (stage && a.contains(stage) ? stage : img).replaceWith(plain);
+    }
+  }
+  function soon() { if (!timer) timer = setTimeout(run, 60); }
+  new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('hashchange', soon);
+  soon();
+})();
+</script>

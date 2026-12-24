@@ -35,7 +35,10 @@ export default async function handler(req, res) {
     const prev = await fetch((process.env.RS_BACKEND_URL || DEFAULT_URL) + "?action=products.js", { redirect: "follow" }).then(r => r.ok ? r.text() : "");
     const a = prev.indexOf("window.RS_PRODUCTS="), b = prev.indexOf(";Object.defineProperty(window");
     if (a >= 0 && b > a) { const hk = new Set(JSON.parse(prev.slice(a + 19, b)).filter(p => p && p.hk).map(p => p.id));
-      for (let i = 0; i < list.length; i++) if (!list[i].hk && list[i].kind === "preorder" && hk.has(list[i].id)) list[i] = { ...list[i], hk: true }; }
+      for (let i = 0; i < list.length; i++) if (!list[i].hk && list[i].kind === "preorder" && hk.has(list[i].id)) list[i] = { ...list[i], hk: true };
+      // MAIN photo (K, Dec 24, 2026): the server can't see which option is ticked MAIN either, so keep what RS OS sent.
+      const main = new Map(JSON.parse(prev.slice(a + 19, b)).filter(p => p && p.mimg).map(p => [p.id, p.mimg]));
+      for (let i = 0; i < list.length; i++) if (main.has(list[i].id)) list[i] = { ...list[i], mimg: main.get(list[i].id) }; }
   } catch (e) { /* no previous list: send as is */ }
   const extra = webPhotoExtra(products, list);
   list[0] = { ...list[0], _photos: extra };
