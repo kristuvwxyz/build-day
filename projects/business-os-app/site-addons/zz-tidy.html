@@ -28,4 +28,18 @@ html.rs-v-pdp body main#app .pdp-info .pyramid:before{content:"Scent notes";disp
 /* 5. space above the product photo */
 html.rs-v-pdp body main#app .pdp{padding-top:14px!important}
 @media(min-width:900px){html.rs-v-pdp body main#app .pdp{padding-top:28px!important}}
+/* 2026-12-24, part 2 (K): Royal Points, Sign In and checkout alignment */
+html.rs-v-pts body main#app .explain>div{grid-template-columns:72px 1fr!important}
+@media(min-width:900px){
+html.rs-v-pts body main#app>.wrap,html.rs-v-acct body main#app>.wrap.acct{max-width:1240px!important}
+html.rs-v-pts body main#app>.wrap>*{max-width:764px!important;margin-left:0!important}
+html.rs-v-pts body main#app .hero-ctas{justify-content:flex-start!important}
+html.rs-v-pts body main#app .hero-ctas .btn{padding:0 24px!important}
+html.rs-v-pts body main#app .bnpl-fine{text-align:left!important}
+html.rs-v-acct body main#app>.wrap.acct>*{max-width:924px!important;margin-left:0!important}
+html.rs-v-acct body main#app form.panel{max-width:640px!important}
+}
+html.rs-v-acct body main#app form.panel>.hint{margin-left:0!important}
+body .checkout .co-head,body .checkout .co-head h1{text-align:left!important}
+body .checkout .co-form .fields>.field select{appearance:none!important;-webkit-appearance:none!important;padding-right:34px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%234b2a63' stroke-width='1.6'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 13px center!important;background-size:12px 8px!important}
 </style>
