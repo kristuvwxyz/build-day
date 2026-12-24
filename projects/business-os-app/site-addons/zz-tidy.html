@@ -1,0 +1,31 @@
+<!-- 2026-12-24 (K): five small layout fixes: brand above name on the gift and pre-order cards, two cards per row in the phone rails,
+     section titles on the left, a "Scent notes" title, and space above the product photo. -->
+<style>
+/* 1. brand, name, price: same order and weights as the shop cards */
+html.rs-home body main#app .hx-gifts .gc{display:flex;flex-direction:column}
+html.rs-home body main#app .hx-gifts .gc i{order:1;margin:9px 0 2px!important}
+html.rs-home body main#app .hx-gifts .gc b{order:2;margin:0 0 2px!important;padding:0!important}
+html.rs-home body main#app .hx-gifts .gc u{order:3;font-weight:600}
+html.rs-home body main#app .hx-gifts .gc u s{font-weight:400}
+/* 2. phone rails: two cards and a peek of the third */
+@media(max-width:640px){
+html body main#app .rail:has(>.card){grid-auto-columns:44%!important;gap:12px!important}
+html body main#app .rail>.card .card-name{font-size:14px!important;line-height:1.3!important}
+html body main#app .rail>.card .card-media .badge{font-size:11px!important;line-height:1.2!important;padding:4px 7px!important;top:0!important;left:0!important}
+}
+/* 3. titles on the left */
+html.rs-home body main#app .rv-home .section-head,html.rs-home body main#app .tt-sec .section-head,
+html.rs-v-pdp body main#app .section-head{text-align:left!important;margin-left:0!important;margin-right:0!important;max-width:none!important}
+html.rs-home body main#app .tt-sec .section-head .eyebrow{display:none!important}
+html.rs-v-pdp body main#app .pdp-reviews .rv-summary,html.rs-home body main#app .rv-home .rv-summary{justify-content:flex-start!important;margin-left:0!important}
+html.rs-home body main#app .rv-home .section-head h2,html.rs-home body main#app .tt-sec .section-head h2{font:500 22px/1.2 Jost,sans-serif!important;letter-spacing:-.02em!important;color:#1d1a20!important;text-align:left!important}
+html.rs-v-pdp body main#app .section-head h2{text-align:left!important}
+html.rs-v-pdp body main#app .pdp-reviews{text-align:left!important}
+@media(min-width:900px){html.rs-home body main#app .rv-home .section-head h2,html.rs-home body main#app .tt-sec .section-head h2{font-size:34px!important}}
+html.rs-v-pdp body main#app .pdp-reviews>p,html.rs-v-pdp body main#app .pdp-reviews .section-head p,html.rs-v-pdp body main#app .pdp-reviews .rv-empty{text-align:left!important;margin-left:0!important;max-width:none!important}
+/* 4. scent notes title */
+html.rs-v-pdp body main#app .pdp-info .pyramid:before{content:"Scent notes";display:block;font:400 15px/1.3 Jost,sans-serif;color:#1d1a20;padding:16px 0 8px}
+/* 5. space above the product photo */
+html.rs-v-pdp body main#app .pdp{padding-top:14px!important}
+@media(min-width:900px){html.rs-v-pdp body main#app .pdp{padding-top:28px!important}}
+</style>
