@@ -1506,6 +1506,20 @@ b.lstat { display: inline-block; padding: 3px 10px; }
   #items .item-row .it-pick { grid-column: 1 / -1; }
   #items .item-row { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 }
+/* Dashboard review (K, Dec 24, 2026): fit more on screen, clear note pills, one-line alerts */
+.npills { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
+.npill { background: var(--amber-bg); color: var(--amber); font-weight: 700; border-radius: 999px; padding: 1px 8px; font-size: 11.5px; white-space: nowrap; }
+.npill.buyer { background: var(--surface-2); color: var(--muted); }
+.ordtable td.note-cell { min-width: 0; width: 1%; text-align: center; }
+.sj-line { padding: 6px 0; border-top: 1px solid var(--line); line-height: 1.5; }
+.hm { display: contents; } .btn.hm-btn { display: none; }
+@media (max-width: 720px) { .btn.hm-btn { display: inline-flex; } .hm { display: none; } .hm.open { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; order: 9; } .hm.open > * { flex: 1 1 140px; justify-content: center; } }
+@media (min-width: 761px) {
+  .otable.ordtable td, .otable.ordtable th, .otable.ltable td, .otable.ltable th, .otable.dir td, .otable.dir th { padding-left: 4px; padding-right: 4px; font-size: 12.5px; }
+  .ordtable td[data-k="date"] { white-space: normal; min-width: 76px; line-height: 1.15; }
+  .ordtable td.cust-td { max-width: 120px; }
+  .ordtable select.status { font-size: 12px; padding-left: 4px; }
+}
 </style>
 
 <div class="app">
@@ -1681,7 +1695,7 @@ const webMs = (d, o) => {
   const h = webClockGap(n); if (h != null) return n + h * 3600e3;
   return n - zoneOffset("Europe/London", n); };
 const webOMs = o => webMs(o && o.date, o);
-const peso = n => "₱" + NF0.format(Number(n) || 0);
+const peso = n => { const v = Math.round((Number(n) || 0) * 100) / 100; return "₱" + (Number.isInteger(v) ? NF0 : NF2).format(v); };
 const peso2 = n => (n < 0 ? "-" : "") + "₱" + NF2.format(Math.abs(Number(n) || 0));
 const dstr = t => DF_DAY.format(new Date(t));
 const today = () => dstr(Date.now());
@@ -2226,13 +2240,14 @@ function viewReviews() {
       ${active ? `<button class="btn ghost sm" type="button" data-act="rv-clear">✕ Clear filters</button>` : ""}</div>
     ${pickBar("rv", [["✓ Approve / Show", "rv-sel-show", "primary"], ["Hide", "rv-sel-hide"], ["Delete…", "rv-sel-del", "danger"]], list.map(r => r.id))}
     <div class="table-wrap"><table class="otable"><thead><tr>${can ? pickTh("rv", list.map(r => r.id)) : ""}<th>Rating</th><th>Customer</th><th>Product</th><th>Review</th><th>Source</th><th>Date</th><th>Status</th>${can ? "<th></th>" : ""}</tr></thead>
-      <tbody>${list.map(r => `<tr class="${r.status === "hidden" ? "dim" : r.status === "pending" ? "rv-pend" : ""}" ${can ? `data-act="edit-review" data-id="${r.id}"` : 'style="cursor:default"'}>${can ? pickTd("rv", r.id) : ""}
+      <tbody>${list.slice(0, S.rvShow || 50).map(r => `<tr class="${r.status === "hidden" ? "dim" : r.status === "pending" ? "rv-pend" : ""}" ${can ? `data-act="edit-review" data-id="${r.id}"` : 'style="cursor:default"'}>${can ? pickTd("rv", r.id) : ""}
         <td data-sort="${Number(r.rating) || 0}">${starsHTML(r.rating)}</td><td style="font-weight:600">${esc(r.customer || "Anonymous")}</td><td>${esc(r.product || "")}${r.orderRef ? `<div class="s"><span class="badge grey">From order ${esc(r.orderRef)}</span></div>` : ""}</td>
         <td><div class="rv-text">${r.title ? `<b>${esc(r.title)}</b> · ` : ""}${esc(r.text || "")}</div>${r.reply ? `<div class="s">↳ ${esc(r.reply)}</div>` : ""}${Array.isArray(r.pics) && r.pics.length ? `<div style="display:flex;gap:4px;margin-top:4px">${r.pics.slice(0, 3).filter(u => /^https:\/\//.test(u)).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener" onclick="event.stopPropagation()"><img src="${esc(u)}" alt="Review photo" loading="lazy" style="width:40px;height:40px;object-fit:cover;border-radius:4px;border:1px solid var(--line)"></a>`).join("")}</div>` : ""}</td>
         <td class="nowrap">${esc(r.source || "")}</td><td class="nowrap" data-sort="${esc(r.date || "")}">${r.date ? fmtDateY(r.date) : ""}</td>
         <td><span class="chip ${r.status === "hidden" ? "" : r.status === "pending" ? "warn" : "good"}">${r.status === "hidden" ? "Hidden" : r.status === "pending" ? "To approve" : "Shown"}</span></td>
         ${can ? `<td class="r nowrap">${r.status === "pending" ? `<button class="btn sm primary" type="button" data-act="rv-approve" data-id="${r.id}">✓ Approve</button> <button class="btn sm ghost" type="button" data-act="rv-reject" data-id="${r.id}">Hide</button>` : `<button class="btn sm ghost" type="button" data-act="rv-toggle" data-id="${r.id}">${r.status === "hidden" ? "Show" : "Hide"}</button>`}</td>` : ""}</tr>`).join("")}</tbody></table>
       ${list.length ? "" : `<div class="empty" style="padding:16px">${st === "pending" && !active ? "No reviews waiting for approval. 🎉" : st === "hidden" && !active ? "No hidden reviews." : all.length ? "No reviews match these filters." : "No reviews yet. Add one, or import them from a spreadsheet."}</div>`}</div>
+    ${list.length > (S.rvShow || 50) ? `<button class="btn" type="button" data-act="rv-more" style="align-self:center">Show 50 more · ${list.length - (S.rvShow || 50)} left</button>` : ""}
     <div style="font-size:12px;color:var(--muted)">Reviews written on regalspritz.com arrive here as <b>To approve</b>. Approve to show them; hidden reviews stay here for your records but are off the website. Click a review to edit or delete it. The website updates within seconds.</div>`;
 }
 function openReviewForm(id) {
@@ -2807,7 +2822,7 @@ function headActions() {
     expenses: ex("expenses") + (can ? `<button class="btn primary" type="button" data-act="new-expense">Add expense</button>` : ""),
     team: ex("team") + (S.canEdit ? `<button class="btn primary" type="button" data-act="new-member">Add team member</button>` : ""),
     logins: S.vaultKey && can ? `<button class="btn ghost" type="button" data-act="vault-lock">${svg("lock", "btn-ico")} Lock logins</button><button class="btn primary" type="button" data-act="new-login">Add login</button>` : "",
-    listings: (can ? `<button class="btn" type="button" data-act="import-listings">Import CSV</button>` : "") + (can && S.mcp ? `<button class="btn" type="button" data-act="import-committed" title="Bring in items customers already checked out in Shopify">Import reserved from Shopify</button>` : "") + ex("products") + (can ? `<button class="btn" type="button" data-act="shopee-file" title="Excel for Shopee Mass Upload: in-stock on-hand listings, photos with our logo">🛍 Shopee file</button>` : "") + (can ? `<button class="btn primary" type="button" data-act="new-product">Add listing</button>` : ""),
+    listings: `<button class="btn hm-btn" type="button" data-act="hm-toggle">More ▾</button><span class="hm">` + (can ? `<button class="btn" type="button" data-act="import-listings">Import CSV</button>` : "") + (can && S.mcp ? `<button class="btn" type="button" data-act="import-committed" title="Bring in items customers already checked out in Shopify">Import reserved from Shopify</button>` : "") + ex("products") + (can ? `<button class="btn" type="button" data-act="shopee-file" title="Excel for Shopee Mass Upload: in-stock on-hand listings, photos with our logo">🛍 Shopee file</button>` : "") + `</span>` + (can ? `<button class="btn primary" type="button" data-act="new-product">Add listing</button>` : ""),
     passwords: "", homecontent: "", account: "", depts: "", dailycash: "", fhome: "", ledger: "", bankstmt: "",
   };
   return lockBtn + (map[moduleKey()] || "");
@@ -3591,9 +3606,10 @@ function sjeffCard() {
   if (!al.length) return `<div style="font-size:12.5px;color:var(--muted);margin:6px 0 10px">S-JEFF sheet sync: last run ${esc(last)} · no alerts</div>`;
   return `<section class="panel" style="border-left:4px solid var(--bad);margin:10px 0"><div class="head"><h2>S-JEFF sheet · ${al.length} alert${al.length > 1 ? "s" : ""}</h2><span class="s">last sync ${esc(last)}</span>
     <button class="btn sm" type="button" data-act="sjeff-seen">Mark all seen</button></div>
-    ${al.slice(0, 10).map(a => `<div style="padding:8px 0;border-top:1px solid var(--line)"><b>${a.type === "removed" ? "⚠️ Removed by S-JEFF" : "🚫 Couldn't place"}</b> · <span class="s">${esc(relTime(a.at))}</span><div>${esc(a.text || "")}</div>
-      ${(a.orders || []).length ? `<div class="s">Our orders on that row: ${a.orders.map(r => `<button type="button" class="linkish" data-act="sjeff-open" data-ref="${esc(r)}">${esc(r)}</button>`).join(", ")}</div>` : ""}
-      ${(a.items || []).length ? `<ul style="margin:4px 0 0 18px">${a.items.map(i => `<li><button type="button" class="linkish" data-act="sjeff-open" data-ref="${esc(i.ref)}" style="font-weight:700">${esc(i.ref)}</button> ${esc(i.cust || "")} · ${esc(i.item)} ×${i.qty} <span class="s">(${esc(i.why)})</span></li>`).join("")}</ul>` : ""}</div>`).join("")}</section>`;
+    ${al.slice(0, 10).map(a => { const why = w => String(w || "").replace(/ \((\w+)\)/, "").replace("order is already past To Confirm", "already past To Confirm");
+      const link = r => `<button type="button" class="linkish" data-act="sjeff-open" data-ref="${esc(r)}">${esc(r)}</button>`;
+      const body = (a.items || []).length ? a.items.map(i => `${link(i.ref)} ${esc(i.item)} ×${i.qty} <span class="s">${esc(why(i.why))}</span>`).join(" · ") : `${esc(a.text || "")} ${(a.orders || []).map(link).join(", ")}`;
+      return `<div class="sj-line" title="${esc(a.text || "")}"><b>${a.type === "removed" ? "⚠️ Removed" : "🚫 Not placed"}</b> ${body} <span class="s">· ${esc(relTime(a.at))}</span></div>`; }).join("")}</section>`;
 }
 // Christmas party card + date vote (K, Dec 17, 2026): everyone sees it on Home. RS staff vote here with their own login,
 // once each (webmeta/_pv_<memberId>, locked after Submit). The CEO adds Llamas Accounting votes (_pv_x…) and can reset any vote.
@@ -4722,7 +4738,8 @@ function viewDashboard() {
   const gross = live.reduce((a, o) => a + profit(o), 0);
   const exp = realExpenses().filter(e => inPeriod(e.date)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
   const net = gross - exp;
-  const low = S.products.filter(p => stockState(p).cls !== "good");
+  const low = S.products.filter(p => !["hidden", "draft", "inactive"].includes(p.status) && stockState(p).cls !== "good");
+  const lowShow = S.ceoLow ? low.slice(0, 200) : low.slice(0, 10);
   const expiring = S.products.filter(p => expiryState(p));
   const toShip = S.orders.filter(o => !isVoid(o) && OPEN_FUL.has(o.fulfillment));
 
@@ -4746,7 +4763,8 @@ function viewDashboard() {
     <section class="panel"><h2>Needs attention</h2>
       <div class="list">
         ${toShip.slice(0, 4).map(o => `<div class="li" data-open="${o.id}" style="cursor:pointer"><div class="main"><div class="t">#${esc(o.num)} · ${esc(o.customer || "Customer")}${exChip(o)}</div><div class="s">${esc(plat(o.platform))} · ${relTime(o.createdAt)}</div></div>${badge(ful(o.fulfillment))}</div>`).join("")}
-        ${low.map(p => `<div class="li"><div class="main"><div class="t">${esc(p.name)}${exChip(p)}</div><div class="s num">${Number(p.stock) || 0} left · reorder at ${Number(p.reorder) || 0}</div></div><span class="chip ${stockState(p).cls}">${stockState(p).label}</span></div>`).join("")}
+        ${lowShow.map(p => `<div class="li"><div class="main"><div class="t">${esc(p.name)}${exChip(p)}</div><div class="s num">${Number(p.stock) || 0} left · reorder at ${Number(p.reorder) || 0}</div></div><span class="chip ${stockState(p).cls}">${stockState(p).label}</span></div>`).join("")}
+        ${low.length > 10 ? `<button class="btn ghost sm" type="button" data-act="ceo-low">${S.ceoLow ? "Show less" : `See all ${low.length} low or sold out`}</button>` : ""}
         ${expiring.map(p => { const e = expiryState(p); return `<div class="li"><div class="main"><div class="t">${esc(p.name)}${exChip(p)}</div><div class="s">Batch ${esc(p.batch || "n/a")} · best before ${fmtDate(p.expiry)}</div></div><span class="chip ${e.cls}">${e.label}</span></div>`; }).join("")}
         ${!toShip.length && !low.length && !expiring.length ? `<div class="empty">All clear. No orders waiting, nothing low on stock, nothing expiring soon.</div>` : ""}
       </div>
@@ -5222,10 +5240,11 @@ function orderCell(k, o, table) {
     case "courier": return `<td>${canShip() ? `<select class="status ${COURIER_ST[courierOf(o)] || "st-grey"}" data-oset="courier" data-id="${o.id}" aria-label="Courier">${COURIERS.map(c => `<option value="${c}" ${courierOf(o) === c ? "selected" : ""}>${COURIER_LABEL[c]}</option>`).join("")}</select>` : esc(COURIER_LABEL[courierOf(o)])}</td>`;
     case "tracking": return `<td class="nowrap num" style="font-size:12.5px">${o.tracking ? `${esc(o.tracking)}${o.shopShippedAt ? ` <span title="Sent to Shopify" style="color:var(--good)">✓</span>` : ""}` : `<span style="color:var(--muted)">–</span>`}</td>`;
     case "waybill": return `<td class="wb-cell">${o.tracking ? `<div class="num" style="font-size:12.5px;font-weight:600">${esc(o.tracking)}${o.shopShippedAt ? ` <span style="color:var(--good)" title="Sent to Shopify">✓</span>` : o.shopShipErr ? ` <span style="color:var(--bad)" title="${esc(o.shopShipErr)}">!</span>` : ""}</div>` : ""}${canShip() ? `<div class="wb-row"><input class="wb-in" data-wb="${o.id}" autocomplete="off" placeholder="${o.tracking ? "Re-scan" : "Scan / type + Enter"}" aria-label="Waybill for ${esc(onum(o))}"><label class="btn sm" for="wbc-${o.id}" style="cursor:pointer" title="Scan with camera">📷</label><input id="wbc-${o.id}" data-wbcam="${o.id}" type="file" accept="image/*" capture="environment" hidden></div>` : ""}</td>`;
-    case "note": { const extra = `${oldTagsNote(o)}${o.siteNote ? `<div class="note-t note-cust">Customer: ${esc(o.siteNote)}</div>` : ""}${(o.comments || []).length ? noteIcons({ ...o, note: "" }) : ""}`;
+    case "note": {
       const tip = [o.note || "", o.siteNote ? "Customer: " + o.siteNote : "", ...(o.comments || []).map(c => "Comment: " + c.text)].filter(Boolean).join("\n\n"), tipA = tip ? ` data-notetip="${esc(tip)}" data-noteof="${esc(onum(o))}"` : "";
-      const main = o.note ? `<div class="note-t note-hl">${esc(o.note)}</div>` : "";
-      return canAll() && !o.archived ? `<td class="note-cell" data-noteedit="${o.id}"${tipA}${tip ? "" : ` title="Click to add a note"`}>${main || `<span class="tag-add">+ Note</span>`}${extra}</td>` : `<td class="note-cell"${tipA}>${main || (extra ? "" : `<span style="color:var(--muted)">–</span>`)}${extra}</td>`; }
+      const main = o.note ? `<span class="npill">📝 Note</span>` : "", buyer = o.siteNote ? `<span class="npill buyer">💬 Buyer</span>` : "";
+      const more = `${oldTagsNote(o)}${(o.comments || []).length ? noteIcons({ ...o, note: "" }) : ""}`, pills = main || buyer ? `<div class="npills">${main}${buyer}</div>` : "";
+      return canAll() && !o.archived ? `<td class="note-cell" data-noteedit="${o.id}"${tipA}${tip ? "" : ` title="Click to add a note"`}>${pills}${pills || more ? "" : `<span class="tag-add">+ Note</span>`}${more}</td>` : `<td class="note-cell"${tipA}>${pills}${pills || more ? more : `<span style="color:var(--muted)">–</span>`}</td>`; }
     case "activity": { const l = o.log || [], last = l[l.length - 1]; return `<td>${last ? `<button type="button" class="hist-btn" data-hist="${o.id}" title="${esc((last.by || "") + " " + (last.msg || ""))} · click for full history"><span class="hist-t"><b>${esc(String(last.by || "").split(",")[0])}</b> ${esc(last.msg || "")}</span><small>${esc(relTime(last.at))}${l.length > 1 ? ` · ${l.length}` : ""}</small></button>` : `<span style="color:var(--muted)">–</span>`}</td>`; }
     case "tags": return canAll() && !o.archived ? `<td class="tag-cell" data-tagedit="${o.id}" title="Click to edit tags">${tagCell(o.tags)}${(o.tags || []).length ? "" : `<span class="tag-add">+ Tag</span>`}</td>` : `<td>${tagCell(o.tags)}</td>`;
     case "phone": return `<td class="nowrap" style="user-select:all">${esc(o.phone || (o.ship || {}).phone || "")}</td>`;
@@ -11355,6 +11374,9 @@ document.addEventListener("click", guard(async ev => {
     case "ann-test": { if (!S.site || !S.site.email) { toast("Emails send from the RS App."); return; } b.disabled = true; await annPrepare(); const r = await S.site.email({ kind: "test", to: S.me.email, subject: "[Test] " + ANN_SUBJECT, html: annHTML(firstName() || "there"), text: annText(firstName() || "there") }).catch(e => ({ ok: false, error: e && e.message })); toast(r && r.ok ? `Test sent to ${S.me.email}.` : `Test not sent: ${(r && r.error) || "no answer"}`); b.disabled = false; return; }
     case "ann-start": { await annPrepare(); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = `Tap again to email ${annList().length} buyers`; return; } const d = annDoc() || {}; await save("webmeta", "_announce", { ...clean(d), status: "sending", sent: d.sent || [], startedAt: d.startedAt || Date.now(), by: actor(), at: Date.now() }); toast("Started. Emails go out in batches while your RS App is open."); render(); setTimeout(announceRun, 1500); return; }
     case "ann-brevo-list": return brevoList();
+    case "hm-toggle": b.nextElementSibling?.classList.toggle("open"); return;
+    case "ceo-low": S.ceoLow = !S.ceoLow; render(); return;
+    case "rv-more": S.rvShow = (S.rvShow || 50) + 50; render(); return;
     case "shopee-file": return shopeeFile();
     case "ann-brevo-html": return brevoHTML();
     case "ann-pause": { const d = annDoc(); if (d) await save("webmeta", "_announce", { ...clean(d), status: "paused", at: Date.now() }); toast("Paused. Tap Start sending to continue."); render(); return; }
