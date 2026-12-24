@@ -92,6 +92,14 @@ function readArray(body, start) {
 // Google Merchant Center feed: https://os.regalspritz.com/api/products?feed=google (fetched daily by Google).
 // Only on-hand Sealed and Tester pieces that are not sold out (owner's choice, Dec 12 2026).
 const FEED_CONDS = new Set(["Sealed", "Tester"]);
+// Google allows 50 characters in an id: longer ones become the first 40 + "-" + a fixed code made from the full id (same every day).
+function feedId(id) {
+  const s = String(id);
+  if (s.length <= 50) return s;
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return s.slice(0, 40).replace(/-+$/, "") + "-" + (h >>> 0).toString(36);
+}
 function googleFeed(list) {
   const x = v => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const peso = n => Number(n).toFixed(2) + " PHP";
@@ -103,7 +111,7 @@ function googleFeed(list) {
       const was = Number(p.was) > Number(p.price) ? Number(p.was) : 0;
       const gender = p.cat === "her" ? "female" : p.cat === "him" ? "male" : p.cat === "beauty" ? "" : "unisex";
       return "<item>" +
-        `<g:id>${x(p.id)}</g:id><title>${x(title)}</title><description>${x(desc.slice(0, 4900))}</description>` +
+        `<g:id>${x(feedId(p.id))}</g:id><title>${x(title)}</title><description>${x(desc.slice(0, 4900))}</description>` +
         `<link>https://www.regalspritz.com/p/${encodeURIComponent(p.id)}</link>` +
         `<g:image_link>${x(p.imgs[0])}</g:image_link>` + p.imgs.slice(1, 10).map(u => `<g:additional_image_link>${x(u)}</g:additional_image_link>`).join("") +
         `<g:availability>in_stock</g:availability>` +
