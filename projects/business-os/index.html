@@ -8267,6 +8267,11 @@ function lGroupHead(g, ncols, st) {
     <td colspan="${ncols + 1}" class="lprod"><div class="lp-brand">${esc(m.brand || "")}</div><div class="lp-name" style="font-size:16px">${esc(scentBase(m.name))}</div>
       <span class="lgrp-n">${all.length} options · ${live} on the website${all.length > g.length ? ` · ${g.length} shown by the filter` : ""}</span></td></tr>`;
 }
+// Rack types (K, Dec 24): stock is shelved as Fragrance / Cosmetics / Others
+const RACKS = [["all", "All items"], ["fragrance", "Fragrance"], ["cosmetics", "Cosmetics"], ["other", "Others"]];
+const rackOf = p => { const t = [p.brand, p.name, p.ptype].join(" ");
+  if (p.category === "secondreign" || /\b(dji|tamron|gopro|osmo|drone|camera|lens|bag|tote|satchel|crossbody|wallet|backpack|headphones?|airpods|dyson)\b/i.test(t)) return "other";
+  return p.category === "beauty" || /\b(body lotion|body cream|body milk|hand cream|shower (gel|oil|cream)|bath (gel|oil)|body wash|shampoo|hair conditioner|deodorant|body oil|serum|sunscreen|moisturi[sz]er|cleanser|toner)\b/i.test(t) ? "cosmetics" : "fragrance"; };
 function viewListings() {
   const q = (S.liq || "").trim().toLowerCase(), qWords = q.split(/\s+/).filter(Boolean), f = S.lfilter && S.lfilter !== "pending" ? S.lfilter : "all", ls = S.ls || (S.ls = { sort: "edited", dir: "desc" });
   const all = S.products, lb = S.lbrand || "", lc = S.lcat || "", lbd = S.lbadge || "", lst = S.lstat || "";
@@ -8274,9 +8279,12 @@ function viewListings() {
   // No Active / Inactive status (K, Oct 14, 2026): old listings sit in the Archive (status "hidden"), out of the normal views; search still finds them.
   const arch = p => p.status === "hidden", cur = all.filter(p => !arch(p));
   const counts = { onhand: cur.filter(p => p.kind !== "preorder").length, preorder: cur.filter(p => p.kind === "preorder").length, all: cur.length, active: all.filter(p => (p.status || "active") === "active").length, draft: all.filter(p => p.status === "draft").length, hidden: all.filter(p => p.status === "hidden").length, out: cur.filter(isOut).length, pending: all.filter(p => p.webSync === "pending").length };
-  const fs = LSORTS[ls.sort] || LSORTS.edited, dir = ls.dir === "asc" ? 1 : -1;
+  const rk = S.lrack || "all", az = rk !== "all" && ls.sort === "edited";   // a rack tab lists A to Z by brand, then name
+  const fs = az ? p => [p.brand, p.name].join(" ").trim() : LSORTS[ls.sort] || LSORTS.edited, dir = az || ls.dir === "asc" ? 1 : -1;
+  const inF = p => (f === "all" || (f === "onhand" ? p.kind !== "preorder" : f === "preorder" ? p.kind === "preorder" : f === "out" ? isOut(p) : f === "pending" ? p.webSync === "pending" : (p.status || "active") === f)) && (f === "hidden" || !arch(p));
+  const rackN = { all: 0, fragrance: 0, cosmetics: 0, other: 0 }; for (const p of all) if (inF(p)) { rackN.all++; rackN[rackOf(p)]++; }
   const rows = all.filter(p => (f === "all" || (f === "onhand" ? p.kind !== "preorder" : f === "preorder" ? p.kind === "preorder" : f === "out" ? isOut(p) : f === "pending" ? p.webSync === "pending" : (p.status || "active") === f))
-    && (f === "hidden" || q || !arch(p)) && (!lb || (p.brand || "") === lb) && (!lc || (p.category || "unisex") === lc) && (!lbd || (lbd === "_none" ? !badgesOf(p).length : lbd === "_any" ? badgesOf(p).length : badgesOf(p).includes(lbd)))
+    && (f === "hidden" || q || !arch(p)) && (rk === "all" || rackOf(p) === rk) && (!lb || (p.brand || "") === lb) && (!lc || (p.category || "unisex") === lc) && (!lbd || (lbd === "_none" ? !badgesOf(p).length : lbd === "_any" ? badgesOf(p).length : badgesOf(p).includes(lbd)))
     && (!q || qWords.every(w => [p.brand, p.name, p.sku, p.barcode, p.category, p.size, p.ptype, p.webId, p.eta, p.kind === "preorder" ? "pre-order preorder" : "on hand"].join(" ").toLowerCase().includes(w))))
     .sort((a, b) => { const x = fs(a), y = fs(b); return (typeof x === "string" ? x.localeCompare(y, "en", { numeric: true }) : x - y) * dir; });
   // One scent = one listing: options of the same scent are shown together under one heading (paged by scent).
@@ -8292,6 +8300,7 @@ function viewListings() {
   const etaOpts = p => { const opts2 = [...new Set([...MONTHS, p.eta].filter(Boolean))]; return `<option value="">–</option>${opts2.map(m => `<option ${p.eta === m ? "selected" : ""}>${esc(m)}</option>`).join("")}`; };
   return `${webPushErr && counts.pending ? `<div class="notice" style="background:var(--info-bg);color:var(--info)"><span><strong>Website:</strong> ${counts.pending} change${counts.pending === 1 ? "" : "s"} couldn’t reach <a href="${SITE}" target="_blank" rel="noopener">your website</a> yet (${esc(webPushErr)}). RS OS keeps trying on its own.</span></div>` : ""}
     <div class="bigsearch">${svg("search")}<input id="liq" type="search" placeholder="Search name, brand, SKU, barcode or ETA" value="${esc(S.liq || "")}" aria-label="Search listings" autocomplete="off"><button type="button" class="btn sm" data-act="liq-scan" title="Find a listing by scanning its barcode" aria-label="Scan barcode to search" style="flex:none">📷 Scan</button><input id="liq-cam" type="file" accept="image/*" capture="environment" hidden><input id="l-bc-cam" type="file" accept="image/*" capture="environment" hidden></div>
+    <div class="toolbar"><div class="seg" role="group" aria-label="Type">${RACKS.map(([k, l]) => `<button type="button" data-lrack="${k}" aria-pressed="${rk === k}">${l} <span style="opacity:.6">${rackN[k]}</span></button>`).join("")}</div></div>
     <div class="toolbar"><div class="seg" role="group" aria-label="Filter">${[["all", "All"], ["onhand", "On hand"], ["preorder", "Pre-order"], ["out", "Sold out"], ["hidden", "Archive"], ...(counts.draft ? [["draft", "Draft"]] : [])].map(([k, l]) => `<button type="button" data-lfilter="${k}" aria-pressed="${f === k}">${l} <span style="opacity:.6">${counts[k]}</span></button>`).join("")}</div>
       <details class="o-filt" ${innerWidth > 640 || f !== "all" || lb || lc || lbd ? "open" : ""}><summary>⇅ Sort &amp; filter${lb || lc || lbd ? " · on" : ""}</summary><div class="o-filt-in">
       <select id="l-sort" aria-label="Sort listings">${[["edited:desc", "Sort: Recently edited"], ["name:asc", "A → Z"], ["name:desc", "Z → A"], ["price:asc", "Price: low to high"], ["price:desc", "Price: high to low"], ["cost:asc", "Cost: low to high"], ["cost:desc", "Cost: high to low"], ["stock:desc", "In stock: most first"], ["stock:asc", "In stock: least first"], ["committed:desc", "Committed: most first"], ["size:asc", "Size"]].map(([v, l]) => `<option value="${v}" ${v === ls.sort + ":" + ls.dir ? "selected" : ""}>${l}</option>`).join("")}</select>
@@ -10881,8 +10890,10 @@ document.addEventListener("click", guard(async ev => {
   const wo = ev.target.closest("[data-webo]"); if (wo) { openWebOrder(wo.dataset.webo); return; }
   const smo = ev.target.closest("[data-scanmode]");
   if (smo) { S.scanMode = smo.dataset.scanmode; render(); setTimeout(() => { const s = $("#scan"); if (s) s.focus(); }, 0); return; }
+  const lr = ev.target.closest("[data-lrack]");
+  if (lr) { S.lrack = lr.dataset.lrack; S.lpage = 0; render(); return; }
   const lf = ev.target.closest("[data-lfilter]");
-  if (lf) { S.lfilter = lf.dataset.lfilter; render(); return; }
+  if (lf) { S.lfilter = lf.dataset.lfilter; S.lpage = 0; render(); return; }
   const prp = ev.target.closest("[data-prp]");
   if (prp) { S.prPerson = prp.dataset.prp; render(); return; }
   const sc = ev.target.closest("[data-scent]");
@@ -11210,7 +11221,7 @@ document.addEventListener("click", guard(async ev => {
     case "lb-clear-del": render(); return;
     case "lb-del": { const ids = [...S.lsel]; for (const id of ids) await remove("products", id); S.lsel.clear(); toast(`Deleted ${ids.length} listing${ids.length === 1 ? "" : "s"}.`); render(); return; }
     case "cal-more": { const d = b.dataset.date, o = S.calOpen || (S.calOpen = new Set()); o.has(d) ? o.delete(d) : o.add(d); render(); return; }
-    case "l-clear": S.lfilter = "all"; S.liq = ""; S.lbrand = ""; S.lcat = ""; S.lbadge = ""; S.lstat = ""; S.lpage = 0; render(); return;
+    case "l-clear": S.lrack = "all"; S.lfilter = "all"; S.liq = ""; S.lbrand = ""; S.lcat = ""; S.lbadge = ""; S.lstat = ""; S.lpage = 0; render(); return;
     case "web-refresh": webLoad(); return;
     case "web-paid": return webUpdate(b.dataset.ref, { paid: b.dataset.paid === "1" }, b);
     case "pc-yes": { const o = pcRows().find(x => x.ref === b.dataset.id); if (!o) return;
