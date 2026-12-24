@@ -6595,34 +6595,34 @@ const rrPage = (title, sub, inner) => `<!doctype html><html><head><meta charset=
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet"></head>
 <body style="margin:0;padding:0;background:${RR.bg};font-family:${RR_SANS};color:${RR.ink}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${RR.bg}"><tr><td align="center" style="padding:28px 10px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:430px;background:#ffffff;border:1px solid ${RR.line};font-family:${RR_SANS};font-weight:300">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:430px;background:#ffffff;border:1px solid ${RR.line};border-top:4px solid ${RR.brand};font-family:${RR_SANS};font-weight:300">
 <tr><td align="center" style="padding:38px 24px 24px;text-align:center">
-  <div style="font-family:${RR_SERIF};font-size:24px;font-weight:500;letter-spacing:7px;color:${RR.ink}">REGAL SPRITZ</div>
+  <div style="font-family:${RR_SERIF};font-size:24px;font-weight:500;letter-spacing:7px;color:${RR.brand}">REGAL SPRITZ</div>
   <div style="margin-top:12px">${rrCaps(sub, RR.gold)}</div>
 </td></tr>
 ${inner}
 <tr><td align="center" style="padding:24px 32px 34px;text-align:center">
   <div style="font-family:${RR_SERIF};font-style:italic;font-size:18px;color:${RR.ink}">Thank you for your order.</div>
-  <div style="font-size:12px;color:${RR.muted};line-height:1.8;margin-top:8px">Questions? Simply reply to this email.<br><a href="https://regalspritz.com" target="_blank" rel="noopener" style="color:${RR.ink};text-decoration:none;letter-spacing:2px">REGALSPRITZ.COM</a></div>
+  <div style="font-size:12px;color:${RR.muted};line-height:1.8;margin-top:8px">Questions? Simply reply to this email.<br><a href="https://regalspritz.com" target="_blank" rel="noopener" style="color:${RR.brand};text-decoration:none;letter-spacing:2px">REGALSPRITZ.COM</a></div>
 </td></tr>
 </table></td></tr></table></body></html>`;
 const rrItems = items => `<tr><td style="padding:14px 32px 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-  <tr><td width="32" style="padding-bottom:6px">${rrCaps("Qty")}</td><td style="padding-bottom:6px">${rrCaps("Item")}</td><td align="right" style="padding-bottom:6px">${rrCaps("Amount")}</td></tr>
+  <tr><td width="32" style="padding-bottom:6px">${rrCaps("Qty", RR.brand)}</td><td style="padding-bottom:6px">${rrCaps("Item", RR.brand)}</td><td align="right" style="padding-bottom:6px">${rrCaps("Amount", RR.brand)}</td></tr>
   ${(items || []).map(i => `<tr><td width="32" style="padding:9px 0;font-size:13px;vertical-align:top">${esc(i.qty)}</td><td style="padding:9px 12px 9px 0;font-size:13px;line-height:1.5;vertical-align:top">${esc(i.name)}${Number(i.qty) > 1 ? `<div style="font-size:11px;color:${RR.muted}">${esc(peso2(i.price))} each</div>` : ""}</td><td align="right" style="padding:9px 0;font-size:13px;white-space:nowrap;vertical-align:top">${esc(peso2((Number(i.qty) || 0) * (Number(i.price) || 0)))}</td></tr>`).join("")}
 </table></td></tr>`;
 const rrMeta = (l, v, col) => `<tr><td style="padding:3px 0">${rrCaps(l)}</td><td align="right" style="padding:3px 0;font-size:13px;font-weight:400;color:${col || RR.ink}">${v}</td></tr>`;
 const rrSum = (l, v) => `<tr><td style="padding:3px 0;font-size:13px;color:${RR.muted}">${l}</td><td align="right" style="padding:3px 0;font-size:13px;white-space:nowrap">${v}</td></tr>`;
 const rrBlock = rows => `<tr><td style="padding:14px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></td></tr>`;
-const rrTotal = (label, amount) => `<tr><td style="padding:0 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ${RR.ink};border-bottom:1px solid ${RR.ink}"><tr>
-  <td style="padding:15px 0">${rrCaps(label, RR.ink, 11)}</td><td align="right" style="padding:15px 0;font-family:${RR_SANS};font-size:20px;font-weight:500;letter-spacing:.5px;white-space:nowrap">${amount}</td></tr></table></td></tr>`;
+const rrTotal = (label, amount) => `<tr><td style="padding:0 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ${RR.brand};border-bottom:1px solid ${RR.brand}"><tr>
+  <td style="padding:15px 0">${rrCaps(label, RR.brand, 11)}</td><td align="right" style="padding:15px 0;color:${RR.brand};font-family:${RR_SANS};font-size:20px;font-weight:500;letter-spacing:.5px;white-space:nowrap">${amount}</td></tr></table></td></tr>`;
 const rrButton = (link, label, note) => `<tr><td align="center" style="padding:24px 32px 4px;text-align:center">
-  <a href="${esc(link)}" target="_blank" rel="noopener" style="display:block;background:${RR.ink};color:#ffffff;text-decoration:none;font-weight:400;font-size:11px;letter-spacing:3px;text-transform:uppercase;padding:15px 10px">${label}</a>
+  <a href="${esc(link)}" target="_blank" rel="noopener" style="display:block;background:${RR.brand};color:#ffffff;text-decoration:none;font-weight:400;font-size:11px;letter-spacing:3px;text-transform:uppercase;padding:15px 10px">${label}</a>
   <div style="font-size:11px;line-height:1.7;color:${RR.muted};margin-top:10px">${note}<br><a href="${esc(link)}" target="_blank" rel="noopener" style="color:${RR.muted};word-break:break-all">${esc(link)}</a></div>
 </td></tr>`;
 function rrManualHTML(o, forEmail) {
   const c = RR, e = esc, ms = payMethods(), src = m => forEmail ? m.url || "" : m.url || m.img || "";
   return `<tr><td align="center" style="padding:24px 32px 4px;text-align:center">
-  ${rrCaps("E-wallet or bank transfer", c.ink, 11)}
+  ${rrCaps("E-wallet or bank transfer", c.brand, 11)}
   <div style="font-size:12px;line-height:1.6;color:${c.muted};margin-top:8px">Scan a code or send to one of our accounts.</div>
   ${ms.map(m => `<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:20px auto 0"><tr><td align="center" style="text-align:center">
     ${src(m) ? `<img src="${e(src(m))}" alt="${e(m.title + " " + m.num)}" width="210" style="display:block;margin:0 auto;width:210px;max-width:100%;height:auto;border:1px solid ${c.line}">` : `${rrCaps(e(m.title), c.gold)}<div style="font-size:12px;color:${c.muted};margin-top:4px">${e(m.name)}</div>`}
