@@ -7094,7 +7094,7 @@ async function cleanCut(blob) {
     const cd = cg.getImageData(0, 0, w, h).data; for (let j = 0; j < N; j++) A[j] = cd[j * 4 + 3] < 24 ? 0 : cd[j * 4 + 3]; modelOk = true;
   } catch (e) { console.warn("cutout model", e); }
   // plain white photo? flood the pure white in from the edges
-  const wh = j => d[j * 4] >= 247 && d[j * 4 + 1] >= 247 && d[j * 4 + 2] >= 247;
+  const wh = j => d[j * 4] >= 251 && d[j * 4 + 1] >= 251 && d[j * 4 + 2] >= 251;   // strict, so the flood can't eat into white boxes (Dec 24, 2026)
   let edge = 0, white = 0; for (let x = 0; x < w; x += 3) for (const y of [0, h - 1]) { edge++; if (wh(y * w + x)) white++; } for (let y = 0; y < h; y += 3) for (const x of [0, w - 1]) { edge++; if (wh(y * w + x)) white++; }
   if (white / edge >= .9) {
     const bg = new Uint8Array(N), st = []; const push = j => { if (!bg[j] && wh(j)) { bg[j] = 1; st.push(j); } };
@@ -7106,7 +7106,7 @@ async function cleanCut(blob) {
     // the white flood also grabs the faint mirror reflection under bottles: trust the model when it already has (almost) all of it,
     // otherwise add only what the model missed above its own bottom edge (a dropped box), never the reflection below
     let aU = 0, mY = -1; for (let j = 0; j < N; j++) { if (A[j] >= 128 || !bg[j]) aU++; if (A[j] >= 128) mY = (j - j % w) / w; }
-    const useU = !modelOk || (!panel && aA < aU * .9), yMax = modelOk && aA > aU * .3 ? mY + 2 : h;
+    const useU = !modelOk || (!panel && aA < aU * .97), yMax = modelOk && aA > aU * .3 ? mY + 2 : h;
     if (useU) for (let j = 0; j < N; j++) if (!bg[j] && (j - j % w) / w <= yMax) A[j] = 255;
   } else if (!modelOk) throw new Error("couldn't cut out the photo");
   // keep the product, drop stray specks / lines (parts under 0.8% of the biggest part)
