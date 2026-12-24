@@ -6606,10 +6606,39 @@ ${inner}
   <div style="font-size:12px;color:${RR.muted};line-height:1.8;margin-top:8px">Questions? Simply reply to this email.<br><a href="https://regalspritz.com" target="_blank" rel="noopener" style="color:${RR.brand};text-decoration:none;letter-spacing:2px">REGALSPRITZ.COM</a></div>
 </td></tr>
 </table></td></tr></table></body></html>`;
-const rrItems = items => `<tr><td style="padding:14px 32px 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-  <tr><td width="32" style="padding-bottom:6px">${rrCaps("Qty", RR.brand)}</td><td style="padding-bottom:6px">${rrCaps("Item", RR.brand)}</td><td align="right" style="padding-bottom:6px">${rrCaps("Amount", RR.brand)}</td></tr>
-  ${(items || []).map(i => `<tr><td width="32" style="padding:9px 0;font-size:13px;vertical-align:top">${esc(i.qty)}</td><td style="padding:9px 12px 9px 0;font-size:13px;line-height:1.5;vertical-align:top">${esc(i.name)}${Number(i.qty) > 1 ? `<div style="font-size:11px;color:${RR.muted}">${esc(peso2(i.price))} each</div>` : ""}</td><td align="right" style="padding:9px 0;font-size:13px;white-space:nowrap;vertical-align:top">${esc(peso2((Number(i.qty) || 0) * (Number(i.price) || 0)))}</td></tr>`).join("")}
+// Receipt item lines (K, Dec 24, 2026): clean title, small "Pre-order · 100ml · Tester · ETA" line underneath, bottle photo beside it.
+const RR_KEEP = /^(EDP|EDT|EDC|YSL|CK|DG|JPG|MFK|PDM|BM|XDP|II|III|IV|SPF\d*)$/i, RR_SMALL = /^(de|di|du|des|of|the|and|for|sur|la|le|au|al|in)$/i;
+const rrCase = t => t && t === t.toUpperCase() ? t.toLowerCase().split(" ").map((w, i) => RR_KEEP.test(w.replace(/[^a-z0-9]/g, "")) ? w.toUpperCase() : i && RR_SMALL.test(w) ? w : w.replace(/(^|[(\-.+&\/]|\b[ld]')([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase()).replace(/^([ld])'([a-z])/i, (m, a, b) => a.toUpperCase() + "'" + b.toUpperCase())).join(" ") : t;
+function rrParts(name) {
+  let t = String(name || "").trim(); const pre = /\(\s*pre-?order\s*\)/i.test(t); t = t.replace(/\(\s*pre-?order\s*\)/ig, "").trim();
+  const cut = t.split("|"); let title = cut[0].trim(); const det = [];
+  let rest = cut.slice(1).join("|");
+  if (/\(\s*no box\s*\)/i.test(rest + title)) { det.noBox = true; rest = rest.replace(/\(\s*no box\s*\)/ig, ""); title = title.replace(/\(\s*no box\s*\)/ig, "").trim(); }
+  const m = !rest && title.match(/^(.*\S)\s+(\d+(?:\.\d+)?\s?ml)$/i); if (m) { title = m[1]; det.push(m[2]); }
+  for (const x of rest.split(/\s+-\s+/).map(x => x.trim()).filter(Boolean)) if (!/^(mandaluyong|batangas)$/i.test(x)) det.push(/^\d+(\.\d+)?\s?ml$/i.test(x) ? x.toLowerCase() : rrCase(x));
+  if (det.noBox && !det.some(x => /no box/i.test(x))) det.push("No box");
+  return { title: rrCase(title), det: det.map(x => /^\d+(\.\d+)?\s?ml$/i.test(x) ? x.toLowerCase() : x), pre };
+}
+function rrProduct(i) {
+  const list = S.products || []; let p = i.productId && list.find(x => x.id === i.productId);
+  if (!p) { const k = squash(rrParts(i.name).title); p = k.length > 6 && list.find(x => squash((x.brand || "") + x.name) === k && (x.imgs || [])[0]); }
+  return p || null;
+}
+function rrEta(p, o) {
+  if (!o || !p || !p.eta || ["fulfilled", "delivered", "cancelled", "arrived", "sorted", "arrived_hold", "to_bill"].includes(o.fulfillment)) return "";
+  const n = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(String(p.eta).slice(0, 3).toLowerCase());
+  return n >= 0 && (n - Number(today().slice(5, 7)) + 13) % 12 <= 6 ? "ETA " + p.eta : "";
+}
+const rrItems = (items, o) => {
+  const rows = (items || []).map(i => { const n = rrParts(i.name), p = rrProduct(i), u = p && (p.imgs || [])[0]; return { i, n, p, img: /^https:\/\//.test(u || "") ? u : "" }; });
+  const pics = rows.some(r => r.img);
+  return `<tr><td style="padding:14px 32px 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+  <tr><td width="28" style="padding-bottom:6px">${rrCaps("Qty", RR.brand)}</td><td ${pics ? 'colspan="2" ' : ""}style="padding-bottom:6px">${rrCaps("Item", RR.brand)}</td><td align="right" style="padding-bottom:6px">${rrCaps("Amount", RR.brand)}</td></tr>
+  ${rows.map(({ i, n, p, img }) => { const sub = [n.pre ? "Pre-order" : "", ...n.det, n.pre ? rrEta(p, o) : ""].filter(Boolean).join(" · "); return `<tr><td width="28" style="padding:9px 0;font-size:13px;vertical-align:top">${esc(i.qty)}</td>${pics ? `<td width="56" style="padding:9px 0;vertical-align:top">${img ? `<img src="${esc(img)}" alt="" width="46" height="46" style="display:block;width:46px;height:46px;object-fit:cover;border:1px solid ${RR.line}">` : ""}</td>` : ""}<td style="padding:9px 10px 9px 0;font-size:13px;line-height:1.45;vertical-align:top">${esc(n.title)}${sub ? `<div style="font-size:11px;color:${RR.muted};margin-top:2px">${esc(sub)}</div>` : ""}${Number(i.qty) > 1 ? `<div style="font-size:11px;color:${RR.muted}">${esc(peso2(i.price))} each</div>` : ""}</td><td align="right" style="padding:9px 0;font-size:13px;white-space:nowrap;vertical-align:top">${esc(peso2((Number(i.qty) || 0) * (Number(i.price) || 0)))}</td></tr>`; }).join("")}
 </table></td></tr>`;
+};
+// When to pay: 2 days, same as the balance bill; website Manual Processing orders have 24 hours.
+const rrPayBy = o => !rrPayable(o) || !(rrDue(o) > 0) || (o.payment === "partial" && o._bill == null) ? "" : o.web && isManualWeb(o) ? "Kindly pay within 24 hours of receiving this receipt." : "Kindly pay by " + new Date(Date.now() + 2 * 864e5).toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Manila" }) + ".";
 const rrMeta = (l, v, col) => `<tr><td style="padding:3px 0">${rrCaps(l)}</td><td align="right" style="padding:3px 0;font-size:13px;font-weight:400;color:${col || RR.ink}">${v}</td></tr>`;
 const rrSum = (l, v) => `<tr><td style="padding:3px 0;font-size:13px;color:${RR.muted}">${l}</td><td align="right" style="padding:3px 0;font-size:13px;white-space:nowrap">${v}</td></tr>`;
 const rrBlock = rows => `<tr><td style="padding:14px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></td></tr>`;
@@ -6624,10 +6653,9 @@ function rrManualHTML(o, forEmail) {
   return `<tr><td align="center" style="padding:24px 32px 4px;text-align:center">
   ${rrCaps("E-wallet or bank transfer", c.brand, 11)}
   <div style="font-size:12px;line-height:1.6;color:${c.muted};margin-top:8px">Scan a code or send to one of our accounts.</div>
-  ${ms.map(m => `<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:20px auto 0"><tr><td align="center" style="text-align:center">
-    ${src(m) ? `<img src="${e(src(m))}" alt="${e(m.title + " " + m.num)}" width="210" style="display:block;margin:0 auto;width:210px;max-width:100%;height:auto;border:1px solid ${c.line}">` : `${rrCaps(e(m.title), c.gold)}<div style="font-size:12px;color:${c.muted};margin-top:4px">${e(m.name)}</div>`}
-    <div style="font-size:14px;font-weight:400;letter-spacing:2px;margin-top:8px">${e(m.num)}</div>
-  </td></tr></table>`).join("")}
+  <table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="margin-top:14px">${ms.map((m, k) => `${k % 2 ? "" : "<tr>"}<td align="center"${k % 2 === 0 && k === ms.length - 1 ? ' colspan="2"' : ""} style="padding:6px 4px;text-align:center;vertical-align:top;width:50%">
+    ${src(m) ? `<img src="${e(src(m))}" alt="${e(m.title + " " + m.num)}" width="170" style="display:block;margin:0 auto;width:170px;max-width:100%;height:auto;border:1px solid ${c.line}">` : `${rrCaps(e(m.title), c.gold)}<div style="font-size:12px;color:${c.muted};margin-top:4px">${e(m.name)}</div><div style="font-size:13px;font-weight:400;letter-spacing:1px;margin-top:4px">${e(m.num)}</div>`}
+  </td>${k % 2 || k === ms.length - 1 ? "</tr>" : ""}`).join("")}</table>
   <div style="margin-top:22px;font-size:12px;line-height:1.7">After paying, kindly reply to this email with a screenshot of your payment.<br><span style="color:${c.muted}">We will check it and confirm.</span></div>
 </td></tr>`;
 }
@@ -6694,7 +6722,7 @@ function receiptHTML(o, forEmail) {
 ${RR_RULE}
 ${rrBlock(rrMeta("Order", e(onum(o))) + rrMeta("Date", e(rrDate(o))) + (o.customer ? rrMeta("Client", e(o.customer)) : "") + rrMeta("Status", e(rrState(o))))}
 ${RR_RULE}
-${rrItems(o.items)}
+${rrItems(o.items, o)}
 ${RR_RULE}
 ${rrBlock(rrSum("Subtotal", e(peso2(itemsTotal(o)))) +
   (Number(o.shipFee) || !Number(o.adjust) ? rrSum("Shipping", Number(o.shipFee) ? e(peso2(o.shipFee)) : o.pickup ? "Pickup" : o.shipFree ? "Complimentary" : "To follow") : "") +
@@ -6702,6 +6730,7 @@ ${rrBlock(rrSum("Subtotal", e(peso2(itemsTotal(o)))) +
   (Number(o.discount) ? rrSum("Discount" + (o.discountNote ? " · " + e(o.discountNote) : ""), "−" + e(peso2(o.discount))) : "") +
   (showDue && rrDue(o) !== total(o) ? rrSum("Order total", e(peso2(total(o)))) : ""))}
 ${rrTotal(showDue ? "Total to pay" : o.payment === "paid" ? "Total paid" : "Total", e(peso2(showDue ? rrDue(o) : total(o))))}
+${showDue && rrPayBy(o) ? `<tr><td align="center" style="padding:12px 32px 0;font-size:12px;color:${c.brand};text-align:center">${e(rrPayBy(o))}</td></tr>` : ""}
 ${link ? rrButton(link, o.payVia === "bdo" ? "Pay with BDO" : o.payVia === "maya" ? "Pay with card or Maya" : "Pay now", "Secure payment link") : manual ? rrManualHTML(o, forEmail) : rrPayable(o) ? `<tr><td align="center" style="padding:20px 32px 0;font-size:12px;color:${c.muted};text-align:center">Our team will send your payment link shortly.</td></tr>` : ""}
 <tr><td style="padding:22px 32px 0"></td></tr>
 ${RR_RULE}
@@ -6722,6 +6751,7 @@ function receiptText(o) {
     ...(Number(o.discount) ? [`Discount: −${peso2(o.discount)}`] : []),
     `TOTAL: ${peso2(total(o))}`,
     ...(rrPayable(o) && (o.payment !== "partial" || o._bill != null) ? [`👑 TOTAL TO PAY: ${peso2(rrDue(o))}`] : []),
+    ...(rrPayBy(o) ? [rrPayBy(o)] : []),
     ...(link ? ["", `💳 Pay here: ${link}`] : manual ? ["", "💳 Pay by e-wallet or bank transfer:", ...payMethods().map(m => `• ${m.title} · ${m.name} · ${m.num}`), "After paying, reply with a screenshot of your payment receipt. Our team will check it and confirm your payment."] : rrPayable(o) ? ["", "We'll send your payment link shortly."] : []),
     "", `Ship to: ${addr ? `${sh.name || o.customer || ""}, ${addr}` : "to follow"}`,
     "", "Thank you! · regalspritz.com"].join("\n");
