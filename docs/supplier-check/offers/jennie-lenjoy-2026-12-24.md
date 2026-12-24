@@ -83,6 +83,18 @@ Indexes [6, 7, 8, 11, 16, 21, 22, 39, 42, 52, 53, 56, 69, 72, 90, 100, 102, 103,
 | Acqua di Parma Blu Mediterraneo Fico di Amalfi EDT  100ml | 8028713816642 | 60.4 | 240 | 7,500 |
 
 ## Made so far
-- Batch 1 (Dec 24): L'Interdit EDP 50, Flora Gorgeous Orchid 100, Gucci Bloom EDP 100, La Bomba EDP 80 (ids pmjennie<barcode>). Batch 2: Burberry Her 100+50, The Amara, California Reverie, Guilty pour Femme 90. Batch 3: Versace Bright Crystal Absolu 50, Gucci Bloom EDP 30. Batch 4: La Bomba Intensa 80, Gardenia Intense 100, Guilty Absolute Homme 90, Nil 100, Ombre Leather Parfum 100, Tiffany Love Him 90. 55 left. Box + bottle shots also found via fragranceoutlet / perfumeonline / aurafragrance search/suggest.json (scratchpad shopfind.py).
+- Batch 1 (Dec 24): L'Interdit EDP 50, Flora Gorgeous Orchid 100, Gucci Bloom EDP 100, La Bomba EDP 80 (ids pmjennie<barcode>). Batch 2: Burberry Her 100+50, The Amara, California Reverie, Guilty pour Femme 90. Batch 3: Versace Bright Crystal Absolu 50, Gucci Bloom EDP 30. Batch 4: La Bomba Intensa 80, Gardenia Intense 100, Guilty Absolute Homme 90, Nil 100, Ombre Leather Parfum 100, Tiffany Love Him 90. Batch 5: Hermès Concentré d'Orange Verte EDT 100, PDM Layton Exclusif 75, Byredo Super Cedar 100, Good Girl Blush 50, Tom Ford Eau d'Ombré Leather EDT 100, Eau de Soleil Blanc EDT 100. 49 left. No clean box + bottle yet: Rose of No Man's Land, Xerjoff Erba Gold / Accento / Torino21. Box + bottle shots also found via fragranceoutlet / perfumeonline / aurafragrance search/suggest.json (scratchpad shopfind.py).
 - White boxes: RS OS can cut through them; check photo 1 (fixed with tplpy2 + box polygon).
 - Method: photo from go-upc.com/search?q=<barcode> (about 10 lookups, then it rate-limits), keep only box + bottle shots of the right size; Fragrantica card; upload from the RS OS pane (insert needs path "products/<id>"); RS OS puts the photo on marble by itself.
+
+## Dec 24 12:29 PM — Jennie NEW list (WhatsApp, now with HK$ column, HK$ ≈ US$×7.86)
+Changes vs 12.23 list: 6 new sealed items, 9 gone (none of ours), small price drops on Chanel, stock drops.
+- Our live listings affected: only BDK Gris Charnel Extrait w240 (12 → 8 pcs; stock set to 8). Others unchanged/plenty.
+| New item | Barcode | HK$ | Qty | Our SRP | PH/brand price | Verdict |
+|---|---|---|---|---|---|---|
+| Gucci Guilty Pour Homme EDT 90ml | 737052339047 | 320 | 100 | 6,100 | Rustan's 90ml ₱8,100 | OK to list |
+| Xerjoff 1861 Naxos EDP 100ml | 8033488155070 | 927 | 31 | 11,550 | US ~$295 (~₱17,100); our on-hand w079 ₱9,850 (1 pc) | OK (reuse hidden pre-order sh7292664676485-0) |
+| YSL Blouse 75ml (Le Vestiaire) | 3614274184976 | 1,430 | 45 | 16,100 | UK £220 (~₱16,500), US $330 | Close to brand price |
+| YSL Libre EDP 50ml | 3614272648418 | 519 | 454 | 7,750 | UK £99 (~₱7,425), US $138 | SKIP (not safely below) |
+| Chanel Chance EDP 100ml | 3145891265200 | 1,139 | 24 | 13,500 | Chanel PH ~₱10–11k | SKIP (Chanel rule) |
+| Chanel Gabrielle EDP 100ml | 3145891205251 | 1,134 | 24 | 13,450 | — | SKIP (Chanel rule) |
