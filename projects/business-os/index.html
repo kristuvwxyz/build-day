@@ -2979,9 +2979,15 @@ async function bottleCut(scent) {
   if (!list.length) return "";
   const score = p => ({ Tester: 6, "Unsealed, New": 5, Partial: 4, Sealed: 2 })[p.ptype] || 0;
   const p = list.sort((a, b) => score(b) - score(a) || ((b.status || "active") === "active") - ((a.status || "active") === "active"))[0];
-  const src = [(p.photoOrig || [])[0], p.tplFrom, p.photo, (p.imgs || [])[0]].find(u => /^https?:/.test(u || ""));
+  // the official Fragrantica card shows the bottle alone, so cut it from there when a listing has one
+  const card = list.map(x => x.card).find(x => x && x.official && /^https?:/.test(x.url || ""));
+  const src = card ? card.url : [(p.photoOrig || [])[0], p.tplFrom, p.photo, (p.imgs || [])[0]].find(u => /^https?:/.test(u || ""));
   if (!src) return "";
-  const c = await cleanCut(await annBlob(src)), w = c.width, h = c.height, g = c.getContext("2d"), im = g.getImageData(0, 0, w, h), d = im.data;
+  let blob = await annBlob(src);
+  if (card) { const bm = await createImageBitmap(blob), s = bm.width / 1200, o = document.createElement("canvas");
+    o.width = Math.round(440 * s); o.height = Math.round(555 * s); o.getContext("2d").drawImage(bm, 60 * s, 165 * s, 440 * s, 555 * s, 0, 0, o.width, o.height);
+    blob = await new Promise(r => o.toBlob(r, "image/png")); }
+  const c = await cleanCut(blob), w = c.width, h = c.height, g = c.getContext("2d"), im = g.getImageData(0, 0, w, h), d = im.data;
   // box + bottle photo: keep the bottle only (a box is an almost solid rectangle, a bottle is not)
   const lab = new Int32Array(w * h), parts = [];
   for (let s = 0; s < w * h; s++) { if (lab[s] || d[s * 4 + 3] <= 40) continue; const P = { id: parts.length + 1, n: 0, x0: w, y0: h, x1: 0, y1: 0 }, st = [s]; lab[s] = P.id; parts.push(P);
@@ -2989,7 +2995,7 @@ async function bottleCut(scent) {
       for (const q of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) if (q >= 0 && q < w * h && !lab[q] && d[q * 4 + 3] > 40) { lab[q] = P.id; st.push(q); } } }
   if (!parts.length) return "";
   const most = Math.max(...parts.map(P => P.n)), fill = P => P.n / ((P.x1 - P.x0 + 1) * (P.y1 - P.y0 + 1));
-  const keep = parts.filter(P => P.n > most * .15).sort((a, b) => fill(a) - fill(b))[0];
+  const keep = parts.filter(P => P.n > most * (card ? .99 : .15)).sort((a, b) => fill(a) - fill(b))[0];
   for (let j = 0; j < w * h; j++) if (lab[j] !== keep.id) d[j * 4 + 3] = 0;
   g.putImageData(im, 0, 0);
   const { x0, y0, x1, y1 } = keep;
