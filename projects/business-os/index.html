@@ -6161,6 +6161,7 @@ function openSheet(html, onSubmit) {
   if (S.sheetStack.length) html = `<button class="btn ghost sm sheet-back" type="button" data-act="sheet-back">← Back</button>` + html;
   const sh = $("#sheet"); sh.innerHTML = html; sh.scrollTop = 0;
   footToTop(sh);
+  if (sh.querySelector(".var-table")) enhanceTables();   // sort arrows + dropdown colours from the start
   sheetSubmit = onSubmit;
   $("#scrim").hidden = false;
   // Phones: don't jump into the first box (it opens the keyboard and zooms the page).
