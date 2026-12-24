@@ -2981,10 +2981,18 @@ async function bottleCut(scent) {
   const p = list.sort((a, b) => score(b) - score(a) || ((b.status || "active") === "active") - ((a.status || "active") === "active"))[0];
   const src = [(p.photoOrig || [])[0], p.tplFrom, p.photo, (p.imgs || [])[0]].find(u => /^https?:/.test(u || ""));
   if (!src) return "";
-  const c = await cleanCut(await annBlob(src)), w = c.width, h = c.height, d = c.getContext("2d").getImageData(0, 0, w, h).data;
-  let x0 = w, y0 = h, x1 = -1, y1 = -1;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  if (x1 < 0) return "";
+  const c = await cleanCut(await annBlob(src)), w = c.width, h = c.height, g = c.getContext("2d"), im = g.getImageData(0, 0, w, h), d = im.data;
+  // box + bottle photo: keep the bottle only (a box is an almost solid rectangle, a bottle is not)
+  const lab = new Int32Array(w * h), parts = [];
+  for (let s = 0; s < w * h; s++) { if (lab[s] || d[s * 4 + 3] <= 40) continue; const P = { id: parts.length + 1, n: 0, x0: w, y0: h, x1: 0, y1: 0 }, st = [s]; lab[s] = P.id; parts.push(P);
+    while (st.length) { const j = st.pop(), x = j % w, y = (j - x) / w; P.n++; if (x < P.x0) P.x0 = x; if (x > P.x1) P.x1 = x; if (y < P.y0) P.y0 = y; if (y > P.y1) P.y1 = y;
+      for (const q of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) if (q >= 0 && q < w * h && !lab[q] && d[q * 4 + 3] > 40) { lab[q] = P.id; st.push(q); } } }
+  if (!parts.length) return "";
+  const most = Math.max(...parts.map(P => P.n)), fill = P => P.n / ((P.x1 - P.x0 + 1) * (P.y1 - P.y0 + 1));
+  const keep = parts.filter(P => P.n > most * .15).sort((a, b) => fill(a) - fill(b))[0];
+  for (let j = 0; j < w * h; j++) if (lab[j] !== keep.id) d[j * 4 + 3] = 0;
+  g.putImageData(im, 0, 0);
+  const { x0, y0, x1, y1 } = keep;
   const bw = x1 - x0 + 1, bh = y1 - y0 + 1, k = Math.min(1, 260 / Math.max(bw, bh)), o = document.createElement("canvas");
   o.width = Math.max(1, Math.round(bw * k)); o.height = Math.max(1, Math.round(bh * k)); o.getContext("2d").drawImage(c, x0, y0, bw, bh, 0, 0, o.width, o.height);
   return o.toDataURL("image/png");
