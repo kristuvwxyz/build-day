@@ -41,12 +41,17 @@
     }
     var SEL = '.card-media, .stage, main button, main select, main a.btn, .rs-find, main input[type=search]';
     var targets = [], born = new WeakMap(), scanned = -9;
+    function boxed(el) { // only things with a visible edge: photos, or a filled / fully bordered box
+      if (el.matches('.card-media, .stage')) return true;
+      var s = getComputedStyle(el);
+      return s.backgroundColor !== 'rgba(0, 0, 0, 0)' || (parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== 'none');
+    }
     function scan() {
       targets = [];
       var all = document.querySelectorAll(SEL);
       for (var i = 0; i < all.length && targets.length < 60; i++) {
         var r = all[i].getBoundingClientRect();
-        if (r.width > 60 && r.height > 24 && r.bottom > 0 && r.top < H) targets.push(all[i]);
+        if (r.width > 60 && r.height > 24 && r.bottom > 0 && r.top < H && boxed(all[i])) targets.push(all[i]);
       }
     }
     function cap(el) {
