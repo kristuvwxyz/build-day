@@ -1035,6 +1035,7 @@ tr.lgrp td { background: var(--surface-2); border-top: 2px solid var(--line); }
 .var-table select { min-width: 96px; } .var-table select[data-vf="eta"] { min-width: 110px; } .var-table select[data-vf="kind"] { min-width: 112px; }
 .sheet:has(#p-gender) { width: min(1480px, 100%); }
 .var-table tr.var-inc td { text-align: left; white-space: normal; padding-top: 0; } .var-inc label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; } .var-inc label span { font-weight: 400; } .var-inc textarea { width: 100%; max-width: 560px; text-align: left; font-size: 13.5px; }
+select.tinted, .status.tinted, .lcell.tinted { background-color: color-mix(in srgb, var(--tc) 17%, var(--surface)) !important; border-color: color-mix(in srgb, var(--tc) 55%, transparent) !important; color: color-mix(in srgb, var(--tc) 62%, var(--ink, currentColor)) !important; font-weight: 600; }
 .p-colls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .p-colls .pc-lab { font-size: 12.5px; color: var(--muted); }
 .qtypad { position: fixed; inset: 0; z-index: 90; background: rgba(20, 10, 20, .55); display: flex; align-items: flex-end; justify-content: center; }
 .qp-box { width: min(440px, 100%); background: var(--surface); border-radius: 18px 18px 0 0; padding: 18px 20px calc(20px + env(safe-area-inset-bottom, 0px)); text-align: center; }
@@ -4835,8 +4836,9 @@ const tableKey = (t, i) => [S.view, S.dept, S.tab, i].join(":");
 const cellVal = td => {
   if (!td) return "";
   if (td.dataset.sort !== undefined) { const n = Number(td.dataset.sort); return isNaN(n) ? td.dataset.sort.toLowerCase() : n; }
-  const ed = td.querySelector("input.ied, select.ied");   // editable cells: sort by what is typed / chosen, not by the (empty) cell text
+  const ed = td.querySelector('input.ied, select.ied, input[data-vf]:not([type="hidden"]):not([type="radio"]), select[data-vf]');   // editable cells: sort by what is typed / chosen, not by the (empty) cell text
   const s = ed ? (ed.tagName === "SELECT" ? ((ed.options[ed.selectedIndex] || {}).text || "") : ed.value).trim() : td.innerText.trim();
+  if (ed && ed.dataset.vf === "eta") return ed.selectedIndex > 0 ? ed.selectedIndex : "";   // months in calendar order
   const num = s.replace(/[₱,%\s]/g, "").replace(/^−/, "-");
   if (/^-?\d+(\.\d+)?$/.test(num)) return Number(num);
   if (/[A-Za-z]{3} \d{1,2},? \d{4}|^\d{4}-\d{2}-\d{2}/.test(s)) { const t = Date.parse(s.replace(/·.*$/, "")); if (!isNaN(t)) return t; }
@@ -4846,12 +4848,13 @@ function sortTable(t, col, dir) {
   const tb = t.tBodies[0]; if (!tb) return;
   const d = dir === "asc" ? 1 : -1;
   // Group rows (tr.grp, e.g. Active / Inactive accounts) stay put; rows are sorted inside their own group.
-  const groups = [[]]; for (const r of tb.rows) { if (r.classList.contains("grp")) groups.push([r]); else groups[groups.length - 1].push(r); }
+  const follow = new Map(); for (const r of tb.rows) if (r.nextElementSibling && r.nextElementSibling.matches(".var-inc")) follow.set(r, r.nextElementSibling);   // a Set's contents stay under its option
+  const groups = [[]]; for (const r of tb.rows) { if (r.classList.contains("var-inc")) continue; if (r.classList.contains("grp")) groups.push([r]); else groups[groups.length - 1].push(r); }
   const plain = v => typeof v === "string" ? v.replace(/^[^\p{L}\p{N}]+/u, "") : v;
   for (const g of groups) {
     const head = g[0] && g[0].classList.contains("grp") ? [g.shift()] : [];
     g.sort((a, b) => { const x = plain(cellVal(a.cells[col])), y = plain(cellVal(b.cells[col])); if (x === "" && y !== "") return 1; if (y === "" && x !== "") return -1; const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "en", { numeric: true, sensitivity: "base" }); return c * d; });
-    [...head, ...g].forEach(r => tb.appendChild(r));
+    [...head, ...g].forEach(r => { tb.appendChild(r); if (follow.has(r)) tb.appendChild(follow.get(r)); });
   }
   [...t.tHead.rows[0].cells].forEach((th, i) => { th.setAttribute("aria-sort", i === col ? (dir === "asc" ? "ascending" : "descending") : "none"); const a = th.querySelector(".sarr"); if (a) a.textContent = i === col ? (dir === "asc" ? "↑" : "↓") : "↕"; });
 }
@@ -4865,12 +4868,29 @@ function stackTables() {
     for (const tr of t.tBodies[0].rows) { let i = 0; for (const td of tr.cells) { if (td.colSpan > 1) { i += td.colSpan; continue; } td.dataset.l = heads[i] || ""; i++; } }
   });
 }
+/* A colour for each dropdown choice (Type, OH / PO, ETA, Supplier) so it reads at a glance (K, Dec 24, 2026). */
+const TINTS = { ptype: { "Sealed": "#2e8b57", "Tester": "#d98200", "Unsealed, New": "#00897b", "Partial": "#8d6e63", "Mini": "#d81b60", "Set": "#7b4fd0", "Decant": "#1e6fd9" },
+  kind: { onhand: "#2e8b57", preorder: "#7b4fd0" },
+  eta: { January: "#1e6fd9", February: "#d81b60", March: "#2e8b57", April: "#d98200", May: "#7b4fd0", June: "#00897b", July: "#d32f2f", August: "#8d6e63", September: "#5c6bc0", October: "#ef6c00", November: "#00838f", December: "#c2185b" } };
+const TINT_HUES = ["#1e6fd9", "#d81b60", "#2e8b57", "#d98200", "#7b4fd0", "#00897b", "#d32f2f", "#8d6e63", "#5c6bc0", "#00838f"];
+function tintSelects() {
+  document.querySelectorAll('select[data-vf], select[data-lset]').forEach(x => {
+    const f = x.dataset.vf || x.dataset.lset; if (!["ptype", "kind", "eta", "supplier"].includes(f)) return;
+    const v = x.value, label = ((x.options[x.selectedIndex] || {}).text || "").trim();
+    let c = "";
+    if (f === "supplier") c = v ? TINT_HUES[[...v].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % TINT_HUES.length] : "";
+    else c = TINTS[f][v] || (f === "eta" ? TINTS.eta[Object.keys(TINTS.eta).find(m => label.startsWith(m) || (v && m.startsWith(v.slice(0, 3))))] : "") || "";
+    if (c) x.style.setProperty("--tc", c); x.classList.toggle("tinted", !!c);
+  });
+}
+document.addEventListener("change", e => { if (e.target.matches && e.target.matches("select")) setTimeout(tintSelects, 0); });
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("#sheet [data-act]")) setTimeout(tintSelects, 0); });
 function enhanceTables() {
-  stackTables();
+  stackTables(); tintSelects();
   document.querySelectorAll("#view table, #sheet table").forEach((t, i) => {
     if (t.dataset.own || !t.tHead || !t.tHead.rows[0] || !t.tBodies[0] || t.tBodies[0].rows.length < 2) return;
-    const key = tableKey(t, i); t.dataset.skey = key;
-    [...t.tHead.rows[0].cells].forEach((th, c) => { if (th.classList.contains("cb") || th.colSpan > 1 || !th.textContent.trim() || th.dataset.sidx) return; th.dataset.sidx = c; th.classList.add("sortable"); th.insertAdjacentHTML("beforeend", `<span class="sarr">↕</span>`); });
+    const key = t.classList.contains("var-table") ? "var" : tableKey(t, i); t.dataset.skey = key;
+    [...t.tHead.rows[0].cells].forEach((th, c) => { if (th.classList.contains("cb") || th.colSpan > 1 || !th.textContent.trim() || th.dataset.sidx || th.dataset.nosort !== undefined) return; th.dataset.sidx = c; th.classList.add("sortable"); th.insertAdjacentHTML("beforeend", `<span class="sarr">↕</span>`); });
     const st = S.tsort[key]; if (st) sortTable(t, st.col, st.dir);
   });
 }
@@ -8139,7 +8159,7 @@ function varRowHtml(v, main, isNew) {
 function varsHtml(p) {
   const vars = scentVars(p).filter(v => v.id === p.id || !v.varDeleted).sort(varSort), m = scentMainOf(vars) || p;   // deleted (archived) options stay out of the table
   return `<div class="field"><label>Variations <span style="font-weight:400;color:var(--muted)">· one listing per scent. Each option has its own photo (tap it to change); “Main” is the listing’s main photo.</span></label>
-    <div class="table-wrap var-wrap"><table class="otable var-table" data-own="1"><thead><tr><th>Photo</th><th>Size</th><th>Type</th><th>Stock</th><th title="Units held by open orders that aren't shipped yet">Committed</th><th>OH / PO</th><th>ETA</th><th>Cost</th><th>SRP</th><th>Compare at</th><th>Badge</th><th>Supplier</th><th>Main</th><th></th></tr></thead>
+    <div class="table-wrap var-wrap"><table class="otable var-table"><thead><tr><th data-nosort>Photo</th><th>Size</th><th>Type</th><th>Stock</th><th title="Units held by open orders that aren't shipped yet">Committed</th><th>OH / PO</th><th>ETA</th><th>Cost</th><th>SRP</th><th>Compare at</th><th>Badge</th><th>Supplier</th><th data-nosort>Main</th><th></th></tr></thead>
     <tbody id="var-rows">${vars.map(v => varRowHtml(v, v.id === m.id)).join("")}</tbody></table></div>
     <datalist id="p-size-list">${listOptions("size", COMMON_SIZES).sort((a, b) => sizeKey(a) - sizeKey(b) || a.localeCompare(b)).map(z => `<option value="${esc(z)}"></option>`).join("")}</datalist>
     <div><button class="btn sm" type="button" data-act="var-add" data-id="${esc(p.id)}">+ Add variation</button></div></div>`;
