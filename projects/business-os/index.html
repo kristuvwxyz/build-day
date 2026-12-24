@@ -6289,6 +6289,16 @@ function itemPick(btn) {
   const box = btn.closest(".it-pick"), p = S.products.find(x => x.id === btn.dataset.pick); if (!p) return;
   const hid = box.querySelector(".it-p"); hid.value = p.id; box.querySelector(".it-s").value = prodLabel(p); box.querySelector(".it-list").hidden = true;
   hid.dispatchEvent(new Event("change", { bubbles: true }));
+  itTidy(box.closest(".item-row"));
+}
+// Create order (K, Dec 24, 2026): one line per item (adding it again raises the quantity, the typed price stays) and lines run A to Z.
+function itTidy(row) {
+  const list = $("#items"); if (!list || !row) return;
+  const pid = r => r.querySelector(".it-p").value, other = [...list.querySelectorAll(".item-row")].find(r => r !== row && pid(r) && pid(r) === pid(row));
+  if (other) { const q = other.querySelector(".it-q"); q.value = (Number(q.value) || 0) + (Number(row.querySelector(".it-q").value) || 0); row.remove(); toast(`Already in this order: quantity is now ${q.value}`); }
+  const name = r => pid(r) ? r.querySelector(".it-s").value : "";
+  [...list.querySelectorAll(".item-row")].sort((a, b) => !name(a) - !name(b) || name(a).localeCompare(name(b), "en", { sensitivity: "base", numeric: true })).forEach(r => list.appendChild(r));
+  updateOrderTotal();
 }
 document.addEventListener("input", e => { if (!e.target.matches) return; if (e.target.matches(".it-s")) itemSearch(e.target); else if (e.target.matches(".cu-s")) custSearch(e.target); });
 document.addEventListener("keydown", e => {
