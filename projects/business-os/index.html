@@ -4172,6 +4172,7 @@ function openWebOrder(ref) {
     ${(() => { const m = S.webmeta.find(d => d.ref === o.ref), sh = o.shippedAt ? webTime(o.shippedAt) : m && m.shippedAt ? webTime(m.shippedAt) : "", rc = o.receivedAt ? webTime(o.receivedAt) : ""; return sh || rc ? `<div style="font-size:13px;display:flex;gap:14px;flex-wrap:wrap">${sh ? `<span>🚚 Shipped <b>${esc(sh)}</b></span>` : ""}${rc ? `<span>✅ Buyer tapped Order received <b>${esc(rc)}</b></span>` : `<span style="color:var(--muted)">Not marked received by the buyer yet</span>`}</div>` : ""; })()}
     ${retReq(o) ? `<div class="notice" style="border-left:4px solid var(--bad)">↩️ Return request · <b>${esc(retReq(o).status)}</b>: ${esc(retReq(o).reason || "")}${retReq(o).details ? " · " + esc(retReq(o).details) : ""} <button type="button" class="btn ghost sm" data-act="ret-go">Open Returns</button></div>` : ""}
     ${o.shipPref && SHIP_PREF[o.shipPref] ? `<div style="font-size:13px">${shipPrefChip(o)} <span style="color:var(--muted)">${esc(SHIP_PREF_TIP[o.shipPref].replace(/^Buyer chose at checkout: /, ""))}</span></div>` : ""}
+    ${(w => { const n = (w && w.note) || "", ed = w && canAll(); return ed || n ? `<div class="notebox" style="flex-shrink:0"><div><div class="olog-h">📝 Team note</div>${ed ? `<textarea id="web-note" data-ref="${esc(o.ref)}" rows="${Math.min(6, Math.max(2, n.split("\n").length))}" placeholder="Add a note for the team" aria-label="Team note" style="width:100%">${esc(n)}</textarea>` : `<div style="white-space:pre-wrap">${esc(n)}</div>`}</div></div>` : ""; })(webAsOrders().find(w => w.ref === o.ref))}
     <div class="panel" style="padding:12px 14px;display:flex;flex-direction:column;gap:4px;font-size:14px">
       <b>${esc(o.name || "")}</b><span>${esc(o.mobile || "")}${o.email ? " · " + esc(o.email) : ""}</span><span>${esc(addr)}</span>${o.delivery ? `<span style="color:var(--muted)">${esc(o.delivery)}</span>` : ""}
     </div>
@@ -4193,6 +4194,12 @@ function openWebOrder(ref) {
     <div class="sheet-err" id="sheet-err" hidden></div>
     ${billCopiesHtml((S.webmeta.find(d => d.ref === o.ref) || {}).bills)}${oLogHtml((S.webmeta.find(d => d.ref === o.ref) || {}).log, "w:" + o.ref)}`);
 }
+// The team note in the website order sheet saves as soon as you leave the box.
+document.addEventListener("change", async e => {
+  const t = e.target; if (!t || t.id !== "web-note") return;
+  const row = webAsOrders().find(w => w.ref === t.dataset.ref), v = t.value.trim();
+  if (row && v !== (row.note || "")) { await updateOrder(row, { note: v }); toast(`#${row.num}: note saved.`); }
+});
 // BDO Checkout has no API: staff make the link or email bill on BDO's site, then paste the link here (website backend v18 saves it as Pay Ref).
 const isBdo = o => !!o && /bdo/i.test(o.payment || "");
 const BDO_MIN = 3000, BDO_MAX = 10000; // BDO Checkout takes ₱3,000–₱10,000 per payment
