@@ -1961,11 +1961,20 @@ document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.ma
 // A date shown as text (Oct 2, 2026) with the real date box hidden on top: tapping the text opens the calendar.
 document.addEventListener("click", e => { const l = e.target.closest && e.target.closest(".dfmt"); if (!l) return; const i = l.querySelector("input"); try { if (i && i.showPicker) i.showPicker(); } catch (er) {} });
 // Check attachment: paste a copied picture or drop a file while the Add / Edit check form is open.
-const fileAttach = (pre, f) => { const inp = document.getElementById(pre + "-file"); if (!inp || !f) return false; const dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; const h = document.getElementById(pre + "-file-hint"); if (h) h.textContent = "Ready to attach: " + (f.name || "pasted picture") + ". Save to keep it."; const z = document.getElementById(pre + "-drop"); if (z) z.classList.add("has-file"); return true; };
+const fileAttach = (pre, f) => { const inp = document.getElementById(pre + "-file"), list = (f && f.name !== undefined && !f.length ? [f] : [...(f || [])]).filter(Boolean); if (!inp || !list.length) return false; const dt = new DataTransfer(); [...inp.files, ...list].forEach(x => dt.items.add(x)); inp.files = dt.files; const h = document.getElementById(pre + "-file-hint"), n = dt.files.length; if (h) h.textContent = "Ready to attach: " + (n > 1 ? n + " files" : (dt.files[0].name || "pasted picture")) + ". Save to keep " + (n > 1 ? "them." : "it."); const z = document.getElementById(pre + "-drop"); if (z) z.classList.add("has"); return true; };
+// Several files per record (K, Dec 26, 2026): `files` holds them all, `file` stays the first one for older screens.
+const filesOf = x => !x ? [] : x.files && x.files.length ? x.files : x.file ? [x.file] : [];
+async function addFiles(picked, x) { const out = [...filesOf(x)]; for (const f of picked) out.push(await storeFile(f)); return { files: out, file: out[0] || null }; }
+async function viewFiles(x, what) {
+  const list = filesOf(x); if (!list.length) return;
+  if (list.length === 1) { const w = window.open("", "_blank"); try { const u = await fileBlobUrl(list[0]); if (w) w.location.href = u; else location.href = u; } catch (e) { if (w) w.close(); toast("Couldn't open the " + what + "."); } return; }
+  openSheet(`<h3>${list.length} files</h3>${list.map((f, i) => `<div class="inv-file" id="vf-${i}"><div class="empty">Loading ${esc(f.name || "file")}…</div></div>`).join("")}<div class="sheet-foot"><button class="btn" type="button" data-act="close">Close</button></div>`);
+  for (let i = 0; i < list.length; i++) { const f = list[i]; try { const u = await fileBlobUrl(f), box = $("#vf-" + i); if (!box) return; box.innerHTML = (/^image\//.test(f.type) ? `<img src="${esc(u)}" alt="">` : `<iframe src="${esc(u)}" title="PDF"></iframe>`) + `<a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener">Open full size</a>`; } catch (e) { const box = $("#vf-" + i); if (box) box.innerHTML = `<div class="empty">This file couldn't be loaded.</div>`; } }
+}
 const ckAttach = f => fileAttach("ck", f);
-document.addEventListener("paste", e => { const pre = document.getElementById("ck-file") ? "ck" : document.getElementById("iv-file") ? "iv" : ""; if (!pre) return; const f = [...((e.clipboardData && e.clipboardData.files) || [])][0]; if (f && fileAttach(pre, f)) e.preventDefault(); });
+document.addEventListener("paste", e => { const pre = document.getElementById("ck-file") ? "ck" : document.getElementById("iv-file") ? "iv" : ""; if (!pre) return; const f = [...((e.clipboardData && e.clipboardData.files) || [])]; if (f.length && fileAttach(pre, f)) e.preventDefault(); });
 document.addEventListener("dragover", e => { if (e.target.closest && e.target.closest("#ck-drop, #iv-drop")) e.preventDefault(); });
-document.addEventListener("drop", e => { const z = e.target.closest && e.target.closest("#ck-drop, #iv-drop"); if (!z) return; e.preventDefault(); fileAttach(z.id.slice(0, 2), ((e.dataTransfer && e.dataTransfer.files) || [])[0]); });
+document.addEventListener("drop", e => { const z = e.target.closest && e.target.closest("#ck-drop, #iv-drop"); if (!z) return; e.preventDefault(); fileAttach(z.id.slice(0, 2), [...((e.dataTransfer && e.dataTransfer.files) || [])]); });
 // A task remembers the day it was finished (doneAt), so a later edit doesn't make it look late.
 const stampDone = (col, id, data) => { if (col !== "tasks" || !data || data.status !== "done") return data; const old = (S.tasks || []).find(r => r.id === id); return !old || old.status !== "done" ? { ...data, doneAt: Date.now() } : data; };
 async function save(col, id, data) {
@@ -5670,7 +5679,7 @@ async function downloadBackup() {
   for (const c of BACKUP_COLS) for (const d of S.raw[c] || []) rows.push({ path: c + "/" + d.id, data: d.data() });
   for (const p of BACKUP_DOCS) { try { const s = await S.db.doc(p).get(); if (s.exists) rows.push({ path: p, data: s.data() }); } catch (e) {} }
   // Invoice files saved in the database (in pieces) travel with the backup.
-  for (const x of S.invoices) { const f = x.file; if (f && f.fid) for (let i = 0; i < f.chunks; i++) { try { const sn = await S.db.doc(`invfiles/${f.fid}-${i}`).get(); if (sn.exists) rows.push({ path: `invfiles/${f.fid}-${i}`, data: sn.data() }); } catch (e) {} } }
+  for (const f of S.invoices.flatMap(filesOf)) { if (f && f.fid) for (let i = 0; i < f.chunks; i++) { try { const sn = await S.db.doc(`invfiles/${f.fid}-${i}`).get(); if (sn.exists) rows.push({ path: `invfiles/${f.fid}-${i}`, data: sn.data() }); } catch (e) {} } }
   const json = JSON.stringify({ app: "regal-spritz-os", version: 1, exportedAt: new Date().toISOString(), rows });
   try { await S.dl.save({ filename: `regal-spritz-backup-${mToday()}.json`, data: json }); toast(`Backup ready: ${rows.length.toLocaleString("en-PH")} records.`); try { await wdb().doc("config/backupmeta").set({ at: Date.now(), by: actor(), records: rows.length }); } catch (e) {} } catch (e) { toast("Download was cancelled."); }
 }
@@ -6292,7 +6301,7 @@ function viewExpenses() {
   ${pickBar("exp", [["Delete…", "exp-sel-del", "danger"]], all.map(e => e.id))}
   <div class="table-wrap"><table>
     <thead><tr>${pickTh("exp", all.map(e => e.id))}<th>Date</th><th>Category</th><th class="l">Note</th><th>Paid with</th><th>OR / receipt</th><th>By</th><th>Amount</th><th>History</th><th></th></tr></thead>
-    <tbody>${all.map(e => { const ci = isCashIn(e), ro = S.readOnly; return `<tr>${pickTd("exp", e.id)}<td class="nowrap">${ied("expenses", e, "date", "date", "Date")}</td><td>${ci ? `<span class="chip good">Cash in</span>` : ied("expenses", e, "category", "sel", "Category", { st: () => "st-grey", opts: EXP_CATS.map(c => [c, c]) })}${exChip(e)}</td><td class="l">${ied("expenses", e, "note", "text", "Note")}</td><td>${ci ? "" : ied("expenses", e, "paidWith", "text", "Paid with")}</td><td>${e.file ? `<button class="btn ghost sm" type="button" data-act="exp-file" data-id="${e.id}">📎 View</button>` : ci ? "" : `<span style="color:var(--muted)">–</span>`}</td><td style="font-size:12.5px">${esc(e.by || "")}</td><td class="num nowrap" style="font-weight:700;${ci ? "color:var(--good)" : ""}">${ied("expenses", e, "amount", "money", "Amount")}</td>${recHistTd("expenses", e)}<td>${ro ? "" : `<button class="btn ghost sm" type="button" data-act="edit-expense" data-id="${e.id}">History</button>`}</td></tr>`; }).join("")}</tbody>
+    <tbody>${all.map(e => { const ci = isCashIn(e), ro = S.readOnly; return `<tr>${pickTd("exp", e.id)}<td class="nowrap">${ied("expenses", e, "date", "date", "Date")}</td><td>${ci ? `<span class="chip good">Cash in</span>` : ied("expenses", e, "category", "sel", "Category", { st: () => "st-grey", opts: EXP_CATS.map(c => [c, c]) })}${exChip(e)}</td><td class="l">${ied("expenses", e, "note", "text", "Note")}</td><td>${ci ? "" : ied("expenses", e, "paidWith", "text", "Paid with")}</td><td>${filesOf(e).length ? `<button class="btn ghost sm" type="button" data-act="exp-file" data-id="${e.id}">📎 View${filesOf(e).length > 1 ? " " + filesOf(e).length : ""}</button>` : ci ? "" : `<span style="color:var(--muted)">–</span>`}</td><td style="font-size:12.5px">${esc(e.by || "")}</td><td class="num nowrap" style="font-weight:700;${ci ? "color:var(--good)" : ""}">${ied("expenses", e, "amount", "money", "Amount")}</td>${recHistTd("expenses", e)}<td>${ro ? "" : `<button class="btn ghost sm" type="button" data-act="edit-expense" data-id="${e.id}">History</button>`}</td></tr>`; }).join("")}</tbody>
   </table>${all.length ? "" : `<div class="empty" style="padding:16px">No expenses ${periodLabel()}. Log ingredients, packaging, ads and other costs so net profit stays accurate.</div>`}</div>`;
 }
 
@@ -9113,20 +9122,19 @@ function openExpenseForm(id, cashin) {
     ${ci ? "" : `<div class="row"><div class="field"><label for="e-cat">Category</label><select id="e-cat">${EXP_CATS.map(c => `<option ${e.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
       <div class="field"><label for="e-paid">Paid with</label><select id="e-paid">${EXP_PAID.map(c => `<option ${(e.paidWith || "Cash on hand") === c ? "selected" : ""}>${c}</option>`).join("")}</select></div></div>`}
     <div class="field"><label for="e-note">${ci ? "Where the cash came from" : "Note"}</label><input id="e-note" value="${esc(e.note || "")}" placeholder="${ci ? "e.g. Petty cash from K, COD collected" : "e.g. Lalamove to supplier, 200 bubble mailers"}"></div>
-    ${ci ? "" : `<div class="field"><label for="e-file">OR / receipt photo</label><input id="e-file" type="file" accept="image/*,application/pdf">
-      <div style="font-size:12.5px;color:var(--muted)">${e.file ? `Attached: ${esc(e.file.name || "receipt")} <button class="btn ghost sm" type="button" data-act="exp-file" data-id="${e.id}">View</button>` : "Take a photo of the OR or receipt."}</div></div>`}
+    ${ci ? "" : `<div class="field"><label for="e-file">OR / receipt photos</label><input id="e-file" type="file" accept="image/*,application/pdf" multiple>
+      <div style="font-size:12.5px;color:var(--muted)">${filesOf(e).length ? `${filesOf(e).length} attached <button class="btn ghost sm" type="button" data-act="exp-file" data-id="${e.id}">View</button> · choose more to add them.` : "Choose as many receipt photos as you need."}</div></div>`}
     ${id ? recLogHtml("expenses", id) : ""}
     <div id="sheet-err" class="confirm" hidden></div>
     ${id ? `<div id="del-slot"><button class="btn danger sm" type="button" data-act="ask-del-expense" data-id="${id}">Delete</button></div>` : ""}
     <div class="sheet-foot"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn primary" type="submit">Save</button></div>`,
   async () => {
     if (numv("e-amt") <= 0) return sheetError("Enter an amount.");
-    const fin = $("#e-file"), f = fin && fin.files && fin.files[0];
-    let file = e.file || null;
-    if (f) { try { const nf = await storeFile(f); if (e.file) await removeFile(e.file); file = nf; } catch (err) { return sheetError((err && err.message) || "Couldn't save the photo."); } }
+    const fin = $("#e-file"), picked = [...((fin && fin.files) || [])];
+    let att; try { att = await addFiles(picked, e); } catch (err) { return sheetError((err && err.message) || "Couldn't save the photo."); }
     const me = actor().split(",")[0];
     const data = { ...(id ? clean(e) : {}), kind: ci ? "cashin" : "", date: val("e-date") || today(), amount: numv("e-amt"), note: val("e-note"),
-      ...(ci ? {} : { category: val("e-cat"), paidWith: val("e-paid"), file }), by: e.by || me, at: e.at || Date.now(), ...(id ? { editedBy: me } : {}) };
+      ...(ci ? {} : { category: val("e-cat"), paidWith: val("e-paid"), ...att }), by: e.by || me, at: e.at || Date.now(), ...(id ? { editedBy: me } : {}) };
     await save("expenses", id || uid("e"), data);
     closeSheet(); toast(ci ? "Cash in saved." : id ? "Expense updated." : "Expense added. Finance sees it too.");
   });
@@ -9991,8 +9999,8 @@ function openInvoiceForm(id, kind) {
       <div class="field"><label for="iv-due">${req ? "Needed by" : "Due date"}</label><input id="iv-due" type="date" value="${esc(x.dueDate || "")}"></div></div>
     ${req ? "" : `<div class="field"><label for="iv-date">Invoice date</label><input id="iv-date" type="date" value="${esc(x.invDate || "")}"></div>`}
     <div class="field"><label>Status</label><div class="seg" role="group">${Object.entries(INV_STATUS).map(([k, v]) => `<button type="button" data-ivst="${k}" aria-pressed="${(x.status || "topay") === k}">${v.name}</button>`).join("")}</div><input type="hidden" id="iv-st" value="${esc(x.status || "topay")}"></div>
-    <div class="field"><label>${req ? "Attachment (optional)" : "Invoice file (PDF or photo)"}</label><input id="iv-file" type="file" accept="application/pdf,image/*" hidden>
-      <div id="iv-drop" class="pastebox" tabindex="0"><div style="font-size:22px">📋</div><div style="font-weight:600">Copy the invoice, then paste it here</div><div id="iv-file-hint" style="font-size:12.5px;color:var(--muted)">${x.file ? `Attached: 📎 ${esc(x.file.name || "file")} · paste another to replace it.` : "Press ⌘V (Mac) or Ctrl+V while this form is open. You can also drop a file on this box."}</div></div></div>
+    <div class="field"><label>${req ? "Attachment (optional)" : "Invoice file (PDF or photo)"}</label><input id="iv-file" type="file" accept="application/pdf,image/*" multiple hidden>
+      <div id="iv-drop" class="pastebox" tabindex="0"><div style="font-size:22px">📋</div><div style="font-weight:600">Copy the invoice, then paste it here</div><div id="iv-file-hint" style="font-size:12.5px;color:var(--muted)">${filesOf(x).length ? `📎 ${filesOf(x).length} attached · paste or choose more to add them.` : "Press ⌘V (Mac) or Ctrl+V while this form is open. You can also drop files on this box."}</div></div><label class="btn sm" for="iv-file" style="cursor:pointer;align-self:flex-start">📎 Choose files</label></div>
     <div class="field"><label for="iv-notes">Notes</label><textarea id="iv-notes" rows="2">${esc(x.notes || "")}</textarea></div>
     ${id ? recLogHtml("invoices", id) : ""}
     <div id="sheet-err" class="confirm" hidden></div>
@@ -10003,14 +10011,14 @@ function openInvoiceForm(id, kind) {
     if (req && !val("iv-title")) return sheetError("Say what the budget is for.");
     if (!req && !val("iv-sup")) return sheetError("Add the supplier.");
     if (!amount) return sheetError("Add the amount.");
-    const fileIn = $("#iv-file").files[0];
+    const picked = [...$("#iv-file").files], fileIn = picked[0];
     if (!req && !id && !fileIn) return sheetError("Attach the invoice PDF or photo.");
     const sb = $("#sheet [type=submit]"); if (sb) { sb.disabled = true; sb.textContent = fileIn ? "Uploading…" : "Saving…"; }
-    let file = x.file || null;
-    try { if (fileIn) { const nf = await storeFile(fileIn); if (x.file) await removeFile(x.file); file = nf; } }
+    let att;
+    try { att = await addFiles(picked, x); }
     catch (e) { if (sb) { sb.disabled = false; sb.textContent = "Save"; } if (e === VIEWAS_ERR) throw e; return sheetError(e.message || "Upload failed. Try again."); }
     const st = val("iv-st") || "topay", me = member(myMemberId()) || {};
-    const data = { ...(id ? clean(x) : {}), kind: x.kind, amount, dueDate: val("iv-due"), status: st, notes: val("iv-notes"), file, updatedAt: Date.now(),
+    const data = { ...(id ? clean(x) : {}), kind: x.kind, amount, dueDate: val("iv-due"), status: st, notes: val("iv-notes"), ...att, updatedAt: Date.now(),
       ...(req ? { title: val("iv-title"), purpose: val("iv-purpose") } : { supplier: val("iv-sup").toUpperCase(), invNo: val("iv-no"), orders: val("iv-orders"), invDate: val("iv-date") }) };
     if (!id) { Object.assign(data, { createdAt: Date.now(), createdById: myMemberId() || "", createdByName: me.nickname || me.name || "", budget: canDecide() && st === "paid" ? "approved" : "pending" }); }
     if (id && !canDecide()) {   // Sales can't approve their own budget: a changed amount goes back to Finance, and nothing unapproved can be marked paid
@@ -10035,7 +10043,8 @@ async function openInvoiceView(id) {
     ${!S.readOnly && canDecide() && pending && x.status !== "paid" ? `<div class="field"><label for="iv-bnote">Note to Sales (optional)</label><input id="iv-bnote" placeholder="e.g. Release on Friday"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" data-act="inv-approve" data-id="${id}">Approve budget</button><button class="btn danger" type="button" data-act="inv-decline" data-id="${id}">Decline</button></div>` : ""}
     <div class="sheet-foot">${S.readOnly ? "" : `<button class="btn" type="button" data-act="edit-invoice" data-id="${id}">Edit</button>${x.budget === "declined" ? "" : `<button class="btn ${x.status === "paid" ? "" : "primary"}" type="button" data-act="inv-paid" data-id="${id}">${x.status === "paid" ? "Mark as to pay" : "Mark paid"}</button>`}`}<button class="btn" type="button" data-act="close">Close</button></div>`);
-  if (f) {
+  if (filesOf(x).length > 1) { const box = $("#inv-file-box"); if (box) box.innerHTML = `<button class="btn sm" type="button" data-act="inv-files" data-id="${id}">📎 View all ${filesOf(x).length} files</button>`; }
+  else if (f) {
     try {
       const url = await fileBlobUrl(f), box = $("#inv-file-box"); if (!box) return;
       box.innerHTML = (/^image\//.test(f.type) ? `<img src="${esc(url)}" alt="Invoice ${esc(x.invNo || "")}">` : `<iframe src="${esc(url)}" title="Invoice PDF"></iframe>`)
@@ -10190,7 +10199,7 @@ function viewChecks() {
     <div class="table-wrap"><table class="otable"><thead><tr>${can ? pickTh("chk", list.map(c => c.id)) : ""}<th>Check date</th><th>Check no.</th><th>Bank / account</th><th class="l">Payee</th><th>Amount</th><th class="l">Purpose</th><th>Status</th><th>File</th><th>History</th></tr></thead>
     <tbody>${list.map(c => { const st = CHECK_STATUS[c.status || "pending"], over = st === CHECK_STATUS.pending && c.checkDate && c.checkDate < t; return `<tr ${can ? `data-act="edit-check" data-id="${c.id}"` : 'style="cursor:default"'}>${can ? pickTd("chk", c.id) : ""}
       <td class="nowrap" style="color:${over ? "var(--bad)" : "inherit"}">${ied("checks", c, "checkDate", "date", "Check date", { ro: !can })}${over ? `<div class="s" style="color:var(--bad)">past date</div>` : ""}</td><td class="num">${ied("checks", c, "checkNo", "text", "Check no.", { ro: !can })}</td><td>${ied("checks", c, "bank", "text", "Bank / account", { ro: !can })}</td><td class="l" style="font-weight:600">${ied("checks", c, "payee", "text", "Payee", { ro: !can })}</td>
-      <td class="num nowrap">${ied("checks", c, "amount", "money", "Amount", { ro: !can })}</td><td class="l">${ied("checks", c, "purpose", "text", "Purpose", { ro: !can })}</td><td>${ied("checks", c, "status", "sel", "Status", { ro: !can, st: stMap(CHECK_STATUS), opts: Object.entries(CHECK_STATUS).map(([k, v]) => [k, v.name]) })}</td><td>${c.file ? `<button class="btn ghost sm" type="button" data-act="chk-file" data-id="${c.id}">📎 View</button>` : `<span style="color:var(--muted)">–</span>`}</td>${recHistTd("checks", c)}</tr>`; }).join("")}</tbody></table>
+      <td class="num nowrap">${ied("checks", c, "amount", "money", "Amount", { ro: !can })}</td><td class="l">${ied("checks", c, "purpose", "text", "Purpose", { ro: !can })}</td><td>${ied("checks", c, "status", "sel", "Status", { ro: !can, st: stMap(CHECK_STATUS), opts: Object.entries(CHECK_STATUS).map(([k, v]) => [k, v.name]) })}</td><td>${filesOf(c).length ? `<button class="btn ghost sm" type="button" data-act="chk-file" data-id="${c.id}">📎 View${filesOf(c).length > 1 ? " " + filesOf(c).length : ""}</button>` : `<span style="color:var(--muted)">–</span>`}</td>${recHistTd("checks", c)}</tr>`; }).join("")}</tbody></table>
     ${list.length ? "" : `<div class="empty" style="padding:16px">No checks yet. Click “Add check” each time you issue one. Pending checks show on the Tasks calendar on their date.</div>`}</div>`;
 }
 /* Finance → Overview (K, Dec 4, 2026): one page with cash, what's due, sales, investors and checks, each linking to its tab. */
@@ -10518,17 +10527,17 @@ function openCheckForm(id, date) {
     <div class="row"><div class="field"><label for="ck-purpose">Purpose</label><input id="ck-purpose" value="${esc(c.purpose || "")}" placeholder="e.g. Rent, supplier, investor"></div>
       <div class="field"><label for="ck-status">Status</label><select id="ck-status">${Object.entries(CHECK_STATUS).map(([k, s]) => `<option value="${k}" ${(c.status || "pending") === k ? "selected" : ""}>${s.name}</option>`).join("")}</select></div></div>
     <div class="field"><label for="ck-notes">Notes</label><input id="ck-notes" value="${esc(c.notes || "")}"></div>
-    <div class="field" id="ck-drop"><label for="ck-file">Attach file (photo of the check, deposit slip, PDF)</label><input id="ck-file" type="file" accept="image/*,application/pdf">
-      <div id="ck-file-hint" style="font-size:12.5px;color:var(--muted)">${c.file ? `Attached: ${esc(c.file.name || "file")} <button class="btn ghost sm" type="button" data-act="chk-file" data-id="${id}">View</button> · choose or paste another to replace it.` : "Choose a file, or paste a copied picture here with ⌘V / Ctrl+V, or drop it on this box."}</div></div>
+    <div class="field" id="ck-drop"><label for="ck-file">Attach files (photos of the check, deposit slip, PDF)</label><input id="ck-file" type="file" accept="image/*,application/pdf" multiple>
+      <div id="ck-file-hint" style="font-size:12.5px;color:var(--muted)">${filesOf(c).length ? `${filesOf(c).length} attached <button class="btn ghost sm" type="button" data-act="chk-file" data-id="${id}">View</button> · choose or paste more to add them.` : "Choose files, or paste copied pictures here with ⌘V / Ctrl+V."}</div></div>
     ${id ? recLogHtml("checks", id) : ""}
     <div id="sheet-err" class="confirm" hidden></div>
     ${id ? `<div id="del-slot"><button class="btn danger sm" type="button" data-act="ask-del-check" data-id="${id}">Delete check</button></div>` : ""}
     <div class="sheet-foot"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn primary" type="submit">Save</button></div>`,
   async () => {
     if (!val("ck-payee") || !numv("ck-amt")) return sheetError("Enter the payee and amount.");
-    const fin = $("#ck-file"), f = fin && fin.files && fin.files[0]; let file = c.file || null;
-    if (f) { try { const nf = await storeFile(f); if (c.file) await removeFile(c.file); file = nf; } catch (err) { return sheetError((err && err.message) || "Couldn't save the file."); } }
-    const data = { ...(id ? clean(c) : {}), file, checkNo: val("ck-no"), checkDate: val("ck-date"), payee: val("ck-payee"), amount: numv("ck-amt"), bank: val("ck-bank"), issued: val("ck-issued"), purpose: val("ck-purpose"), status: val("ck-status"), notes: val("ck-notes"), updatedAt: Date.now() };
+    const fin = $("#ck-file"), picked = [...((fin && fin.files) || [])];
+    let att; try { att = await addFiles(picked, c); } catch (err) { return sheetError((err && err.message) || "Couldn't save the file."); }
+    const data = { ...(id ? clean(c) : {}), ...att, checkNo: val("ck-no"), checkDate: val("ck-date"), payee: val("ck-payee"), amount: numv("ck-amt"), bank: val("ck-bank"), issued: val("ck-issued"), purpose: val("ck-purpose"), status: val("ck-status"), notes: val("ck-notes"), updatedAt: Date.now() };
     await save("checks", id || uid("ck"), data); closeSheet(); toast("Check saved.");
   });
 }
@@ -11466,7 +11475,8 @@ document.addEventListener("click", guard(async ev => {
     case "inv-decline": return invDecide(id, false);
     case "inv-dl": { const x = S.invoices.find(r => r.id === id); if (!x || !x.file) return; try { const blob = await (await fetch(await fileBlobUrl(x.file))).blob(); await S.dl.save({ filename: x.file.name || "invoice", data: blob }); } catch (e) { toast("Download was cancelled."); } return; }
     case "ask-del-invoice": $("#del-slot").innerHTML = `<div class="confirm">Delete this and its file? <button class="btn danger sm" type="button" data-act="del-invoice" data-id="${id}">Yes, delete</button></div>`; return;
-    case "del-invoice": { const x = S.invoices.find(r => r.id === id); if (x && x.file) await removeFile(x.file); await remove("invoices", id); closeSheet(); toast("Deleted."); return; }
+    case "inv-files": return viewFiles(S.invoices.find(r => r.id === id), "file");
+    case "del-invoice": { const x = S.invoices.find(r => r.id === id); for (const f of filesOf(x)) await removeFile(f); await remove("invoices", id); closeSheet(); toast("Deleted."); return; }
     case "new-due": return openDueForm();
     case "edit-due": return openDueForm(id);
     case "del-due": await remove("dues", id); closeSheet(); toast("Deleted."); return;
@@ -11549,7 +11559,7 @@ document.addEventListener("click", guard(async ev => {
     case "rv-sel-del": { if (!confirm(`Delete ${pickIds("rv").length} review(s)? This can't be undone.`)) return; const chunks = []; await pickRun("rv", "Reviews deleted", async id => { const r = S.reviews.find(x => x.id === id); if (!r) return false; await remove("reviews", id); chunks.push(r.chunk); }); if (typeof rvQueue === "function") rvQueue(chunks); return; }
     case "task-sel-done": return pickRun("task", "Tasks marked done", async id => { const t = S.tasks.find(x => x.id === id); if (!t || t.status === "done") return false; await save("tasks", id, { ...clean(t), status: "done", progress: 100, updatedAt: Date.now() }); });
     case "task-sel-del": { if (!confirm(`Delete ${pickIds("task").length} task(s)?`)) return; return pickRun("task", "Tasks deleted", async id => { if (!S.tasks.some(x => x.id === id)) return false; await remove("tasks", id); }); }
-    case "exp-sel-del": { if (!confirm(`Delete ${pickIds("exp").length} expense(s)?`)) return; return pickRun("exp", "Expenses deleted", async id => { const x = S.expenses.find(r => r.id === id); if (!x) return false; await remove("expenses", id); if (x.file) removeFile(x.file); }); }
+    case "exp-sel-del": { if (!confirm(`Delete ${pickIds("exp").length} expense(s)?`)) return; return pickRun("exp", "Expenses deleted", async id => { const x = S.expenses.find(r => r.id === id); if (!x) return false; await remove("expenses", id); filesOf(x).forEach(removeFile); }); }
     case "disp-ok": { const o = findOrder(id); if (!o) return; await patch("orders", o.id, { tags: (o.tags || []).filter(t => normTag(t) !== "DISPUTE"), disputeResolvedAt: Date.now(), log: logAdd(o, ["marked the dispute as resolved"]) }); toast(`${onum(o)}: dispute resolved.`); if (!S.db) render(); return; }
     case "a-clear": S.asel.clear(); render(); return;
     case "a-unarch": { const os = S.archived.filter(o => S.asel.has(o.id)); let n = 0; for (const o of os) if (await restoreOrder(o) !== false) n++; S.asel.clear(); render(); if (n === os.length) toast(`Restored ${n} order${n === 1 ? "" : "s"} with their last statuses.`); return; }
@@ -11670,8 +11680,8 @@ document.addEventListener("click", guard(async ev => {
     case "mc-del": { if (!mcEdit() || !confirm("Delete this calendar entry?")) return; await mcSave(mcEvents().filter(x => x.id !== b.dataset.id)); closeSheet(); toast("Removed from the calendar."); return; }
     case "new-expense": return openExpenseForm();
     case "new-cashin": return openExpenseForm(null, true);
-    case "chk-file": { const x = S.checks.find(r => r.id === id); if (!x || !x.file) return; const w = window.open("", "_blank"); try { const u = await fileBlobUrl(x.file); if (w) w.location.href = u; else location.href = u; } catch (err) { if (w) w.close(); toast("Couldn't open the file."); } return; }
-    case "exp-file": { const x = S.expenses.find(r => r.id === id); if (!x || !x.file) return; const w = window.open("", "_blank"); try { const u = await fileBlobUrl(x.file); if (w) w.location.href = u; else location.href = u; } catch (err) { if (w) w.close(); toast("Couldn't open the receipt."); } return; }
+    case "chk-file": return viewFiles(S.checks.find(r => r.id === id), "file");
+    case "exp-file": return viewFiles(S.expenses.find(r => r.id === id), "receipt");
     case "edit-expense": return openExpenseForm(id);
     case "close": return closeSheet();
     case "add-item": $("#items").insertAdjacentHTML("beforeend", itemRow()); return;
@@ -11690,7 +11700,7 @@ document.addEventListener("click", guard(async ev => {
     case "del-product": await remove("products", id); closeSheet(true); toast("Product deleted."); return;
     case "l-dup-one": { const [nid] = await listingsDup([id]); if (nid) { closeSheet(); setTimeout(() => openProductForm(nid), 300); } return; }
     case "l-dup": { const ids = [...(S.lsel || [])]; if (ids.length > 50 && !confirm(`Duplicate ${ids.length} listings?`)) return; const made = await listingsDup(ids); if (made.length === 1) setTimeout(() => openProductForm(made[0]), 300); if (S.lsel) S.lsel.clear(); render(); return; }
-    case "del-expense": { const x = S.expenses.find(r => r.id === id); await remove("expenses", id); if (x && x.file) removeFile(x.file); closeSheet(); toast("Deleted."); return; }
+    case "del-expense": { const x = S.expenses.find(r => r.id === id); await remove("expenses", id); filesOf(x).forEach(removeFile); closeSheet(); toast("Deleted."); return; }
   }
 }));
 
