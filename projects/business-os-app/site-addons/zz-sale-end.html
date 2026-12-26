@@ -1,0 +1,17 @@
+<!-- 2026-12-26 (K, New Year check): the Clearance Sale ends Dec 31, 2026. From Jan 1 (Manila) its homepage row, "Sale" tags and menu link go off by
+     themselves, and old links to the Clearance page open the shop. Prices already go back by themselves in the site code.
+     New clearance later? Change the date here too. -->
+<style>
+html.rs-clr-end .hs-clr,html.rs-clr-end .badge.clr,html.rs-clr-end .nav-clr{display:none!important}
+</style>
+<script>
+(function () {
+  var END = Date.parse('2027-01-01T00:00:00+08:00');
+  function go() {
+    if (Date.now() < END) return;
+    document.documentElement.classList.add('rs-clr-end');
+    if (/^#\/clearance\b/.test(location.hash)) location.replace('#/shop');
+  }
+  addEventListener('hashchange', go); go();
+})();
+</script>

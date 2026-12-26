@@ -3,10 +3,12 @@
 <style>
 /* 1. phones never show the hover photo, so they don't download it */
 @media (hover:none),(max-width:860px){.card img.alt{display:none!important}}
-/* 3. sale price is the same red as in the shop */
+/* 3. every marked-down price (crossed-out old price) is the same red, not only Clearance (K picked B, Dec 26) */
+html body main#app .card .price:has(s),html body main#app .pdp-info .pdp-price:has(s){color:#c0182b!important}
+html body main#app .card .price s,html body main#app .pdp-info .pdp-price s{color:#6f6578!important}
 html body main#app .hx-gifts .gc u.rs-sale{color:#c0182b!important}
 html body main#app .hx-gifts .gc u.rs-sale s{color:#6f6578!important}
-html.rs-clr-pdp body main#app .pdp-info .pdp-price,html.rs-clr-pdp body .m-buybar b{color:#c0182b!important}
+html.rs-clr-pdp body .m-buybar b{color:#c0182b!important}
 /* 5. arrows on the filter boxes */
 html.rs-v-shop body .toolbar .tool-right .select{appearance:none!important;-webkit-appearance:none!important;padding:0 22px 0 9px!important;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' fill='none' stroke='%234b2a63' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 8px center!important;background-size:10px 7px!important}
 .toolbar .select.rs-eta{display:none}
@@ -47,14 +49,14 @@ main .svt-cmp .svt-l,main .svt-cmp .svt-r{font-size:12px!important}
   }
   function onSale(href) {
     var m = /#\/p\/([^?&#\/]+)/.exec(href || ''), p = m && find(decodeURIComponent(m[1]));
-    return !!(p && p.clr > 0 && p.was > p.price);
+    return !!(p && p.was > p.price);
   }
   function text(el, t) { if (el && el.textContent !== t) el.textContent = t; }
   function run() {
     timer = 0;
     var i, l = document.querySelectorAll('.hx-gifts .gc');
     for (i = 0; i < l.length; i++) { var u = l[i].querySelector('u'); if (u) u.classList.toggle('rs-sale', onSale(l[i].getAttribute('href'))); }
-    document.documentElement.classList.toggle('rs-clr-pdp', onSale(location.hash));
+    document.documentElement.classList.toggle('rs-clr-pdp', !!document.querySelector('.pdp-info .pdp-price s'));
     l = document.querySelectorAll('.pdp-info [data-buy]');
     for (i = 0; i < l.length; i++) if (l[i].textContent.trim() === 'Buy it now') text(l[i], 'Buy It Now');
     var tb = document.querySelector('.toolbar'), eta = tb && tb.querySelector('.chips[data-group=eta]'), right = tb && tb.querySelector('.tool-right');
