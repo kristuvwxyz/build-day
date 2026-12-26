@@ -3859,7 +3859,7 @@ async function webLoad(quiet) {
     S.web.orders = r.orders || []; S.web.cancelRequests = Number(r.cancelRequests) || (r.orders || []).filter(o => o.cancel && o.cancel.status === "Pending").length; S.web.at = r.at || new Date().toISOString(); S.web.ms = Date.now() - S.web.t0; S.web.backendMs = Number(r.backendMs) || 0; S.web.err = ""; S.web.loaded = true; S.web.dirty = true;
   } catch (e) { S.web.err = (e && e.message) || "Couldn't load website orders."; }
   finally { webBusy = false; S.web.loading = false; bgRender(); if (S.web.again) { S.web.again = false; setTimeout(() => webLoad(true), 300); } }
-  webStockSync(); scheduleOwnerSync(); webStatusSync(); scheduleStatusSync(3000); autoCancelUnpaid().catch(e => console.warn("auto-cancel", e)); reviewInvites().catch(e => console.warn("review mail", e));
+  webStockSync(); scheduleOwnerSync(); webStatusSync(); scheduleStatusSync(3000); autoCancelUnpaid().catch(e => console.warn("auto-cancel", e)); autoForfeit().catch(e => console.warn("auto-forfeit", e)); reviewInvites().catch(e => console.warn("review mail", e));
   if (S.products.some(p => p.webSync === "pending") && !autoPushT) scheduleWebPush();
   // The full catalog also goes out every 6 hours (and right after the website backend is first set up), so the site never drifts.
   const last = S.webmeta.find(d => d.id === "_push");
@@ -3912,7 +3912,7 @@ function webAsOrders() {
     return { receivedAt: o.receivedAt ? webMs(o.receivedAt) : 0, shippedAt: m.shippedAt || (o.shippedAt ? webMs(o.shippedAt) : 0) || (((m.log || []).find(l => /Fulfillment Status → Shipped/.test(l.msg || "")) || {}).at || 0), id: "web:" + o.ref, web: true, ref: o.ref, num: String(o.ref || "").replace(/^#/, ""), createdAt: t, date: t ? dstr(t) : "", customer: o.name || "",
       phone: o.mobile || "", email: o.email || "", ship: { address1: o.address || "", city: o.city || "", province: o.province || "", phone: o.mobile || "", name: o.name || "" },
       supOrdered: m.supOrdered, itemFul: m.itemFul || null, items: (o.items || []).map(i => ({ productId: (webItemProduct(i) || {}).id || "", name: [i.title, i.variant].filter(Boolean).join(" | "), qty: Number(i.qty) || 1, price: Number(i.price) || 0, kind: i.kind === "preorder" || i.preorder === true ? "preorder" : i.kind === "onhand" ? "onhand" : "" })),
-      shipFee: Number(o.shipping) || 0, dueRaw: Number(o.due) || 0, dpBal, bill: m.bill || null, bills: m.bills || [], paidAmt: m.paidAmt, toBill: !!m.toBill, adjust: (Number(o.total) || 0) - (Number(o.shipping) || 0) - (o.items || []).reduce((a, i) => a + (Number(i.qty) || 1) * (Number(i.price) || 0), 0),
+      shipFee: Number(o.shipping) || 0, dueRaw: Number(o.due) || 0, dpBal, bill: m.bill || null, bills: m.bills || [], dpForfeit: m.dpForfeit || null, paidAmt: m.paidAmt, toBill: !!m.toBill, adjust: (Number(o.total) || 0) - (Number(o.shipping) || 0) - (o.items || []).reduce((a, i) => a + (Number(i.qty) || 1) * (Number(i.price) || 0), 0),
       payment, fulfillment, tracking: o.tracking || "", courier: m.courier || "J&T", assignee: m.assignee || (cancel || webDone(o) ? "" : ownerOf({ phone: o.mobile, email: o.email, customer: o.name })),
       tags: m.tags || [], note: m.note || "", siteNote: webNoteClean(o.note), restockPending: !!m.restockPending, stockMapW: m.stockMap || null, platform: "website", payMethod: o.payment || "", payVia: m.payVia || (/manual/i.test(o.payment || "") ? "" : undefined), payLink: m.payLink || "", mayaId: m.mayaId || "", receipt: m.receipt || null, cancel: o.cancel || null, shipPref: o.shipPref || "",
       log: [{ at: t, by: "Website", msg: "order placed on the website" + (o.mayaPaid ? " · paid via Maya" : "") }, ...(m.log || [])] };
@@ -6878,6 +6878,9 @@ const rrDue = o => o.payment === "paid" || VOIDPAY.has(o.payment) ? 0 : o._bill 
 const rrState = o => o.payment === "paid" ? "PAID" : o.payment === "partial" ? "PARTIALLY PAID" : VOIDPAY.has(o.payment) ? pay(o.payment).name.toUpperCase() : "UNPAID";
 const rrPayable = o => !["paid", "refunded", "voided", "to_refund"].includes(o.payment) && !o.archived;
 const rrDate = o => new Date(o.createdAt || Date.now()).toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Manila" });
+// Arrived pre-orders (K, Dec 26, 2026): the 1-week rule is printed on the Royal Receipt too, same as on the balance bill.
+const RR_WEEK = "Your pre-order has arrived. If the balance is not settled within one week, the order is cancelled and the down payment is forfeited.";
+const rrWeek = o => ARRIVED_FUL.includes(o.fulfillment) && rrPayable(o) ? RR_WEEK : "";
 function receiptHTML(o, forEmail) {
   const e = esc, sh = shipOf(o), c = RR, manual = rrPayable(o) && (o.payVia === "manual" || (o.web && isManualWeb(o))), link = rrPayable(o) && !manual && PAYLINK_RE.test(o.payLink || "") ? o.payLink : "";
   const addr = addrLine(sh), showDue = rrPayable(o) && (o.payment !== "partial" || o._bill != null);
@@ -6894,6 +6897,7 @@ ${rrBlock(rrSum("Subtotal", e(peso2(itemsTotal(o)))) +
   (showDue && rrDue(o) !== total(o) ? rrSum("Order total", e(peso2(total(o)))) : ""))}
 ${rrTotal(showDue ? "Total to pay" : o.payment === "paid" ? "Total paid" : "Total", e(peso2(showDue ? rrDue(o) : total(o))))}
 ${showDue && rrPayBy(o) ? `<tr><td align="center" style="padding:12px 32px 0;font-size:12px;color:${c.brand};text-align:center">${e(rrPayBy(o))}</td></tr>` : ""}
+${rrWeek(o) ? `<tr><td align="center" style="padding:12px 32px 0;font-size:12px;line-height:1.8;color:${c.muted};text-align:center">${e(rrWeek(o))}</td></tr>` : ""}
 ${link ? rrButton(link, o.payVia === "bdo" ? "Pay with BDO" : o.payVia === "maya" ? "Pay with card or Maya" : "Pay now", "Secure payment link") : manual ? rrManualHTML(o, forEmail) : rrPayable(o) ? `<tr><td align="center" style="padding:20px 32px 0;font-size:12px;color:${c.muted};text-align:center">Our team will send your payment link shortly.</td></tr>` : ""}
 <tr><td style="padding:22px 32px 0"></td></tr>
 ${RR_RULE}
@@ -6915,6 +6919,7 @@ function receiptText(o) {
     `TOTAL: ${peso2(total(o))}`,
     ...(rrPayable(o) && (o.payment !== "partial" || o._bill != null) ? [`👑 TOTAL TO PAY: ${peso2(rrDue(o))}`] : []),
     ...(rrPayBy(o) ? [rrPayBy(o)] : []),
+    ...(rrWeek(o) ? [rrWeek(o)] : []),
     ...(link ? ["", `💳 Pay here: ${link}`] : manual ? ["", "💳 Pay by e-wallet or bank transfer:", ...payMethods().map(m => `• ${m.title} · ${m.name} · ${m.num}`), "After paying, reply with a screenshot of your payment receipt. Our team will check it and confirm your payment."] : rrPayable(o) ? ["", "We'll send your payment link shortly."] : []),
     "", `Ship to: ${addr ? `${sh.name || o.customer || ""}, ${addr}` : "to follow"}`,
     "", "Thank you! · regalspritz.com"].join("\n");
@@ -6928,7 +6933,7 @@ async function receiptSend(o, quiet) {
   if (!r || !r.ok) { if (r && MAIL_LIMIT_RE.test(r.error || "")) { mailLimitHit(); toast("Royal Receipt not sent: Gmail's daily email limit is reached. Send it again tomorrow, or Copy text (for chat) now."); return false; }
     toast(`Royal Receipt not sent: ${(r && r.error) || "the website didn't answer"}. Copy it from the order instead.`); return false; }
   const cur = rrFind(o.id) || o;
-  await rrPatch(cur, { receipt: { at: Date.now(), to: o.email, by: actor(), link: o.payLink || "" }, log: logAdd(cur, [`emailed the Royal Receipt to ${o.email}`]) });
+  await rrPatch(cur, { receipt: { at: Date.now(), to: o.email, by: actor(), link: o.payLink || "", ...(rrWeek(o) && o.payment !== "partial" ? { rule: true } : {}) }, log: logAdd(cur, [`emailed the Royal Receipt to ${o.email}`]) });
   // Manual Processing: the website's 24 h pay timer starts when the first receipt is sent (backend keeps the first time, so a resend won't restart it).
   if (o.web && isManualWeb(o) && S.site.update) { const x = await S.site.update(o.ref, { receiptSent: true }).catch(() => null); const i = S.web.orders.findIndex(w => w.ref === o.ref); if (x && x.ok && x.order && i >= 0) { S.web.orders[i] = x.order; S.web.dirty = true; } }
   toast(`Royal Receipt emailed to ${o.email}.`); return true;
@@ -6949,26 +6954,70 @@ const billDpFirst = o => !!(o.web && o.dpBal && o.payment !== "partial" && o.pay
 const billSfPaid = o => !!(o.web && o.dpBal && Number(o.shipFee) > 0 && !billDpFirst(o));
 const billShip = o => o.pickup || o.shipFree || billSfPaid(o) ? 0 : Number(o.shipFee) || Number(o.bill && o.bill.sf) || (o.web ? 0 : sfAuto((o.ship || shipOf(o)).province)) || 0;  // website orders: the checkout's fee (0 = buyer books Same-Day / pickup)
 // Pay-by (K, Dec 4 2026): the buyer has 2 days after the bill is sent. Internal: 7 days after billing with no payment,
-// the down payment is forfeited and the order is cancelled (staff tap "Forfeit DP & cancel"; nothing happens by itself).
+// the down payment is forfeited and the order is cancelled. Automatic since Dec 26, 2026 (autoForfeit below); the button stays for older bills.
 const BILL_DUE_DAYS = 2, BILL_FORFEIT_DAYS = 7;
 const billDueAt = o => o.bill && o.bill.at ? (o.bill.due || o.bill.at + BILL_DUE_DAYS * 864e5) : 0;
 const billForfeitAt = o => o.bill && o.bill.at ? o.bill.at + BILL_FORFEIT_DAYS * 864e5 : 0;
 const billDay = t => new Date(t).toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric" });
 const billState = o => !o.bill || !o.bill.at || o.payment === "paid" ? "" : Date.now() > billForfeitAt(o) ? "forfeit" : Date.now() > billDueAt(o) ? "late" : "sent";
-const billDueChip = o => { const st = billState(o); return st === "forfeit" ? `<span class="badge red" title="Billed over ${BILL_FORFEIT_DAYS} days ago, still unpaid">Over 1 week · forfeit DP</span>` : st === "late" ? `<span class="badge amber">Past due ${esc(billDay(billDueAt(o)))}</span>` : st === "sent" ? `<span class="badge grey">Pay by ${esc(billDay(billDueAt(o)))}</span>` : ""; };
+const billDueChip = o => { const st = billState(o); const auto = autoForfeitAt(o), hold = auto ? forfeitHold(o) : "";
+  if (auto && st !== "sent") return hold ? `<span class="badge amber" title="Won't cancel by itself">Past due · ${esc(hold)}</span>` : `<span class="badge red" title="Unpaid 1 week after billing: cancelled by itself, DP forfeited">Auto-cancels ${esc(billDay(auto))}</span>`;
+  return st === "forfeit" ? `<span class="badge red" title="Billed over ${BILL_FORFEIT_DAYS} days ago, still unpaid. This bill didn't state the 1-week rule, so it won't cancel by itself">Over 1 week · forfeit DP</span>` : st === "late" ? `<span class="badge amber">Past due ${esc(billDay(billDueAt(o)))}</span>` : st === "sent" ? `<span class="badge grey">Pay by ${esc(billDay(billDueAt(o)))}</span>` : ""; };
 const forfeitRows = () => billArrived().filter(o => billState(o) === "forfeit");
 function forfeitAlert() {
   const n = forfeitRows().length; if (!n || !canPay() || S.viewAs) return "";
-  return `<section class="panel" style="padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-left:4px solid var(--bad)"><b>⏰ ${n} billed order${n > 1 ? "s" : ""} unpaid for over 1 week</b><span style="font-size:13px;color:var(--muted);flex:1">Forfeit the down payment and cancel, or mark paid if the money came in.</span><button class="btn sm primary" type="button" data-act="go-bill">Open To bill</button></section>`;
+  return `<section class="panel" style="padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-left:4px solid var(--bad)"><b>⏰ ${n} billed order${n > 1 ? "s" : ""} unpaid for over 1 week</b><span style="font-size:13px;color:var(--muted);flex:1">These don't cancel by themselves: check for a payment, then mark paid, bill again (starts a new week), or forfeit the DP and cancel.</span><button class="btn sm primary" type="button" data-act="go-bill">Open To bill</button></section>`;
+}
+// Cancels the order and records the forfeited DP. The buyer's cancelled email states the reason (custMailMsg reads dpForfeit).
+async function forfeitDo(o, auto) {
+  const dp = billPaid(o), dpForfeit = { at: Date.now(), amt: dp, by: auto ? "Auto" : actor(), ...(auto ? { auto: true } : {}) };
+  await rrPatch(o, { dpForfeit, toBill: false, log: logAdd(o, [`${auto ? "auto-cancelled: " : ""}${dp > 0 ? `forfeited the ${peso2(dp)} down payment (` : "("}balance unpaid ${BILL_FORFEIT_DAYS} days after billing)`], auto ? "Auto" : undefined) });
+  try { await updateOrder({ ...(rrFind(o.id) || o), dpForfeit }, { fulfillment: "cancelled" }); }
+  catch (e) { await rrPatch(rrFind(o.id) || o, { dpForfeit: null, toBill: true }).catch(() => {}); throw e; }   // not cancelled = not forfeited
+  return dp;
 }
 async function billForfeit(id) {
   const o = rrFind(id); if (!o) return;
   const dp = billPaid(o);
-  if (!confirm(`Forfeit the ${peso2(dp)} down payment and cancel ${onum(o)}?\n\nBilled ${o.bill && o.bill.at ? billDay(o.bill.at) : "–"}, still unpaid. The buyer gets the cancelled email and the items go back to stock.`)) return;
-  await rrPatch(o, { dpForfeit: { at: Date.now(), amt: dp, by: actor() }, toBill: false, log: logAdd(o, [`forfeited the ${peso2(dp)} down payment (balance unpaid ${BILL_FORFEIT_DAYS} days after billing)`]) });
-  const cur = rrFind(id) || o;
-  await updateOrder(cur, { fulfillment: "cancelled" });
+  if (!confirm(`Forfeit the ${peso2(dp)} down payment and cancel ${onum(o)}?\n\nBilled ${o.bill && o.bill.at ? billDay(o.bill.at) : "–"}, still unpaid. The buyer gets the cancelled email. Then open the order to put the items back in stock.`)) return;
+  await forfeitDo(o, false);
   if (!$("#scrim").hidden) closeSheet(); toast(`${onum(o)} cancelled · DP ${peso2(dp)} forfeited.`); render();
+}
+// AUTO-CANCEL (K, Dec 26, 2026): an arrived pre-order still unpaid 1 week after its bill is cancelled and the DP is forfeited by itself.
+// Only when that bill / receipt told the buyer the 1-week rule. Bills from before Dec 18, 2026 didn't: tap "Bill again" to start their week.
+const weekRuleAt = o => { const last = (Array.isArray(o.bills) ? o.bills : []).slice(-1)[0];
+  return Math.max(o.bill && o.bill.at && last && /forfeited/.test(last.text || "") && Math.abs(last.at - o.bill.at) < 60e3 ? o.bill.at : 0, o.receipt && o.receipt.rule ? o.receipt.at || 0 : 0); };
+const autoForfeitAt = o => ARRIVED_FUL.includes(o.fulfillment) && ["pending", "partial"].includes(o.payment) && rrPayable(o) && !o.dpForfeit && weekRuleAt(o) ? weekRuleAt(o) + BILL_FORFEIT_DAYS * 864e5 : 0;
+// Staff must look first: the buyer sent a receipt, the bill had a Maya link (payment isn't reported back to RS OS), or part of the order was shipped.
+function forfeitHold(o) {
+  const at = weekRuleAt(o), log = o.log || [];
+  if (log.some(l => (l.at || 0) >= at && (ologImgs(l).length || /payment receipt/i.test(l.msg || "")))) return "receipt sent, check it";
+  const mail = String(o.email || "").trim().toLowerCase();
+  if (mail && (S.pinList || []).some(x => String(x.from_email || "").trim().toLowerCase() === mail)) return "receipt in Needs matching";
+  if (o.bill && o.bill.via === "maya") return "check Maya first";
+  if (Object.values(o.itemFul || {}).some(f => SHIPPED_FUL.has(f))) return "part already shipped";
+  return "";
+}
+let afBusy = false; const afFail = {};   // a cancel the website refused is tried again after 30 minutes
+async function autoForfeit() {
+  if (afBusy || !S.site || !S.web.loaded || S.web.err || !canPay() || !canOrders() || S.readOnly || S.viewAs || !S.loaded.webmeta || !S.loaded.orders || mailPaused()) return;
+  if (!S.pinList) return;   // Gmail receipts not read yet
+  const ripe = o => { const t = autoForfeitAt(o); return !!t && Date.now() > t && !forfeitHold(o) && !(Date.now() - (afFail[o.id] || 0) < 30 * 60e3); };
+  const due = billArrived().filter(ripe).slice(0, 5); if (!due.length) return;
+  const lock = S.webmeta.find(d => d.id === "_autoforfeit"); if (lock && Date.now() - (lock.at || 0) < 120e3 && lock.uid !== S.uid) return;
+  afBusy = true; UNDO.at = 0; const done = [];
+  try {
+    await save("webmeta", "_autoforfeit", { at: Date.now(), uid: S.uid || "", by: actor() });
+    for (const x of due) {
+      // The database copy decides, never this device's (it may have been asleep while someone marked the order paid or billed it again).
+      const f = await wdb().collection(x.web ? "webmeta" : "orders").doc(x.web ? webMetaId(x.ref) : x.id).get().catch(() => null), d = f && f.data ? f.data() : null; if (!d) continue;
+      const base = rrFind(x.id); if (!base) continue;
+      const cur = x.web ? { ...base, payment: d.payment && paidish(d.payment) !== paidish(base.payment) ? d.payment : base.payment, bill: d.bill || null, bills: d.bills || [], receipt: d.receipt || null, dpForfeit: d.dpForfeit || null, itemFul: d.itemFul || null, paidAmt: d.paidAmt, log: d.log || [], fulfillment: d.fulfillment || base.fulfillment } : { ...base, ...d, id: x.id };
+      if (cur.archived || (x.web && d.payment === "paid") || !ripe(cur)) continue;
+      try { await forfeitDo(cur, true); done.push(onum(cur)); } catch (e) { afFail[x.id] = Date.now(); console.warn("auto-forfeit", x.id, e); }
+    }
+    if (done.length) { toast(`${done.join(", ")} auto-cancelled: balance unpaid for 1 week, DP forfeited.`); bgRender(); }
+  } finally { afBusy = false; }
 }
 function billCalc(o, paid, sf) {
   const goods = itemsTotal(o) + (Number(o.adjust) || 0) - (Number(o.discount) || 0) + (o.web && !billDpFirst(o) ? Number(o.dpBal) || 0 : 0), tot = goods + sf, amt = Math.max(0, Math.round((tot - paid) * 100) / 100);
@@ -7016,7 +7065,7 @@ function openBill(id) {
       <button class="btn sm" type="button" data-act="bill-paid" data-id="${o.id}">✓ Mark fully paid</button>
       ${billState(o) === "forfeit" ? `<button class="btn sm danger" type="button" data-act="bill-forfeit" data-id="${o.id}">Forfeit DP & cancel</button>` : ""}
     </div>
-    <div style="font-size:12px;color:var(--muted)">Check the amount first, then send. The buyer is emailed a balance bill with a Pay button (Maya) or our QR codes, due in ${BILL_DUE_DAYS} days. When the money comes in, tap Mark fully paid. Still unpaid ${BILL_FORFEIT_DAYS} days after billing (internal): Forfeit DP & cancel.</div>`);
+    <div style="font-size:12px;color:var(--muted)">Check the amount first, then send. The buyer is emailed a balance bill with a Pay button (Maya) or our QR codes, due in ${BILL_DUE_DAYS} days. When the money comes in, tap Mark fully paid. Arrived and still unpaid ${BILL_FORFEIT_DAYS} days after billing: cancelled by itself, DP forfeited (unless the buyer sent a receipt).</div>`);
   billSum(o);
 }
 function billSum(o) {
@@ -7126,7 +7175,7 @@ function billPanel() {
     { label: "Balance due", cell: bal },
     { label: "", cell: o => secBtns(`<button class="btn sm" type="button" data-act="bill-add" data-id="${esc(o.id)}">+ Add to bill list</button>`) },
   ], "No other arrived orders. 🎉");
-  return `<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">Step 1: check each <b>arrived</b> order below (is it really unpaid? is the paid amount right?) and tap <b>+ Add to bill list</b>. Step 2: tap <b>🧾 Bill</b> to email the balance + shipping fee with a Pay button. Step 3: when the money is in, tap <b>Mark fully paid</b>. The buyer has <b>${BILL_DUE_DAYS} days</b> to pay; still unpaid after <b>1 week</b> (internal): <b>Forfeit DP & cancel</b>. Nothing is sent by itself.</div>
+  return `<div style="font-size:13px;color:var(--muted);margin:2px 0 10px">Step 1: check each <b>arrived</b> order below (is it really unpaid? is the paid amount right?) and tap <b>+ Add to bill list</b>. Step 2: tap <b>🧾 Bill</b> to email the balance + shipping fee with a Pay button. Step 3: when the money is in, tap <b>Mark fully paid</b>. The buyer has <b>${BILL_DUE_DAYS} days</b> to pay; still unpaid after <b>1 week</b>: the order is <b>cancelled by itself and the DP is forfeited</b>. If the buyer sent a receipt, it waits for you to check.</div>
   <h3 style="margin:8px 0">Bill list (${rows.length})</h3>${ready}
   <h3 style="margin:18px 0 8px">Arrived orders to check (${rest.length})</h3>${check}`;
 }
@@ -7173,7 +7222,7 @@ function custMailMsg(o, step, x) {
     tracking: { subject: `Your tracking number · order ${onum(o)}`, title: "Track your order", lines: [`Hi ${n}, order <b>${num}</b> is on its way! Here's your tracking number:`], block: trkBox },
     paid: { subject: `Payment received · order ${onum(o)}`, title: "We received your payment", lines: [`Hi ${n}, thank you! We received your payment for order <b>${num}</b>.`, "We'll keep you updated as your order is prepared."] },
     reinstated: { subject: `Your order ${onum(o)} is back on`, title: "Your order is confirmed again", lines: [`Hi ${n}, sorry for the mix-up. Order <b>${num}</b> was cancelled automatically because your payment had not reached us yet. We have now received your payment, so your order is confirmed again.`, "Thank you for your patience. We'll email you when it ships."] },
-    cancelled: { subject: `Order ${onum(o)} cancelled`, title: "Your order was cancelled", lines: [`Hi ${n}, order <b>${num}</b> has been cancelled${x && x.reason ? ": " + esc(x.reason) : "."}`, "If this is a mistake or you'd still like the items, just reply to this email and we'll help you place it again."] },
+    cancelled: { subject: `Order ${onum(o)} cancelled`, title: "Your order was cancelled", lines: o.dpForfeit ? [`Hi ${n}, order <b>${num}</b> has been cancelled because the balance was not settled within one week of our bill.${Number(o.dpForfeit.amt) > 0 ? ` As stated in the bill, the down payment of <b>${esc(peso2(o.dpForfeit.amt))}</b> is forfeited.` : ""}`, "If you have already paid, please reply to this email with your payment receipt and we will check it right away."] : [`Hi ${n}, order <b>${num}</b> has been cancelled${x && x.reason ? ": " + esc(x.reason) : "."}`, "If this is a mistake or you'd still like the items, just reply to this email and we'll help you place it again."] },
   };
   if (step === "review") { const its = reviewItems(o);
     M.review = { subject: `How do you like your order ${onum(o)}?`, title: "How do you like your perfume?", noItems: true,
@@ -7228,7 +7277,7 @@ async function autoBillSorted(o) {
 }
 function custMailStep(o, ful) { const step = MAIL_STEP[ful]; if (!step || !o.email) return;
   // K (Dec 20, 2026): Arrived and Arrived-Hold bill right away too (balance + payment options), not just an arrival notice.
-  if (ARRIVED_FUL.includes(ful)) { setTimeout(async () => { const cur = (o.web ? webAsOrders().find(x => x.ref === o.ref) : S.orders.find(x => x.id === o.id)) || o; const billed = await autoBillSorted(cur).catch(() => false); if (!billed) custMail(cur, "arrived").catch(() => {}); }, 1500); return; } if (ful === "cancelled" && o.web && isManualWeb(o)) return; /* website sends the cancel email for Manual Processing (backend v36) */ setTimeout(() => { const cur = o.web ? webAsOrders().find(x => x.ref === o.ref) : S.orders.find(x => x.id === o.id); custMail(cur || o, step).catch(() => {}); }, 1500); }
+  if (ARRIVED_FUL.includes(ful)) { setTimeout(async () => { const cur = (o.web ? webAsOrders().find(x => x.ref === o.ref) : S.orders.find(x => x.id === o.id)) || o; const billed = await autoBillSorted(cur).catch(() => false); if (!billed) custMail(cur, "arrived").catch(() => {}); }, 1500); return; } if (ful === "cancelled" && o.web && isManualWeb(o) && !o.dpForfeit) return; /* website sends the cancel email for Manual Processing (backend v36) */ setTimeout(() => { const cur = o.web ? webAsOrders().find(x => x.ref === o.ref) : S.orders.find(x => x.id === o.id); custMail(cur || o, step).catch(() => {}); }, 1500); }
 /* ---------- review invitations: after an order ships, email the buyer a link to review each item on its product page ----------
    NCR / Luzon after 3 days, Visayas after 5, Mindanao after 7 (no province: 7). Sooner if the buyer taps "Order received" on the website.
    Orders shipped from Oct 8, 2026. Once per order (mailed.review). Runs on any open team device (lock webmeta/_reviewmail). */
