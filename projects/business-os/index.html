@@ -974,6 +974,8 @@ table select.status, table select.lcell, .otable td select { text-align: center;
 .osearch.big { flex: 1 1 100%; min-height: 48px; border: 2px solid var(--brand); border-radius: 12px; padding: 0 14px; box-shadow: 0 2px 10px rgba(74, 37, 69, .12); }
 .osearch.big svg { width: 20px; height: 20px; color: var(--brand); }
 .osearch.big input { font-size: 16px; font-weight: 500; padding: 12px 0; }
+.kbd-sw { display: none; flex: none; min-width: 48px; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--brand); font: 600 13px/1 inherit; letter-spacing: .04em; cursor: pointer; }
+@media (pointer: coarse) { .kbd-sw { display: inline-block; } }
 .osearch.big:focus-within { box-shadow: 0 0 0 4px rgba(74, 37, 69, .15); }
 .head .rf-btn { flex: none; }
 .head #view-title { flex: 1 1 auto; min-width: 0; }
@@ -1254,6 +1256,7 @@ select.status:not([multiple]), select.lcell:not([multiple]) { background-positio
   .osearch.big { min-height: 34px; border-width: 1.5px; border-radius: 9px; padding: 0 10px; box-shadow: none; }
   .osearch.big svg { width: 16px; height: 16px; }
   .osearch.big input { font-size: 14px; padding: 4px 0; }
+  .kbd-sw { height: 30px; }
   th { padding: 5px 10px; }
   td { padding: 4px 10px; }
   .tclock { padding: 3px 10px; font-size: 12px; }
@@ -5503,7 +5506,7 @@ function viewOrders() {
   ${S.site && canOrders() ? `<div style="display:none">Website orders: <span id="web-state">${S.web.loading || !S.web.loaded ? "Loading…" : S.web.at ? "Updated " + new Date(S.web.at).toLocaleTimeString("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }) + (S.web.ms ? ` · ${(S.web.ms / 1e3).toFixed(1)}s` : "") : ""}</span></div>` : ""}
   ${ctxDept() === "PACKING" ? packTools() : ""}
   <div class="toolbar">
-    <div class="osearch big">${svg("search")}<input id="of-q" type="search" placeholder="Order # (e.g. 9978), name, phone, tag or tracking #" value="${esc(S.of.q)}" aria-label="Search orders" autocomplete="off"></div>
+    <div class="osearch big">${svg("search")}<input id="of-q" type="search" placeholder="Order # (e.g. 9978), name, phone, tag or tracking #" value="${esc(S.of.q)}" aria-label="Search orders" autocomplete="off" inputmode="${S.ofAbc ? "search" : "numeric"}" enterkeyhint="search"><button type="button" class="kbd-sw" data-act="of-kbd" aria-label="${S.ofAbc ? "Switch to number keyboard" : "Switch to letter keyboard"}">${S.ofAbc ? "123" : "ABC"}</button></div>
     <details class="o-filt" ${innerWidth > 640 || ofActive() ? "open" : ""}><summary>⇅ Sort &amp; filter${ofActive() ? " · on" : ""}</summary><div class="o-filt-in">
     <select id="o-sort-m" class="mobile-only" aria-label="Sort orders">${[["date:desc", "Sort: Newest first"], ["date:asc", "Sort: Oldest first"], ["num:desc", "Sort: Order # high to low"], ["num:asc", "Sort: Order # low to high"], ["customer:asc", "Sort: Customer A to Z"], ["customer:desc", "Sort: Customer Z to A"], ["total:desc", "Sort: Total high to low"], ["total:asc", "Sort: Total low to high"], ["fulfillment:asc", "Sort: Fulfillment status"], ["payment:asc", "Sort: Payment status"]].map(([v, l]) => `<option value="${v}" ${v === S.of.sort + ":" + S.of.dir ? "selected" : ""}>${l}</option>`).join("")}</select>
     ${monthSelect()}
@@ -11614,6 +11617,7 @@ document.addEventListener("click", guard(async ev => {
     case "gal-copy": await galCopy(b.dataset.k); return;
     case "gal-use": await galUse(b.dataset.h, Number(b.dataset.k)); return;
     case "shop-find-open": await openShopFound(b.dataset.num); return;
+    case "of-kbd": { S.ofAbc = !S.ofAbc; const i = document.getElementById("of-q"), b = document.querySelector(".kbd-sw"); if (!i) return; i.blur(); i.setAttribute("inputmode", S.ofAbc ? "search" : "numeric"); i.focus(); if (b) { b.textContent = S.ofAbc ? "123" : "ABC"; b.setAttribute("aria-label", S.ofAbc ? "Switch to number keyboard" : "Switch to letter keyboard"); } return; }
     case "of-clear-keepq": Object.assign(S.of, { month: "", view: "all", ful: "all", pay: "all", sup: "all", mop: "all", cour: "all" }); S.page = 0; render(); return;
     case "lb-clear": S.lsel.clear(); render(); return;
     case "lb-prices": { const upd = {}, labs = []; for (const [id, k, l] of [["lb-price", "price", "SRP"], ["lb-compare", "compareAt", "compare at"], ["lb-cost", "cost", "cost"]]) { const v = val(id); if (v === "") continue; if (isNaN(Number(v))) { toast("Enter a number."); return; } upd[k] = Number(v); labs.push(l + " → " + peso(Number(v))); }
