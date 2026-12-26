@@ -1799,6 +1799,10 @@ try { const v = JSON.parse(localStorage.getItem("rs-nav") || "{}"); if (["home",
   if (v.cx === true || typeof v.cx === "string") S.cx.show = v.cx; } catch (e) {}
 try { const y = Number(sessionStorage.getItem("rs-refresh-y")); sessionStorage.removeItem("rs-refresh-y"); if (y > 0) [700, 1600].forEach(ms => setTimeout(() => window.scrollTo(0, y), ms)); } catch (e) {}
 try { JSON.parse(sessionStorage.getItem("rs-unlocked") || "[]").forEach(d => S.unlocked.add(d)); } catch (e) {}
+// A refresh keeps what was searched, the filters and the page number (K, Dec 26, 2026).
+const KEEP = ["pq", "cq", "lq", "liq", "rvq", "galq", "page", "cpage", "lpage", "galpage"];
+try { const k = JSON.parse(sessionStorage.getItem("rs-keep") || "null"); if (k) { Object.assign(S.of, k.of); KEEP.forEach(n => { if (k[n] != null) S[n] = k[n]; }); if (k.tq != null) S.tq = k.tq; if (k.wfq != null) S.wf.q = k.wfq; } } catch (e) {}
+addEventListener("pagehide", () => { try { const k = { of: S.of, tq: S.tq, wfq: S.wf.q }; KEEP.forEach(n => k[n] = S[n]); sessionStorage.setItem("rs-keep", JSON.stringify(k)); } catch (e) {} });
 const hv = location.hash.slice(1); if (["home", "tasks", "attendance", "account", "eom"].includes(hv)) S.view = hv;
 const saveNav = () => { try { localStorage.setItem("rs-nav", JSON.stringify({ view: S.view, dept: S.dept, tab: S.tab, oSrc: S.oSrc, cx: S.cx.show })); } catch (e) {} };
 const saveUnlocked = () => { try { sessionStorage.setItem("rs-unlocked", JSON.stringify([...S.unlocked])); } catch (e) {} };
