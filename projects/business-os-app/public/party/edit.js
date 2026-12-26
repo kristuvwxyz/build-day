@@ -4,7 +4,7 @@
   var D = document, main = D.querySelector("main") || D.body;
   function el(t, a, x) { var e = D.createElement(t); for (var k in a) e.setAttribute(k, a[k]); if (x) e.textContent = x; return e; }
   function write(h) { D.open(); D.write(h); D.close(); }
-  function withEd(h) { var i = h.lastIndexOf("</body>"), s = '<script data-ed src="/party/edit.js?v=1"><\/script>'; return i < 0 ? h + s : h.slice(0, i) + s + h.slice(i); }
+  function withEd(h) { var i = h.lastIndexOf("</body>"), s = '<script data-ed src="/party/edit.js?v=2"><\/script>'; return i < 0 ? h + s : h.slice(0, i) + s + h.slice(i); }
   P.withEd = withEd;
   var css = el("style", { "data-ed": "" });
   css.textContent = "#edbar{position:fixed;left:0;right:0;bottom:0;z-index:99;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#1c4536;color:#fff;box-shadow:0 -4px 16px rgba(0,0,0,.3);font-size:15px}#edbar button{font:600 15px/1 inherit;font-family:inherit;min-height:44px;padding:0 16px;border-radius:99px;border:1px solid #e4d09a;background:none;color:#fff;cursor:pointer}#edbar button.go{background:#e4d09a;color:#1c4536}#edbar button:disabled{opacity:.45}#edbar span{flex-basis:100%;text-align:center}body{padding-bottom:130px!important}[contenteditable]{outline:1px dashed #b99a45;outline-offset:-2px;min-height:1.4em;cursor:text}[contenteditable]:focus{outline:2px solid #d8b24a;background:rgba(228,208,154,.18)}.edrow>td{background:rgba(228,208,154,.12)}";
@@ -61,20 +61,23 @@
   D.addEventListener("focusin", function (e) {
     if (!e.target.closest || e.target.closest("#edbar")) return;
     if (cur) cur.classList.remove("edrow");
+    disarm();
     var r = e.target.closest("tbody tr,li"); cur = r && !r.classList.contains("grp") ? r : null;
     if (cur) cur.classList.add("edrow"); add.disabled = del.disabled = !cur;
   });
   window.addEventListener("beforeunload", window.__edbu = function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
-  btn("Cancel", function () { if (dirty && !confirm("Leave without saving your changes?")) return; done(""); });
+  btn("Cancel", function () { if (dirty && !this.arm) { this.arm = true; this.textContent = "Tap again to cancel"; msg.textContent = "Your changes are not saved yet."; return; } done(""); });
   var add = btn("Add row", function () {
     var n = cur.cloneNode(true); n.classList.remove("edrow");
     if (n.tagName === "TR") [].forEach.call(n.cells, function (c, i) { c.innerHTML = i ? "" : "<b>New item</b>"; }); else n.textContent = "New item";
     cur.after(n); editable(n.parentNode); dirty = true; save.disabled = false; (n.cells ? n.cells[0] : n).focus();
   });
   var del = btn("Delete row", function () {
-    if (!confirm("Delete this row?\n\n" + cur.textContent.replace(/\s+/g, " ").trim().slice(0, 120))) return;
+    if (del.arm !== cur) { del.arm = cur; del.textContent = "Tap again to delete"; msg.textContent = "Delete this row? " + cur.textContent.replace(/\s+/g, " ").trim().slice(0, 120); return; }
+    disarm();
     var t = cur.closest("table"); cur.remove(); cur = null; add.disabled = del.disabled = true; dirty = true; save.disabled = false; if (t) resum(t);
   });
+  function disarm() { if (del.arm) { del.arm = null; del.textContent = "Delete row"; msg.textContent = "Tap any text to change it, then Save."; } }
   var save = btn("Save", go, "go"); add.disabled = del.disabled = save.disabled = true;
   [add, del].forEach(function (b) { b.addEventListener("mousedown", function (e) { e.preventDefault(); }); });
   function done(note) { dirty = false; window.removeEventListener("beforeunload", window.__edbu); P.mode = ""; P.note = note; write(withEd(P.html)); }
