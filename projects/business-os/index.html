@@ -1793,11 +1793,13 @@ const S = {
   unlocked: new Set(),
   accessreq: [], db: null, dl: null, user: null, uid: null, me: null, isOwner: false, canEdit: false, readOnly: false,
 };
-try { const v = JSON.parse(localStorage.getItem("rs-nav") || "{}"); if (["home", "tasks", "attendance", "account", "depts", "dept", "orders", "eom", "listings", "gallery", "reviews", "mcal"].includes(v.view)) Object.assign(S, { view: v.view, dept: dept(v.dept) ? v.dept : S.dept, tab: v.tab || S.tab, oSrc: v.oSrc === "web" ? "web" : "all" }); } catch (e) {}
+try { const v = JSON.parse(localStorage.getItem("rs-nav") || "{}"); if (["home", "tasks", "attendance", "account", "depts", "dept", "orders", "eom", "listings", "gallery", "reviews", "mcal"].includes(v.view)) Object.assign(S, { view: v.view, dept: dept(v.dept) ? v.dept : S.dept, tab: v.tab || S.tab, oSrc: v.oSrc === "web" ? "web" : "all" });
+  // The Orders tab stays where it was after a refresh (K, Dec 26, 2026).
+  if (v.cx === true || typeof v.cx === "string") S.cx.show = v.cx; } catch (e) {}
 try { const y = Number(sessionStorage.getItem("rs-refresh-y")); sessionStorage.removeItem("rs-refresh-y"); if (y > 0) [700, 1600].forEach(ms => setTimeout(() => window.scrollTo(0, y), ms)); } catch (e) {}
 try { JSON.parse(sessionStorage.getItem("rs-unlocked") || "[]").forEach(d => S.unlocked.add(d)); } catch (e) {}
 const hv = location.hash.slice(1); if (["home", "tasks", "attendance", "account", "eom"].includes(hv)) S.view = hv;
-const saveNav = () => { try { localStorage.setItem("rs-nav", JSON.stringify({ view: S.view, dept: S.dept, tab: S.tab, oSrc: S.oSrc })); } catch (e) {} };
+const saveNav = () => { try { localStorage.setItem("rs-nav", JSON.stringify({ view: S.view, dept: S.dept, tab: S.tab, oSrc: S.oSrc, cx: S.cx.show })); } catch (e) {} };
 const saveUnlocked = () => { try { sessionStorage.setItem("rs-unlocked", JSON.stringify([...S.unlocked])); } catch (e) {} };
 // Department passwords are retired: access now follows each person's department (allowedDepts).
 const isUnlocked = () => true;
@@ -2879,7 +2881,7 @@ function putOrders(v, html) {
 function render() {
   const keep = [...document.querySelectorAll(SCROLLERS)].map(e => e.scrollLeft), y = window.scrollY, key = S.view + "|" + S.dept + "|" + S.tab, dets = detSnap();
   renderInner(); enhanceTables(); enhanceSearch(); fitSelects(); try { tickWorkClock(); } catch (e) {}
-  if (key === S._rkey) { detRestore(dets); document.querySelectorAll(SCROLLERS).forEach((e, i) => { if (keep[i]) e.scrollLeft = keep[i]; }); if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); }
+  if (key === S._rkey) { detRestore(dets); document.querySelectorAll(SCROLLERS).forEach((e, i) => { if (keep[i]) e.scrollLeft = keep[i]; }); if (Math.abs(window.scrollY - y) > 2 && !(document.activeElement && document.activeElement.id === "of-q")) window.scrollTo(0, y); }
   S._rkey = key;
 }
 // Background updates (live sync, Shopify) are batched into one redraw, and wait while a
@@ -5510,7 +5512,7 @@ function viewOrders() {
   const arT = canAll(), cxOn = S.cx.show === true && S.site, arOn = S.cx.show === "arch" && arT, bdOn = S.cx.show === "bdo" && S.site && canPay(), rtOn = S.cx.show === "ret" && S.site, mpOn = S.cx.show === "manual" && S.site && canPay(), shOn = S.cx.show === "shipped", tsOn = S.cx.show === "toship", tdOn = false, rfOn = S.cx.show === "refund" && canPay(), pdOn = S.cx.show === "pending", blOn = S.cx.show === "bill" && canPay(), pcOn = S.cx.show === "payconf" && S.site && canPay();
   const none = !cxOn && !arOn && !bdOn && !rtOn && !mpOn && !shOn && !tsOn && !tdOn && !blOn && !pdOn && !rfOn && !pcOn;
   const otDefs = {
-    all: [true, `<button type="button" data-cx="0" aria-pressed="${none}">ALL</button>`],
+    all: [true, `<button type="button" data-cx="0" aria-pressed="${none}">ALL <span style="color:var(--muted)">${allOrderRows().filter(o => !(o.web && o.fulfillment === "cancelled")).length}</span></button>`],
     pending: [true, `<button type="button" data-cx="pending" aria-pressed="${pdOn}">PENDING <span style="color:var(--muted)">${allOrderRows().filter(isPendingOrder).length}</span></button>`],
     toship: [true, `<button type="button" data-cx="toship" aria-pressed="${tsOn}">To ship <span style="color:var(--muted)">${allOrderRows().filter(o => o.fulfillment === "unfulfilled" && !o.archived && !isVoid(o)).length}</span></button>`],
     payconf: [S.site && canPay(), `<button type="button" data-cx="payconf" aria-pressed="${!!pcOn}">Payment conf${pcBadge()}</button>`],
@@ -11299,9 +11301,9 @@ document.addEventListener("click", guard(async ev => {
   const ji = ev.target.closest("[data-jntinfo]"); if (ji && S.jnt) { const r = S.jnt.rows[Number(ji.dataset.jntinfo)]; if (r) { r.open = !r.open; jntBodyPaint(); } return; }
   const js = ev.target.closest("[data-jntsave]"); if (js && S.jnt) { js.disabled = true; await jntSaveBack(Number(js.dataset.jntsave)); js.disabled = false; return; }
   const cpy = ev.target.closest("[data-copy]"); if (cpy) { const t = cpy.dataset.copy; try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (e2) {} ta.remove(); } const was = cpy.textContent; cpy.textContent = "Copied ✓"; setTimeout(() => { cpy.textContent = was; }, 1200); return; }
-  const bv = ev.target.closest("[data-bdoview]"); if (bv) { S.cx.show = false; S.of.view = "bdo"; S.of.month = ""; S.page = 0; render(); return; }
+  const bv = ev.target.closest("[data-bdoview]"); if (bv) { S.cx.show = false; saveNav(); S.of.view = "bdo"; S.of.month = ""; S.page = 0; render(); return; }
   const rvt = ev.target.closest("[data-rvtab]"); if (rvt) { S.rv.status = rvt.dataset.rvtab; render(); return; }
-  const cxt = ev.target.closest("[data-cx]"); if (cxt) { S.cx.show = cxt.dataset.cx === "arch" ? "arch" : cxt.dataset.cx === "bdo" ? "bdo" : cxt.dataset.cx === "manual" ? "manual" : cxt.dataset.cx === "payconf" ? "payconf" : cxt.dataset.cx === "shipped" ? "shipped" : cxt.dataset.cx === "toship" ? "toship" : cxt.dataset.cx === "pending" ? "pending" : cxt.dataset.cx === "today" ? "today" : cxt.dataset.cx === "bill" ? "bill" : cxt.dataset.cx === "refund" ? "refund" : cxt.dataset.cx === "ret" ? "ret" : cxt.dataset.cx === "1"; S.page = 0; if (S.cx.show && !S.web.loaded) webLoad(); render(); return; }
+  const cxt = ev.target.closest("[data-cx]"); if (cxt) { S.cx.show = cxt.dataset.cx === "arch" ? "arch" : cxt.dataset.cx === "bdo" ? "bdo" : cxt.dataset.cx === "manual" ? "manual" : cxt.dataset.cx === "payconf" ? "payconf" : cxt.dataset.cx === "shipped" ? "shipped" : cxt.dataset.cx === "toship" ? "toship" : cxt.dataset.cx === "pending" ? "pending" : cxt.dataset.cx === "today" ? "today" : cxt.dataset.cx === "bill" ? "bill" : cxt.dataset.cx === "refund" ? "refund" : cxt.dataset.cx === "ret" ? "ret" : cxt.dataset.cx === "1"; saveNav(); S.page = 0; if (S.cx.show && !S.web.loaded) webLoad(); render(); return; }
   const rtf = ev.target.closest("[data-retf]"); if (rtf) { S.cx.rf = rtf.dataset.retf; render(); return; }
   const rtd = ev.target.closest("[data-retdec]"); if (rtd) { await returnDecide(rtd.dataset.ref, rtd.dataset.retdec, rtd); return; }
   const rtr = ev.target.closest("[data-retdone]"); if (rtr) { const ref = rtr.dataset.retdone; if (!confirm(`Mark #${String(ref).replace(/^#/, "")} as Refunded? Do this after the return / refund is finished. The buyer sees it under Cancelled.`)) return; rtr.disabled = true; const r = await S.site.update(ref, { status: "Refunded" }).catch(e => ({ ok: false, error: e && e.message })); if (!r || !r.ok) { toast("Website: " + ((r && r.error) || "couldn't save.")); rtr.disabled = false; return; } toast(`#${String(ref).replace(/^#/, "")} marked Refunded.`); await webLoad(true); return; }
@@ -11921,7 +11923,13 @@ document.addEventListener("input", ev => {
   if (t.id === "galq") { S.galq = t.value; S.galpage = 0; const pos = t.selectionStart; render(); const el = $("#galq"); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } return; }
   const key = { "of-q": "of", pq: "pq", cq: "cq", tq: "tq", lq: "lq", liq: "liq", rvq: "rvq" }[t.id];
   if (!key) return;
-  if (key === "of") { S.of.q = t.value; S.page = 0; const q0 = t.value.trim(); if (q0 && !S.orders.some(o => orderMatchesQ(o, q0.toLowerCase()))) queueShopFind(q0); else queueShopFind(""); } else { S[key] = t.value; S.cpage = 0; if (key === "liq") S.lpage = 0; }
+  // Orders search: wait for a short pause, and never re-focus or move the cursor in the box being typed in.
+  // Doing that on every key made phone keyboards lag, jump or repeat letters (K, Dec 26, 2026).
+  if (key === "of") {
+    S.of.q = t.value; S.page = 0; clearTimeout(S.ofT);
+    S.ofT = setTimeout(() => { const q0 = S.of.q.trim(); queueShopFind(q0 && !S.orders.some(o => orderMatchesQ(o, q0.toLowerCase())) ? q0 : ""); if (S.view === "orders") render(); }, 220);
+    return;
+  } else { S[key] = t.value; S.cpage = 0; if (key === "liq") S.lpage = 0; }
   const pos = t.selectionStart; render();
   const el = document.getElementById(t.id); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} }
 });
