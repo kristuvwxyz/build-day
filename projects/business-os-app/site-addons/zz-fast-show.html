@@ -1,0 +1,6 @@
+<!-- 2026-12-26 (K: make pages appear faster): products and sections show at once instead of fading in one after another; the page keeps one short fade -->
+<style>
+.card:not(.in),.reveal:not(.in),.reveal-stagger:not(.in)>*{opacity:1!important;transform:none!important;transition:none!important}
+.reveal-stagger.in>*{transition-delay:0s!important}
+#app.page-in{animation-duration:.1s!important}
+</style>
