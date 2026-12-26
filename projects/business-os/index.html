@@ -268,6 +268,9 @@ body .field select, body .item-row select { -webkit-appearance: none; appearance
   .ordtable td select.status { width: 100%; }
   .ordtable td[data-k="activity"] { display: none; }
   .ordtable td[data-k="source"] { order: 8; }
+  .ordtable.toship td[data-k="courier"] { grid-column: 2; order: 1; padding-right: 34px !important; align-self: center; }
+  .ordtable.toship td[data-k="courier"]::before { display: none; }
+  .ordtable.toship td[data-k="date"] { grid-column: 1 / -1; order: 2; text-align: left !important; padding-right: 0 !important; }
   .ordtable td[data-k="actions"] { order: 30; }
 }
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
@@ -5342,10 +5345,12 @@ async function lalaSend(inp) {
 }
 function ordersTable(rows, table, st, attr, selAllId) {
   // To ship tab (K, Dec 24, 2026): same order as the other tabs (Order · Note · Date · Customer · Qty · Items · Total · Fulfillment · Payment · MOP · Courier · Tracking #), plus the Lalamove pic button; no History column (it is in the order sheet).
-  const cols = lalaCol(table) ? [...["num", "note", "date", "customer", "items", "ikind", "lala", "total", "fulfillment", "payment", "mop", "courier", "tracking"].filter(k => k === "lala" || ORDER_COLS[k]), ...(visCols(table).includes("actions") ? ["actions"] : [])] : visCols(table), selectable = canPay() || canShip();
+  const cols = lalaCol(table) ? [...["num", "note", "date", "customer", "items", "ikind", "lala", "total", "fulfillment", "payment", "mop", "courier", "tracking"].filter(k => k === "lala" || ORDER_COLS[k]), ...(visCols(table).includes("actions") ? ["actions"] : [])] : [...visCols(table)], selectable = canPay() || canShip();
+  const toShipTab = table === "orders" && S.cx.show === "toship";
+  if (toShipTab && cols.includes("courier") && cols.includes("num")) { cols.splice(cols.indexOf("courier"), 1); cols.splice(cols.indexOf("num") + 1, 0, "courier"); }   // To ship: Courier sits next to Order ID (K, Dec 26, 2026)
   const allSel = rows.length && rows.every(o => S.sel.has(o.id));
   const mbar = selAllId === "sel-all" ? `<div class="o-mbar mobile-only">${selectable ? `<label class="o-mall"><input type="checkbox" id="sel-all-m" ${allSel ? "checked" : ""}> Select all</label>` : "<span></span>"}</div>` : "";
-  return mbar + `<div class="table-wrap lwrap"><table class="otable ordtable" data-own="1">
+  return mbar + `<div class="table-wrap lwrap"><table class="otable ordtable${toShipTab ? " toship" : ""}" data-own="1">
     <thead><tr>${selectable ? `<th class="cb"><input type="checkbox" id="${selAllId}" aria-label="Select all" ${allSel ? "checked" : ""}></th>` : ""}${cols.map(k => k === "lala" ? `<th>Lalamove pic</th>` : ORDER_COLS[k].nosort ? `<th>${ORDER_COLS[k].label}</th>` : sortTh(k, ORDER_COLS[k].label, ORDER_COLS[k].cls || "", st, attr)).join("")}</tr></thead>
     <tbody>${rows.map(o => { const v = isVoid(o) && o.payment === "voided"; const done = !v && (isVoid(o) || (o.payment === "paid" && !OPEN_FUL.has(o.fulfillment)));
       return `<tr data-row="${o.id}" class="${S.sel.has(o.id) ? "sel" : ""} ${done ? "done" : ""} ${v ? "void" : ""}">${selectable ? `<td class="cb"><input type="checkbox" data-sel="${o.id}" aria-label="Select ${esc(onum(o))}" ${S.sel.has(o.id) ? "checked" : ""}></td>` : ""}${cols.map(k => k === "lala" ? lalaCell(o) : orderCell(k, o, table).replace(/^<td/, `<td data-k="${k}" data-l="${esc(ORDER_COLS[k].label || "")}"`)).join("")}</tr>`; }).join("")}</tbody>
