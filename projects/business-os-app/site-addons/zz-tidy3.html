@@ -1,0 +1,91 @@
+<!-- 2026-12-26 (K, checkout + My Orders review): "Review Order" stops at missing fields, no big footer at checkout, clearer shipping
+     question, tracking number can be copied and tracked, one purple, Title Case buttons, small alignment. Never submits an order. -->
+<style>
+/* checkout: the footer keeps only the payment logos and last lines */
+body.rs-co .site-footer .ft-trust,body.rs-co .site-footer .ftx,body.rs-co .site-footer .ftx-follow{display:none!important}
+.checkout .field .f-err{margin:4px 0 0!important;line-height:1.3!important;font-size:12.5px!important}
+/* checkout: the shipping question reads like a question */
+.checkout .split-h{font:500 16px/1.35 Jost,sans-serif!important;letter-spacing:0!important;text-transform:none!important;color:#1d1a20!important;margin:6px 0 0!important}
+.checkout .split-h em{font-size:13.5px!important;letter-spacing:0!important;color:#6b6275!important}
+.checkout .split-opts.err .split-h em{color:#b4475a!important}
+/* My Orders: same purple as the cart and checkout */
+html.rs-v-acct body main#app .o2-btn.o2-pri{background:var(--purple)!important;border-color:var(--purple)!important}
+html.rs-v-acct body main#app .ord2 header .o2-st{text-transform:capitalize!important}
+/* My Orders: tabs, photos and rows line up with the text */
+html.rs-v-acct body main#app .st-tabs{padding:0 5px!important}
+html.rs-v-acct body main#app .st-tabs button.on{box-shadow:none!important;background:linear-gradient(#4a1a54,#4a1a54) 50% 100%/calc(100% - 22px) 2px no-repeat!important}
+html.rs-v-acct body main#app .o2-it .ln-img{justify-self:start!important;margin:0!important}
+html.rs-v-acct body main#app .o2-it .ln-img img{padding:0!important;border:0!important;inset:0!important}
+.rs-trk{display:inline-flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-end}
+.rs-trk button,.rs-trk a{padding:6px 0;margin:-6px 0;border:0;background:none;font:400 14px/1.4 Jost,sans-serif;color:var(--purple);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+</style>
+<script>
+(function () {
+  var q = false, JT = 'https://www.jtexpress.ph/trajectoryQuery';
+  var NAMES = { 'Pay now': 'Pay Now', 'Buy again': 'Buy Again', 'Order received': 'Order Received', 'Write a review': 'Write a Review', 'Ship My On-hand Items Now': 'Ship My On-Hand Items Now' };
+  function each(s, f) { [].forEach.call(document.querySelectorAll(s), f); }
+  function retitle(el, fn) {
+    var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n;
+    while ((n = w.nextNode())) { var v = fn(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
+  }
+  function copy(t, b) {
+    var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1600); };
+    var old = function () { var i = document.createElement('textarea'); i.value = t; i.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(i); i.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} i.remove(); if (ok) done(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, old); else old();
+  }
+  function run() {
+    q = false;
+    each('.ord2 .o2-btn,.checkout .split-opts .opt b', function (b) { retitle(b, function (v) { return NAMES[v.trim()] ? v.replace(v.trim(), NAMES[v.trim()]) : v; }); });
+    each('.ord2 .o2-pay-tip', function (s) { retitle(s, function (v) { return v.replace('Tap Order received', 'Tap Order Received'); }); });
+    if (/^#\/checkout/.test(location.hash)) {
+      each('.checkout .f-err', function (e) { if (/^(Please (enter|choose) your|This field is)/.test(e.textContent)) e.textContent = 'Required'; });
+      each('main#app .checkout button', function (b) { if (/^\s*Place order/.test(b.textContent)) retitle(b, function (v) { return v.replace('Place order', 'Place Order'); }); });
+      each('.checkout .pay-opts .opt b', function (b) { retitle(b, function (v) { return v.replace(/^(\s*BDO)\s+[\u2013\u2014-]\s+/, '$1 '); }); });
+    }
+    each('.ord2 .o2-recvd', function (s) {
+      var m = /Received\s*\u2713?\s*(.+)$/.exec(s.textContent.trim()); if (!m) return;
+      var d = document.createElement('div'); d.innerHTML = '<small>Received</small><b></b>'; d.lastChild.textContent = m[1]; s.replaceWith(d);
+    });
+    each('.ord2 .o2-info small', function (s) {
+      var b = s.nextElementSibling; if (s.textContent !== 'Tracking' || !b || b.children.length) return;
+      var t = b.textContent.trim(), no = (t.match(/\b[A-Z]{0,4}\d{9,16}\b/g) || []); if (no.length !== 1) return;
+      var other = /lalamove|grab|lbc|ninja|flash|2go|ap cargo|spx|shopee/i.test(t);
+      var x = document.createElement('span'); x.className = 'rs-trk'; x.appendChild(document.createTextNode(t));
+      var c = document.createElement('button'); c.type = 'button'; c.textContent = 'Copy'; c.setAttribute('aria-label', 'Copy tracking number');
+      c.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); copy(no[0], c); }); x.appendChild(c);
+      if (!other) { var a = document.createElement('a'); a.href = JT; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Track'; a.addEventListener('click', function () { copy(no[0], c); }); x.appendChild(a); }
+      b.textContent = ''; b.appendChild(x);
+    });
+  }
+  /* "Review Order": stop at the first field that is missing or wrong, using the site's own messages */
+  function firstProblem() {
+    var f = document.querySelector('form.co-form'); if (!f) return null;
+    var bad = null;
+    each('form.co-form [required]', function (i) {
+      var box = i.closest('.field'); if (!box || !box.offsetHeight) return;
+      i.dataset.t = 1; i.dispatchEvent(new Event('blur'));
+      if (!i.value.trim() && !box.classList.contains('err')) {
+        box.classList.add('err');
+        var e = box.querySelector('.f-err') || document.createElement('small'); e.className = 'f-err'; e.setAttribute('role', 'alert');
+        e.textContent = i.name === 'email' ? 'Please enter your email.' : 'This field is required.'; box.appendChild(e);
+        i.addEventListener('input', function () { box.classList.remove('err'); e.textContent = ''; }, { once: true });
+      }
+      if (!bad && box.classList.contains('err')) bad = i;
+    });
+    if (bad) return bad;
+    var so = f.querySelector('.split-opts');
+    if (so && !so.querySelector('.opt.on')) { so.classList.add('err'); return so; }
+    return null;
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('.rs-due button')) return;
+    var p = firstProblem(); if (!p) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    (p.closest('.field') || p).scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (p.focus && !p.disabled && p.matches('input,select')) p.focus({ preventScroll: true });
+  }, true);
+  function soon() { if (!q) { q = true; setTimeout(run, 60); } }
+  new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  addEventListener('hashchange', soon); soon();
+})();
+</script>
