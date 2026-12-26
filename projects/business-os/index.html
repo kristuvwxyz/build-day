@@ -1430,7 +1430,10 @@ details.o-filt > summary { display: none; list-style: none; }
 @media (max-width: 640px) {
   details.o-filt { flex: 1 1 100%; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
   details.o-filt > summary { display: block; padding: 7px 12px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
-  details.o-filt[open] > .o-filt-in { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 0 10px 10px; }
+  details.o-filt[open] { grid-column: 1 / -1; }
+  details.o-filt[open] > .o-filt-in { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 0 8px 8px; }
+  .toolbar .o-filt-in select { min-width: 0; padding: 4px 6px; font-size: 12.5px; }
+  .filt-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); margin-left: 6px; vertical-align: middle; }
   #view .head > label.btn, #view .head > .btn:not(.primary) { flex: 0 0 auto; padding: 2px 10px; font-size: 11.5px; border-radius: 7px; line-height: 1.3; min-height: 0; background: var(--surface-2); }
   #view .head > .btn.primary { background: linear-gradient(120deg, var(--brand), #6b2f5e); box-shadow: 0 4px 14px rgba(74,37,69,.35), inset 0 0 0 1px color-mix(in srgb, var(--gold) 60%, transparent); font-size: 15px; font-weight: 800; padding: 10px 12px; letter-spacing: .02em; }
 }
@@ -2852,6 +2855,24 @@ const SCROLLERS = "#view .table-wrap, #view .strip, #view .tabs, #view .team-str
 const detKey = d => { const s = d.querySelector(":scope > summary"); return (s ? s.textContent : "").replace(/[\d₱,.()\/·]+/g, "").replace(/\s+/g, " ").trim().slice(0, 80); };
 function detSnap() { const m = new Map(); document.querySelectorAll("#view details").forEach(d => { const k = detKey(d), a = m.get(k) || []; a.push(d.open); m.set(k, a); }); return m; }
 function detRestore(m) { const seen = new Map(); document.querySelectorAll("#view details").forEach(d => { const k = detKey(d), i = seen.get(k) || 0, a = m.get(k); seen.set(k, i + 1); if (a && i < a.length && d.open !== a[i]) d.open = a[i]; }); }
+// Redraws Orders around the search box while someone is typing in it: replacing the box itself made phone keyboards
+// jump back to letters or close (K, Dec 26, 2026).
+function putOrders(v, html) {
+  let o = document.activeElement;
+  if (o && o.id === "of-q" && v.contains(o)) {
+    const next = document.createElement("div"); next.innerHTML = html; let n = next.querySelector("#of-q");
+    const depth = (el, top) => { let d = 0; while (el && el !== top) { el = el.parentElement; d++; } return el ? d : -1; };
+    if (n && depth(o, v) === depth(n, next)) {
+      for (; o !== v; o = o.parentElement, n = n.parentElement) {
+        const op = o.parentElement, kids = [...n.parentElement.childNodes], i = kids.indexOf(n);
+        [...op.childNodes].forEach(c => { if (c !== o) c.remove(); });
+        kids.slice(0, i).forEach(c => op.insertBefore(c, o)); kids.slice(i + 1).forEach(c => op.appendChild(c));
+      }
+      return;
+    }
+  }
+  v.innerHTML = html;
+}
 function render() {
   const keep = [...document.querySelectorAll(SCROLLERS)].map(e => e.scrollLeft), y = window.scrollY, key = S.view + "|" + S.dept + "|" + S.tab, dets = detSnap();
   renderInner(); enhanceTables(); enhanceSearch(); fitSelects(); try { tickWorkClock(); } catch (e) {}
@@ -2940,7 +2961,7 @@ function renderInner() {
   if (S.view === "attendance") { if (!canAttendance()) return bounceHome(v); v.innerHTML = viewAttendance(); return; }
   if (S.view === "eom") { if (!isCEO()) return bounceHome(v); v.innerHTML = viewEom(); return; }
   if (S.view === "depts") { v.innerHTML = viewDeptPicker(); return; }
-  if (S.view === "orders") { if (!canOrders()) return bounceHome(v); v.innerHTML = viewOrders(); return; }
+  if (S.view === "orders") { if (!canOrders()) return bounceHome(v); putOrders(v, viewOrders()); return; }
   if (S.view === "gallery") { if (!canListings()) return bounceHome(v); v.innerHTML = viewGallery(); return; }
   if (S.view === "reviews") { if (!rvSees()) return bounceHome(v); v.innerHTML = viewReviews(); return; }
   if (S.view === "mcal") { v.innerHTML = viewMcal(); return; }
@@ -5356,6 +5377,7 @@ function monthSelect() {
   const m = memo("omonths", [S.orders, S.orders.length], () => { const c = new Map(); for (const o of S.orders) { if (!o.createdAt) continue; const k = dstr(o.createdAt).slice(0, 7), x = c.get(k) || { n: 0, open: 0 }; x.n++; if (OPEN_FUL.has(o.fulfillment) && !isVoid(o)) x.open++; c.set(k, x); } return [...c].sort((a, b) => b[0].localeCompare(a[0])); });
   return `<select id="of-month" aria-label="Month placed"><option value="">All months</option>${m.map(([k, x]) => `<option value="${k}" ${S.of.month === k ? "selected" : ""}>${monUp(k)} · ${x.n} order${x.n === 1 ? "" : "s"}${x.open ? ` · ${x.open} still open` : ""}</option>`).join("")}</select>`;
 }
+const ofFiltersOn = () => !!(S.of.month || S.of.view !== "all" || S.of.ful !== "all" || S.of.pay !== "all" || (S.of.sup && S.of.sup !== "all") || (S.of.mop && S.of.mop !== "all") || (S.of.cour && S.of.cour !== "all"));
 const ofActive = () => !!(S.of.month || S.of.q || S.of.view !== "all" || S.of.ful !== "all" || S.of.pay !== "all" || (S.of.sup && S.of.sup !== "all") || (S.of.mop && S.of.mop !== "all") || (S.of.cour && S.of.cour !== "all"));
 function packTools() {
   const open = S.orders.filter(o => !isVoid(o) && PACK_SHOW.includes(o.fulfillment)), toShip = open.filter(o => o.fulfillment === "unfulfilled");
@@ -5509,8 +5531,8 @@ function viewOrders() {
   ${S.site && canOrders() ? `<div style="display:none">Website orders: <span id="web-state">${S.web.loading || !S.web.loaded ? "Loading…" : S.web.at ? "Updated " + new Date(S.web.at).toLocaleTimeString("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }) + (S.web.ms ? ` · ${(S.web.ms / 1e3).toFixed(1)}s` : "") : ""}</span></div>` : ""}
   ${ctxDept() === "PACKING" ? packTools() : ""}
   <div class="toolbar">
-    <div class="osearch big">${svg("search")}<input id="of-q" type="search" placeholder="${matchMedia("(max-width: 720px)").matches ? "Order #, name, phone" : "Order # (e.g. 9978), name, phone, tag or tracking #"}" value="${esc(S.of.q)}" aria-label="Search orders" autocomplete="off" inputmode="${S.ofAbc ? "search" : "numeric"}" enterkeyhint="search"><button type="button" class="kbd-sw" data-act="of-kbd" aria-label="${S.ofAbc ? "Switch to number keyboard" : "Switch to letter keyboard"}">${S.ofAbc ? "123" : "ABC"}</button></div>
-    <details class="o-filt" ${innerWidth > 640 || ofActive() ? "open" : ""}><summary>⇅ Sort &amp; filter${ofActive() ? " · on" : ""}</summary><div class="o-filt-in">
+    <div class="osearch big">${svg("search")}<input id="of-q" type="search" placeholder="${matchMedia("(max-width: 720px)").matches ? "Order #, name, phone" : "Order # (e.g. 9978), name, phone, tag or tracking #"}" value="${esc(S.of.q)}" aria-label="Search orders" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="${S.ofAbc ? "search" : "numeric"}" enterkeyhint="search"><button type="button" class="kbd-sw" data-act="of-kbd" aria-label="${S.ofAbc ? "Switch to number keyboard" : "Switch to letter keyboard"}">${S.ofAbc ? "123" : "ABC"}</button></div>
+    <details class="o-filt" ${innerWidth > 640 ? "open" : ""}><summary>⇅ Sort &amp; filter${ofFiltersOn() ? '<i class="filt-dot" role="img" aria-label="filters on"></i>' : ""}</summary><div class="o-filt-in">
     <select id="o-sort-m" class="mobile-only" aria-label="Sort orders">${[["date:desc", "Sort: Newest first"], ["date:asc", "Sort: Oldest first"], ["num:desc", "Sort: Order # high to low"], ["num:asc", "Sort: Order # low to high"], ["customer:asc", "Sort: Customer A to Z"], ["customer:desc", "Sort: Customer Z to A"], ["total:desc", "Sort: Total high to low"], ["total:asc", "Sort: Total low to high"], ["fulfillment:asc", "Sort: Fulfillment status"], ["payment:asc", "Sort: Payment status"]].map(([v, l]) => `<option value="${v}" ${v === S.of.sort + ":" + S.of.dir ? "selected" : ""}>${l}</option>`).join("")}</select>
     ${monthSelect()}
     <select id="of-view" aria-label="Order view">${ORDER_VIEWS.map(v => `<option value="${v.id}" ${S.of.view === v.id ? "selected" : ""}>${v.name}</option>`).join("")}</select>
@@ -5520,7 +5542,7 @@ function viewOrders() {
       return `<select id="of-mop" aria-label="Mode of payment"><option value="all">All modes of payment</option>${mops.map(m => `<option value="${esc(m)}" ${S.of.mop === m ? "selected" : ""}>${esc(m === "–" ? "Not set" : m)} (${rows.filter(o => (mopOf(o) || "–") === m).length})</option>`).join("")}</select>
     <select id="of-cour" aria-label="Courier"><option value="all">All couriers</option>${COURIERS.map(c => `<option value="${c}" ${S.of.cour === c ? "selected" : ""}>${c === "SDD" ? "SDD / Pickup" : c} (${rows.filter(o => courierOf(o) === c).length})</option>`).join("")}</select>`; })()}
     </div></details>
-    ${ofActive() ? `<button class="btn ghost" type="button" data-act="of-clear">✕ Clear filters</button>` : ""}
+    ${ofFiltersOn() ? `<button class="btn ghost" type="button" data-act="of-clear">✕ Clear filters</button>` : ""}
     <button class="btn" type="button" data-act="columns" data-table="orders">⚙︎ Columns</button>
   </div>
   ${S.of.q ? smNote(S.of.qlevel, S.of.q.trim()) : ""}
