@@ -2160,6 +2160,18 @@ async function ownerSync() {
 }
 
 async function updateOrderCore(o, ch) {
+  // K (Dec 27, 2026): one parcel can ship while another item is still coming. The order then stays at that item's status
+  // (In Transit, To Confirm, …) instead of Shipped, until the item is set to Shipped too.
+  if (ch.fulfillment === "fulfilled" && o.fulfillment !== "fulfilled") {
+    const left = (o.items || []).map((i, n) => itemFulOf(o, n)).find(f => f && !SHIPPED_FUL.has(f));
+    if (left) {
+      const tracking = ch.tracking || o.tracking;
+      ch = { ...ch, fulfillment: left };
+      toast(`#${o.num}: kept as ${ful(left).name}, 1 item has not shipped yet. Set that item to Shipped to close the order.`);
+      // The buyer still gets the tracking number of the parcel that did leave.
+      if (tracking && !ch._by) setTimeout(() => { custMail({ ...o, tracking }, "tracking").catch(() => {}); }, 4000);
+    }
+  }
   if (o.web) return webOrderUpdate(o, ch);
   ch = { ...ch };
   const upd = { ...ch }, now = Date.now();
