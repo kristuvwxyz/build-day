@@ -268,6 +268,7 @@ body .field select, body .item-row select { -webkit-appearance: none; appearance
   .ordtable td select.status { width: 100%; }
   .ordtable td[data-k="activity"] { display: none; }
   .ordtable td[data-k="source"] { order: 8; }
+  .ordtable td.nolala { display: none !important; }
   .ordtable.toship td[data-k="courier"] { grid-column: 2; order: 1; padding-right: 34px !important; align-self: center; }
   .ordtable.toship td[data-k="courier"]::before { display: none; }
   .ordtable.toship td[data-k="date"] { grid-column: 1 / -1; order: 2; text-align: left !important; padding-right: 0 !important; }
@@ -5320,7 +5321,8 @@ function notesPop(btn) {
    The photo(s) go to the order's Team activity (+ lalaImgs), the order is marked Shipped (courier SDD / Pickup), and the buyer's
    normal "has shipped" email shows the photo instead of a tracking number. */
 const lalaCol = table => table === "orders" && S.cx.show === "toship" && canFul();
-const lalaCell = o => `<td data-k="lala" data-l="Lalamove"><label class="btn sm" style="cursor:pointer;white-space:nowrap" title="Take or choose the Lalamove photo. The order is marked Shipped after.">📷 Lalamove pic<input type="file" accept="image/*" multiple hidden data-lala="${esc(o.id)}"></label></td>`;
+// J&T orders get no Lalamove pic button (K, Dec 26, 2026).
+const lalaCell = o => courierOf(o) === "J&T" ? `<td data-k="lala" data-l="Lalamove" class="nolala"></td>` : `<td data-k="lala" data-l="Lalamove"><label class="btn sm" style="cursor:pointer;white-space:nowrap" title="Take or choose the Lalamove photo. The order is marked Shipped after.">📷 Lalamove pic<input type="file" accept="image/*" multiple hidden data-lala="${esc(o.id)}"></label></td>`;
 async function lalaSend(inp) {
   const o = allOrderRows().find(x => x.id === inp.dataset.lala), files = [...(inp.files || [])]; inp.value = "";
   if (!o || !files.length) return;
@@ -5349,6 +5351,7 @@ function ordersTable(rows, table, st, attr, selAllId) {
   // To ship tab (K, Dec 24, 2026): same order as the other tabs (Order · Note · Date · Customer · Qty · Items · Total · Fulfillment · Payment · MOP · Courier · Tracking #), plus the Lalamove pic button; no History column (it is in the order sheet).
   const cols = lalaCol(table) ? [...["num", "note", "date", "customer", "items", "ikind", "lala", "total", "fulfillment", "payment", "mop", "courier", "tracking"].filter(k => k === "lala" || ORDER_COLS[k]), ...(visCols(table).includes("actions") ? ["actions"] : [])] : [...visCols(table)], selectable = canPay() || canShip();
   const toShipTab = table === "orders" && S.cx.show === "toship";
+  if (cols.includes("lala") && !rows.some(o => courierOf(o) !== "J&T")) cols.splice(cols.indexOf("lala"), 1);
   if (toShipTab && cols.includes("courier") && cols.includes("num")) { cols.splice(cols.indexOf("courier"), 1); cols.splice(cols.indexOf("num") + 1, 0, "courier"); }   // To ship: Courier sits next to Order ID (K, Dec 26, 2026)
   const allSel = rows.length && rows.every(o => S.sel.has(o.id));
   const mbar = selAllId === "sel-all" ? `<div class="o-mbar mobile-only">${selectable ? `<label class="o-mall"><input type="checkbox" id="sel-all-m" ${allSel ? "checked" : ""}> Select all</label>` : "<span></span>"}</div>` : "";
