@@ -1524,6 +1524,7 @@ b.lstat { display: inline-block; padding: 3px 10px; }
   .ordtable td.cust-td { max-width: 120px; }
   .ordtable select.status { font-size: 12px; padding-left: 4px; }
 }
+body:has(#scrim:not([hidden])) #new-order-fab { display: none !important; }
 </style>
 
 <div class="app">
@@ -4192,6 +4193,7 @@ function openWebOrder(ref) {
     ${bdoBox(o)}
     <p style="margin:0;font-size:12.5px;color:var(--muted)">Before shipping, check the amount paid matches <b>${peso(Number(o.due) || o.total)}</b>.</p>
     ${canPay() ? `<div class="btns" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn ${o.paid ? "" : "primary"}" type="button" data-act="web-paid" data-ref="${esc(o.ref)}" data-paid="${o.paid ? "0" : "1"}">${o.paid ? "Mark unpaid" : "Mark paid"}</button>${(w => w && rrPayable(w) && w.payment === "partial" ? `<button class="btn${ARRIVED_FUL.includes(w.fulfillment) || w.fulfillment === "to_bill" ? " primary" : ""}" type="button" data-act="bill" data-id="${esc(w.id)}">🧾 ${w.bill && w.bill.at ? "Bill again" : "Bill balance + SF"}</button>${w.bill && w.bill.at ? `<span class="badge green">Billed ${esc(relTime(w.bill.at))} · ${peso2(w.bill.amt)}</span>${billDueChip(w)}` : ""}${billState(w) === "forfeit" ? `<button class="btn danger" type="button" data-act="bill-forfeit" data-id="${esc(w.id)}">Forfeit DP & cancel</button>` : ""}` : "")(webAsOrders().find(x => x.ref === o.ref))}</div>` : ""}
+    ${(w => w && canPay() ? `<div class="field"><label for="web-pay">Payment status</label><select id="web-pay" data-was="${esc(w.payment)}">${PAYMENTS.map(p => `<option value="${p.id}" ${p.id === w.payment ? "selected" : ""}>${p.name}</option>`).join("")}</select></div>${canFul() ? "" : `<button class="btn primary" type="button" data-act="web-save" data-ref="${esc(o.ref)}">Save status</button>`}` : "")(webAsOrders().find(w => w.ref === o.ref))}
     ${canFul() ? `<div class="field"><label for="web-ful">Fulfillment status</label><select id="web-ful">${fulPick((webAsOrders().find(w => w.ref === o.ref) || {}).fulfillment).map(x => `<option value="${x.id}" ${x.id === ((webAsOrders().find(w => w.ref === o.ref) || {}).fulfillment) ? "selected" : ""}>${esc(x.name)}${WEB_STATUS_OF[x.id] ? " · customer sees " + WEB_STATUS_OF[x.id] : ""}</option>`).join("")}</select></div>
       <div class="field"><label for="web-track">Tracking number</label><input id="web-track" value="${esc(o.tracking || "")}" autocomplete="off" placeholder="e.g. JT0012345678"></div>
       <div style="display:flex;gap:8px"><button class="btn primary" type="button" data-act="web-save" data-ref="${esc(o.ref)}">Save status</button><button class="btn ghost" type="button" data-act="close">Close</button></div>` : `<button class="btn ghost" type="button" data-act="close">Close</button>`}
@@ -11659,7 +11661,8 @@ document.addEventListener("click", guard(async ev => {
       const ok = await webUpdate(b.dataset.ref, { bdoLink: v }, b); if (ok) { const wo = webAsOrders().find(x => x.ref === b.dataset.ref); if (wo && wo.email) custMail(wo, "paylink", { url: v, method: "BDO" }).then(s => s && toast(`BDO payment link emailed to ${wo.email}.`)); } return; }
     case "bdo-clear": return webUpdate(b.dataset.ref, { bdoLink: "" }, b);
     case "web-save": { const row = webAsOrders().find(w => w.ref === b.dataset.ref); if (!row) return; b.disabled = true; b.textContent = "Saving…";
-      await updateOrder(row, { fulfillment: val("web-ful"), tracking: val("web-track") }); toast(`${b.dataset.ref} saved · customer sees ${WEB_STATUS_OF[val("web-ful")] || "no change"}.`); S.sheetNoPush = true; openWebOrder(b.dataset.ref); return; }
+      const sel = document.getElementById("web-pay"), ch = {}; if (document.getElementById("web-ful")) Object.assign(ch, { fulfillment: val("web-ful"), tracking: val("web-track") }); if (sel && sel.value !== sel.dataset.was) ch.payment = sel.value;
+      await updateOrder(row, ch); toast(ch.fulfillment ? `${b.dataset.ref} saved · customer sees ${WEB_STATUS_OF[ch.fulfillment] || "no change"}.` : `${b.dataset.ref} saved.`); S.sheetNoPush = true; openWebOrder(b.dataset.ref); return; }
     case "install-open": return openInstall();
     case "install-hide": try { localStorage.setItem("rs-install-hide", "1"); } catch (e) {} render(); toast("Hidden. Find it again in My Account → Preferences."); return;
     case "install-go": if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; } closeSheet(); return;
