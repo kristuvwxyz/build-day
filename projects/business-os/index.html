@@ -1514,6 +1514,7 @@ b.lstat { display: inline-block; padding: 3px 10px; }
 .npill { background: var(--amber-bg); color: var(--amber); font-weight: 700; border-radius: 999px; padding: 1px 8px; font-size: 11.5px; white-space: nowrap; }
 .npill.buyer { background: var(--surface-2); color: var(--muted); }
 .ordtable td.note-cell { min-width: 0; width: 1%; text-align: center; }
+@media (max-width: 720px) { .ordtable td.note-cell { width: auto; max-width: none; text-align: left; } .ordtable td.note-cell .npills { justify-content: flex-start; } }
 .sj-line { padding: 6px 0; border-top: 1px solid var(--line); line-height: 1.5; }
 .hm { display: contents; } .btn.hm-btn { display: none; }
 @media (max-width: 720px) { .btn.hm-btn { display: inline-flex; } .hm { display: none; } .hm.open { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; order: 9; } .hm.open > * { flex: 1 1 140px; justify-content: center; } }
@@ -5506,7 +5507,7 @@ function viewOrders() {
   ${S.site && canOrders() ? `<div style="display:none">Website orders: <span id="web-state">${S.web.loading || !S.web.loaded ? "Loading…" : S.web.at ? "Updated " + new Date(S.web.at).toLocaleTimeString("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" }) + (S.web.ms ? ` · ${(S.web.ms / 1e3).toFixed(1)}s` : "") : ""}</span></div>` : ""}
   ${ctxDept() === "PACKING" ? packTools() : ""}
   <div class="toolbar">
-    <div class="osearch big">${svg("search")}<input id="of-q" type="search" placeholder="Order # (e.g. 9978), name, phone, tag or tracking #" value="${esc(S.of.q)}" aria-label="Search orders" autocomplete="off" inputmode="${S.ofAbc ? "search" : "numeric"}" enterkeyhint="search"><button type="button" class="kbd-sw" data-act="of-kbd" aria-label="${S.ofAbc ? "Switch to number keyboard" : "Switch to letter keyboard"}">${S.ofAbc ? "123" : "ABC"}</button></div>
+    <div class="osearch big">${svg("search")}<input id="of-q" type="search" placeholder="${matchMedia("(max-width: 720px)").matches ? "Order #, name, phone" : "Order # (e.g. 9978), name, phone, tag or tracking #"}" value="${esc(S.of.q)}" aria-label="Search orders" autocomplete="off" inputmode="${S.ofAbc ? "search" : "numeric"}" enterkeyhint="search"><button type="button" class="kbd-sw" data-act="of-kbd" aria-label="${S.ofAbc ? "Switch to number keyboard" : "Switch to letter keyboard"}">${S.ofAbc ? "123" : "ABC"}</button></div>
     <details class="o-filt" ${innerWidth > 640 || ofActive() ? "open" : ""}><summary>⇅ Sort &amp; filter${ofActive() ? " · on" : ""}</summary><div class="o-filt-in">
     <select id="o-sort-m" class="mobile-only" aria-label="Sort orders">${[["date:desc", "Sort: Newest first"], ["date:asc", "Sort: Oldest first"], ["num:desc", "Sort: Order # high to low"], ["num:asc", "Sort: Order # low to high"], ["customer:asc", "Sort: Customer A to Z"], ["customer:desc", "Sort: Customer Z to A"], ["total:desc", "Sort: Total high to low"], ["total:asc", "Sort: Total low to high"], ["fulfillment:asc", "Sort: Fulfillment status"], ["payment:asc", "Sort: Payment status"]].map(([v, l]) => `<option value="${v}" ${v === S.of.sort + ":" + S.of.dir ? "selected" : ""}>${l}</option>`).join("")}</select>
     ${monthSelect()}
