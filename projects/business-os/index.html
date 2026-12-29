@@ -6776,7 +6776,7 @@ const rrPage = (title, sub, inner) => `<!doctype html><html><head><meta charset=
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${RR.bg}"><tr><td align="center" style="padding:28px 10px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:430px;background:#ffffff;border:1px solid ${RR.line};border-top:4px solid ${RR.brand};font-family:${RR_SANS};font-weight:300">
 <tr><td align="center" style="padding:38px 24px 24px;text-align:center">
-  <div style="font-family:${RR_SERIF};font-size:24px;font-weight:500;letter-spacing:7px;color:${RR.brand}">REGAL SPRITZ</div>
+  <div style="font-family:${RR_SERIF};font-size:24px;font-weight:500;letter-spacing:7px;color:${RR.brand}">REGAL SPRITZ PH</div>
   <div style="margin-top:12px">${rrCaps(sub, RR.gold)}</div>
 </td></tr>
 ${inner}
@@ -6908,7 +6908,7 @@ function receiptHTML(o, forEmail) {
   const addr = addrLine(sh), showDue = rrPayable(o) && (o.payment !== "partial" || o._bill != null);
   return rrPage(`Royal Receipt ${e(onum(o))}`, "Royal Receipt", `
 ${RR_RULE}
-${rrBlock(rrMeta("Order", e(onum(o))) + rrMeta("Date", e(rrDate(o))) + (o.customer ? rrMeta("Client", e(o.customer)) : "") + rrMeta("Status", e(rrState(o))))}
+${rrBlock(rrMeta("Order", e(onum(o))) + rrMeta("Order date", e(rrDate(o))) + (o.customer ? rrMeta("Client", e(o.customer)) : "") + rrMeta("Status", e(rrState(o))))}
 ${RR_RULE}
 ${rrItems(o.items, o)}
 ${RR_RULE}
