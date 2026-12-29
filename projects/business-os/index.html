@@ -3871,7 +3871,7 @@ async function webLoad(quiet) {
     S.web.orders = r.orders || []; S.web.cancelRequests = Number(r.cancelRequests) || (r.orders || []).filter(o => o.cancel && o.cancel.status === "Pending").length; S.web.at = r.at || new Date().toISOString(); S.web.ms = Date.now() - S.web.t0; S.web.backendMs = Number(r.backendMs) || 0; S.web.err = ""; S.web.loaded = true; S.web.dirty = true;
   } catch (e) { S.web.err = (e && e.message) || "Couldn't load website orders."; }
   finally { webBusy = false; S.web.loading = false; bgRender(); if (S.web.again) { S.web.again = false; setTimeout(() => webLoad(true), 300); } }
-  webStockSync(); scheduleOwnerSync(); webStatusSync(); scheduleStatusSync(3000); autoCancelUnpaid().catch(e => console.warn("auto-cancel", e)); autoForfeit().catch(e => console.warn("auto-forfeit", e)); reviewInvites().catch(e => console.warn("review mail", e));
+  webStockSync(); scheduleOwnerSync(); webStatusSync(); scheduleStatusSync(3000); autoCancelUnpaid().catch(e => console.warn("auto-cancel", e)); autoForfeit().catch(e => console.warn("auto-forfeit", e)); autoRemind().catch(e => console.warn("auto-remind", e)); reviewInvites().catch(e => console.warn("review mail", e));
   if (S.products.some(p => p.webSync === "pending") && !autoPushT) scheduleWebPush();
   // The full catalog also goes out every 6 hours (and right after the website backend is first set up), so the site never drifts.
   const last = S.webmeta.find(d => d.id === "_push");
@@ -3933,7 +3933,7 @@ function webAsOrders() {
     return { receivedAt: o.receivedAt ? webMs(o.receivedAt) : 0, shippedAt: m.shippedAt || (o.shippedAt ? webMs(o.shippedAt) : 0) || (((m.log || []).find(l => /Fulfillment Status → Shipped/.test(l.msg || "")) || {}).at || 0), id: "web:" + o.ref, web: true, ref: o.ref, num: String(o.ref || "").replace(/^#/, ""), createdAt: t, date: t ? dstr(t) : "", customer: o.name || "",
       phone: o.mobile || "", email: o.email || "", ship: { address1: o.address || "", city: o.city || "", province: o.province || "", phone: o.mobile || "", name: o.name || "" },
       supOrdered: m.supOrdered, itemFul: m.itemFul || null, items: (o.items || []).map(i => ({ productId: (webItemProduct(i) || {}).id || "", name: [i.title, i.variant].filter(Boolean).join(" | "), qty: Number(i.qty) || 1, price: Number(i.price) || 0, kind: i.kind === "preorder" || i.preorder === true ? "preorder" : i.kind === "onhand" ? "onhand" : "" })),
-      shipFee: Number(o.shipping) || 0, shipFree: !!(o.siteShipping && !Number(o.shipping)), dueRaw: Number(o.due) || 0, dpBal, bill: m.bill || null, bills: m.bills || [], dpForfeit: m.dpForfeit || null, paidAmt: m.paidAmt, toBill: !!m.toBill, adjust: (Number(o.total) || 0) - (Number(o.shipping) || 0) - (o.items || []).reduce((a, i) => a + (Number(i.qty) || 1) * (Number(i.price) || 0), 0),
+      shipFee: Number(o.shipping) || 0, shipFree: !!(o.siteShipping && !Number(o.shipping)), dueRaw: Number(o.due) || 0, dpBal, bill: m.bill || null, bills: m.bills || [], dpForfeit: m.dpForfeit || null, remind: m.remind || null, paidAmt: m.paidAmt, toBill: !!m.toBill, adjust: (Number(o.total) || 0) - (Number(o.shipping) || 0) - (o.items || []).reduce((a, i) => a + (Number(i.qty) || 1) * (Number(i.price) || 0), 0),
       payment, fulfillment, tracking: o.tracking || "", courier: m.courier || "J&T", assignee: m.assignee || (cancel || webDone(o) ? "" : ownerOf({ phone: o.mobile, email: o.email, customer: o.name })),
       tags: m.tags || [], note: m.note || "", siteNote: webNoteClean(o.note), restockPending: !!m.restockPending, stockMapW: m.stockMap || null, platform: "website", payMethod: o.payment || "", payVia: m.payVia || (/manual/i.test(o.payment || "") ? "" : undefined), payLink: m.payLink || "", mayaId: m.mayaId || "", receipt: m.receipt || null, cancel: o.cancel || null, shipPref: o.shipPref || "",
       log: [{ at: t, by: "Website", msg: "order placed on the website" + (o.mayaPaid ? " · paid via Maya" : "") }, ...(m.log || [])] };
@@ -6757,7 +6757,7 @@ const rrFind = id => S.orders.find(x => x.id === id) || S.archived.find(x => x.i
 async function rrPatch(o, data) {
   if (!o.web) return patch("orders", o.id, data);
   const m = S.webmeta.find(d => d.ref === o.ref) || {}, keep = {};
-  for (const k of ["payVia", "payLink", "mop", "mayaId", "receipt", "bill", "bills", "paidAmt", "toBill", "dpForfeit", "mailed", "shipFeeSet"]) if (k in data) keep[k] = data[k];
+  for (const k of ["payVia", "payLink", "mop", "mayaId", "receipt", "bill", "bills", "paidAmt", "toBill", "dpForfeit", "remind", "mailed", "shipFeeSet"]) if (k in data) keep[k] = data[k];
   if (data.log) keep.log = data.log.filter(l => l.by !== "Website").slice(-80);
   if (data.payLink && /bdo\.com\.ph/i.test(data.payLink) && S.site) await S.site.update(o.ref, { bdoLink: data.payLink }).catch(() => null);
   const row = { ...clean(m), ref: o.ref, ...keep }; await save("webmeta", webMetaId(o.ref), row);
@@ -7041,6 +7041,54 @@ async function autoForfeit() {
     if (done.length) { toast(`${done.join(", ")} auto-cancelled: balance unpaid for 1 week, DP forfeited.`); bgRender(); }
   } finally { afBusy = false; }
 }
+// PAYMENT REMINDERS (K, Dec 29, 2026, wording approved): arrived and still unpaid = one email on day 3 and one on day 6 of the
+// same week that autoForfeit counts (only when the bill / receipt told the buyer the 1-week rule). Sent 8 AM to 8 PM Manila.
+// Skipped whenever autoForfeit would wait for staff (receipt sent, Maya link, part shipped) or the buyer asked to cancel.
+function remindStep(o) {
+  const end = autoForfeitAt(o); if (!end || !o.email || o.fulfillment === "arrived_hold" || forfeitHold(o) || (o.cancel && o.cancel.status === "Pending")) return 0;
+  const start = end - BILL_FORFEIT_DAYS * 864e5, age = Date.now() - start, sent = o.remind && o.remind.start === start ? o.remind : {};
+  return age >= 6 * 864e5 && Date.now() < end ? (sent.d6 ? 0 : 6) : age >= 3 * 864e5 && age < 5 * 864e5 && !sent.d3 ? 3 : 0;
+}
+// The amount the buyer was told: the latest bill, or the receipt's total for an unpaid order. A partial payment without a bill = no email.
+const remindAmt = o => o.bill && Number(o.bill.amt) > 0 ? Number(o.bill.amt) : o.payment === "pending" ? rrDue(o) : 0;
+function remindMail(o, step, amt) {
+  const e = esc, k = RR, manual = (o.bill && o.bill.via === "manual") || o.payVia === "manual" || (o.web && isManualWeb(o)), link = !manual && PAYLINK_RE.test(o.payLink || "") ? o.payLink : "";
+  const day = billDay(autoForfeitAt(o)), name = (o.customer || "").split(" ")[0] || "there", ref = String(onum(o)).replace(/^#/, "");
+  const lines = step === 3 ? [`A gentle reminder that your pre-order has arrived. Your balance of ${peso2(amt)} is due on ${day}.`]
+    : [`Your balance of ${peso2(amt)} is due tomorrow, ${day}. Unpaid orders are cancelled after this date and the down payment is forfeited.`];
+  const p = t => `<tr><td align="center" style="padding:20px 32px 0;text-align:center;font-size:13px;line-height:1.8;color:${k.ink}">${t}</td></tr>`;
+  let html = rrPage(`Payment reminder ${e(ref)}`, step === 3 ? "Your order is waiting" : "Final reminder", `${RR_RULE}${p(`Hi ${e(name)},<br>${e(lines[0])}`)}${link ? rrButton(link, "Pay now", "Secure payment link") : manual ? rrManualHTML({ ...o, _bill: amt, payment: "pending" }, true) : ""}<!--pay-page-->${p("Already paid? Kindly reply with your receipt.")}`);
+  let text = [`Hi ${name},`, "", lines[0], "", ...(link ? [`Pay here: ${link}`] : manual ? ["Pay by e-wallet or bank transfer:", ...payMethods().map(m => `• ${m.title} · ${m.name} · ${m.num}`)] : []), "", "Already paid? Kindly reply with your receipt.", "", "Regal Spritz PH"].join("\n");
+  if (manual) { html = billPageHTML(html); text = billPageText(text); }
+  return { to: o.email, subject: `${step === 3 ? "Your order is waiting" : "Final reminder: due tomorrow"} · ${ref}`, html, text, kind: "update", payRef: manual ? o.num : "" };
+}
+let rmBusy = false; const rmFail = {};
+async function autoRemind() {
+  if (rmBusy || !S.site || !S.site.email || !S.web.loaded || S.web.err || !canPay() || !canOrders() || S.readOnly || S.viewAs || !S.loaded.webmeta || !S.loaded.orders || mailPaused() || !S.pinList) return;
+  const hr = Number(new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", hourCycle: "h23" }).slice(0, 2)); if (hr < 8 || hr >= 20) return;
+  const ripe = o => !!remindStep(o) && remindAmt(o) > 0 && !(Date.now() - (rmFail[o.id] || 0) < 60 * 60e3);
+  const due = billArrived().filter(ripe).slice(0, 5); if (!due.length) return;
+  const lock = S.webmeta.find(d => d.id === "_autoremind"); if (lock && Date.now() - (lock.at || 0) < 120e3 && lock.uid !== S.uid) return;
+  rmBusy = true; const done = [];
+  try {
+    await save("webmeta", "_autoremind", { at: Date.now(), uid: S.uid || "", by: actor() });
+    for (const x of due) {
+      // The database copy decides, as in autoForfeit: never email someone another device just marked paid or already reminded.
+      const f = await wdb().collection(x.web ? "webmeta" : "orders").doc(x.web ? webMetaId(x.ref) : x.id).get().catch(() => null), d = f && f.data ? f.data() : null; if (!d) continue;
+      const base = rrFind(x.id); if (!base) continue;
+      const cur = x.web ? { ...base, payment: d.payment && paidish(d.payment) !== paidish(base.payment) ? d.payment : base.payment, bill: d.bill || null, bills: d.bills || [], receipt: d.receipt || null, dpForfeit: d.dpForfeit || null, itemFul: d.itemFul || null, remind: d.remind || null, log: d.log || [], fulfillment: d.fulfillment || base.fulfillment } : { ...base, ...d, id: x.id };
+      if (cur.archived || (x.web && d.payment === "paid") || !ripe(cur)) continue;
+      const step = remindStep(cur), start = autoForfeitAt(cur) - BILL_FORFEIT_DAYS * 864e5, before = cur.remind || null, mail = remindMail(cur, step, remindAmt(cur));
+      // Marked as sent first: if anything breaks, the buyer gets no email rather than two.
+      await rrPatch(cur, { remind: { ...(before && before.start === start ? before : {}), start, ["d" + step]: Date.now() } });
+      const r = await S.site.email(mail).catch(er => ({ ok: false, error: er && er.message }));
+      if (!r || !r.ok) { rmFail[x.id] = Date.now(); await rrPatch(rrFind(x.id) || cur, { remind: before }).catch(() => {}); if (r && MAIL_LIMIT_RE.test(r.error || "")) { mailLimitHit(); break; } continue; }
+      await rrPatch(rrFind(x.id) || cur, { log: logAdd(rrFind(x.id) || cur, [`emailed the day ${step} payment reminder to ${cur.email}`], "Auto") });
+      done.push(onum(cur));
+    }
+    if (done.length) { toast(`Payment reminder emailed: ${done.join(", ")}.`); bgRender(); }
+  } finally { rmBusy = false; }
+}
 function billCalc(o, paid, sf) {
   const goods = itemsTotal(o) + (Number(o.adjust) || 0) - (Number(o.discount) || 0) + (o.web && !billDpFirst(o) ? Number(o.dpBal) || 0 : 0), tot = goods + sf, amt = Math.max(0, Math.round((tot - paid) * 100) / 100);
   return { goods, sf, tot, paid, bal: Math.max(0, goods - paid), amt };
@@ -7087,7 +7135,7 @@ function openBill(id) {
       <button class="btn sm" type="button" data-act="bill-paid" data-id="${o.id}">✓ Mark fully paid</button>
       ${billState(o) === "forfeit" ? `<button class="btn sm danger" type="button" data-act="bill-forfeit" data-id="${o.id}">Forfeit DP & cancel</button>` : ""}
     </div>
-    <div style="font-size:12px;color:var(--muted)">Check the amount first, then send. The buyer is emailed a balance bill with a Pay button (Maya) or our QR codes, due in ${BILL_DUE_DAYS} days. When the money comes in, tap Mark fully paid. Arrived and still unpaid ${BILL_FORFEIT_DAYS} days after billing: cancelled by itself, DP forfeited (unless the buyer sent a receipt).</div>`);
+    <div style="font-size:12px;color:var(--muted)">Check the amount first, then send. The buyer is emailed a balance bill with a Pay button (Maya) or our QR codes, due in ${BILL_DUE_DAYS} days. When the money comes in, tap Mark fully paid. Arrived and unpaid: reminders are emailed on day 3 and day 6. Arrived and still unpaid ${BILL_FORFEIT_DAYS} days after billing: cancelled by itself, DP forfeited (unless the buyer sent a receipt).</div>`);
   billSum(o);
 }
 function billSum(o) {
