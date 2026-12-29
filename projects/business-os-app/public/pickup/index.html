@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Pickup details · Regal Spritz PH</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2ECE3;color:#231831;font-family:Jost,Helvetica,Arial,sans-serif;font-weight:300}
+main{max-width:430px;margin:0 auto;background:#fff;min-height:100vh;padding:28px 22px 40px;box-sizing:border-box;border-top:4px solid #46245F}
+h1{font-family:'Cormorant Garamond',Georgia,serif;font-size:30px;color:#46245F;margin:0;text-align:center}
+p{text-align:center;font-size:14px;line-height:1.7;margin:8px 0 18px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid #E8DFD2}
+.l{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#7A6F85;font-weight:500}
+.v{font-size:16px;font-weight:400;margin-top:4px;line-height:1.5}
+button{flex:none;min-width:86px;min-height:44px;border:0;background:#46245F;color:#fff;font:500 12px Jost,sans-serif;letter-spacing:2px;text-transform:uppercase;cursor:pointer}
+button.ok{background:#A88A54}
+</style></head><body><main>
+<h1>Regal Spritz PH</h1>
+<p>Tap <b>Copy</b>, then paste it in Lalamove or Grab.<br>Please wait for our go signal before booking.</p>
+<div class="row"><div><div class="l">Pickup address</div><div class="v">Nido Building, L. Cruz St, Brgy Hagdang Bato Itaas, Mandaluyong City, 1505</div></div><button type="button" data-copy="Nido Building, L. Cruz St, Brgy Hagdang Bato Itaas, Mandaluyong City, 1505">Copy</button></div><div class="row"><div><div class="l">Name</div><div class="v">REGAL SPRITZ</div></div><button type="button" data-copy="REGAL SPRITZ">Copy</button></div><div class="row"><div><div class="l">Phone</div><div class="v">+63 946 202 2915</div></div><button type="button" data-copy="09462022915">Copy</button></div><div class="row"><div><div class="l">Note to rider</div><div class="v" id="note">Landmark: Red Apt, 5 floors</div></div><button type="button" data-copy="Landmark: Red Apt, 5 floors">Copy</button></div>
+<p style="margin-top:22px">Monday to Saturday, 10am to 4pm</p>
+</main><script>
+var ref=(location.hash.match(/RS\d{3,7}/i)||[""])[0].toUpperCase();
+if(ref){var n=document.getElementById("note"),t="Landmark: Red Apt, 5 floors. Order #"+ref;n.textContent=t;n.parentNode.parentNode.querySelector("button").setAttribute("data-copy",t)}
+document.addEventListener("click",function(e){var b=e.target.closest("button[data-copy]");if(!b)return;var v=b.getAttribute("data-copy");
+function done(){b.textContent="Copied";b.className="ok";setTimeout(function(){b.textContent="Copy";b.className=""},2000)}
+function old(){var a=document.createElement("textarea");a.value=v;document.body.appendChild(a);a.select();try{if(document.execCommand("copy"))done()}catch(x){}a.remove()}
+if(navigator.clipboard)navigator.clipboard.writeText(v).then(done,old);else old()});
+</script></body></html>
