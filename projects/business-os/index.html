@@ -5495,6 +5495,7 @@ async function payInboxRun() {
       await S.payinbox.done(it.id, { status: "attached", url: url || null, ref: o.ref || o.num, done_by: "Auto · Gmail" });
     }
     S.pinList = await S.payinbox.unmatched().catch(() => S.pinList || []);
+    autoRemind().catch(e => console.warn("auto-remind", e));   // receipts are read: reminders can go (the first order load is too early for this)
     if (S.view === "orders" && S.cx && S.cx.show === "payconf") render();
   } catch (e) { console.warn("pay inbox", e); }
   finally { pinBusy = false; }
