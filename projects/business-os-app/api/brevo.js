@@ -2,7 +2,7 @@
 // Team members only. The Brevo key (BREVO_API_KEY) stays here on the server. Only campaign numbers come back, no contacts.
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  const SB = process.env.SUPABASE_URL, ANON = process.env.SUPABASE_ANON_KEY, KEY = (process.env.BREVO_API_KEY || "").trim();
+  const SB = process.env.SUPABASE_URL, ANON = process.env.SUPABASE_ANON_KEY, KEY = (process.env.BREVO_API_KEY || "").replace(/[^\x21-\x7E]/g, "").replace(/^["']|["']$/g, "");
   if (!SB || !ANON) return res.status(503).json({ ok: false, error: "Supabase isn't set up in Vercel yet." });
   const auth = req.headers.authorization || "";
   if (!auth.startsWith("Bearer ")) return res.status(401).json({ ok: false, error: "Sign in again." });

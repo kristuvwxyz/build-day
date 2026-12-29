@@ -5,6 +5,8 @@
 // so no buyer misses an email. "announce" (marketing) always stays on the old way: the backend skips "No Emails" buyers.
 const BREVO_KINDS = new Set(["receipt", "update", "review", "test"]);
 const STORE_MAIL = "regalspritz2024@gmail.com";
+// A pasted key can carry line breaks, spaces or invisible characters, which make the request fail ("Invalid header value").
+const cleanKey = () => (process.env.BREVO_API_KEY || "").replace(/[^\x21-\x7E]/g, "").replace(/^["']|["']$/g, "");
 
 export const brevoReady = () => !!(process.env.BREVO_API_KEY || "").trim();
 
@@ -25,7 +27,7 @@ async function brevoSend({ to, subject, html, text, kind }) {
   try {
     const r = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
-      headers: { "api-key": process.env.BREVO_API_KEY.trim(), "Content-Type": "application/json", accept: "application/json" },
+      headers: { "api-key": cleanKey(), "Content-Type": "application/json", accept: "application/json" },
       body: JSON.stringify({ sender: { name: "Regal Spritz PH", email: from }, replyTo: { email: from, name: "Regal Spritz PH" },
         to: [{ email: to }], subject, htmlContent: html, ...(text ? { textContent: text } : {}), tags: ["rs-os", kind] })
     });
