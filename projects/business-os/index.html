@@ -8564,6 +8564,7 @@ function varRowHtml(v, main, isNew) {
     <td><select data-vf="status" aria-label="Status">${opt([["active", "Active"], ["hidden", "Inactive"], ["draft", "Draft"]], v.status || "active")}</select></td>
     <td><input data-vf="size" list="p-size-list" value="${esc(v.size || "")}" aria-label="Size" style="width:74px"></td>
     <td><select data-vf="ptype" aria-label="Type"><option value="">–</option>${opt([...new Set([...LIST_TYPES, v.ptype].filter(Boolean))].map(t => [t, typeName(t)]), v.ptype || "")}</select></td>
+    <td><span style="display:inline-flex;gap:4px;align-items:center"><input data-vf="barcode" value="${esc(v.barcode || "")}" inputmode="numeric" placeholder="–" aria-label="Barcode" style="width:128px"><button type="button" class="btn ghost sm" data-act="var-bc-scan" title="Scan with camera" aria-label="Scan barcode with camera">📷</button></span></td>
     ${stockTd}
     <td><select data-vf="kind" aria-label="On hand or pre-order">${opt([["onhand", "OH"], ["preorder", "PO"]], v.kind === "preorder" ? "preorder" : "onhand")}</select></td>
     <td><select data-vf="eta" aria-label="ETA"${v.kind === "preorder" ? "" : " disabled"}><option value="">–</option>${opt([...new Set([...MONTHS, v.eta].filter(Boolean))].map(m => [m, m]), v.eta || "")}</select></td>
@@ -8574,15 +8575,15 @@ function varRowHtml(v, main, isNew) {
     <td>${supSelect(`data-vf="supplier" aria-label="Supplier" style="min-width:96px"${v.kind === "preorder" ? "" : " disabled title=\"On hand: no supplier\""}`, v.kind === "preorder" ? v.supplier : "")}</td>
     <td style="text-align:center"><input type="radio" name="v-main" value="${esc(v.id)}" ${main ? "checked" : ""} aria-label="Main photo"></td>
     <td style="text-align:center;white-space:nowrap"><button type="button" class="var-dup" data-act="var-dup" title="Duplicate this variation" aria-label="Duplicate this variation">⧉</button> <button type="button" class="var-del" data-act="var-del" title="Delete this variation" aria-label="Delete this variation">✕</button></td></tr>
-    <tr class="var-inc"${v.ptype === "Set" ? "" : " hidden"}><td></td><td colspan="14"><label>What's inside <span>· one item per line, e.g. Bleu EDP | 10ml</span></label><textarea data-vf="inclusions" rows="3" aria-label="What's inside the set">${esc(v.inclusions || "")}</textarea></td></tr>`;
+    <tr class="var-inc"${v.ptype === "Set" ? "" : " hidden"}><td></td><td colspan="15"><label>What's inside <span>· one item per line, e.g. Bleu EDP | 10ml</span></label><textarea data-vf="inclusions" rows="3" aria-label="What's inside the set">${esc(v.inclusions || "")}</textarea></td></tr>`;
 }
 function varsHtml(p) {
   const vars = scentVars(p).filter(v => v.id === p.id || !v.varDeleted).sort(varSort), m = scentMainOf(vars) || p;   // deleted (archived) options stay out of the table
   return `<div class="field"><label>Variations <span style="font-weight:400;color:var(--muted)">· one listing per scent. Each option has its own photo (tap it to change); “Main” is the listing’s main photo.</span></label>
-    <div class="table-wrap var-wrap"><table class="otable var-table"><thead><tr><th data-nosort>Photo</th><th>Status</th><th>Size</th><th>Type</th><th>Stock</th><th title="Units held by open orders that aren't shipped yet">Committed</th><th>OH / PO</th><th>ETA</th><th>Cost</th><th>SRP</th><th>Compare at</th><th>Badge</th><th>Supplier</th><th data-nosort>Main</th><th></th></tr></thead>
+    <div class="table-wrap var-wrap"><table class="otable var-table"><thead><tr><th data-nosort>Photo</th><th>Status</th><th>Size</th><th>Type</th><th>Barcode</th><th>Stock</th><th title="Units held by open orders that aren't shipped yet">Committed</th><th>OH / PO</th><th>ETA</th><th>Cost</th><th>SRP</th><th>Compare at</th><th>Badge</th><th>Supplier</th><th data-nosort>Main</th><th></th></tr></thead>
     <tbody id="var-rows">${vars.map(v => varRowHtml(v, v.id === m.id)).join("")}</tbody></table></div>
     <datalist id="p-size-list">${listOptions("size", COMMON_SIZES).sort((a, b) => sizeKey(a) - sizeKey(b) || a.localeCompare(b)).map(z => `<option value="${esc(z)}"></option>`).join("")}</datalist>
-    <div><button class="btn sm" type="button" data-act="var-add" data-id="${esc(p.id)}">+ Add variation</button></div></div>`;
+    <div><button class="btn sm" type="button" data-act="var-add" data-id="${esc(p.id)}">+ Add variation</button><input id="v-bc-cam" type="file" accept="image/*" capture="environment" hidden></div></div>`;
 }
 // Delete variation (K, Oct 15, 2026): the row goes away now; on Save the option moves to the Archive with qty 0 (orders that used it keep their history).
 function varDel(btn) {
@@ -8681,7 +8682,7 @@ function varRowsRead() {
   return [...document.querySelectorAll("#var-rows tr[data-var]")].map(tr => { const g = k => (tr.querySelector(`[data-vf="${k}"]`) || {}).value || "";
     const kind = g("kind") === "preorder" ? "preorder" : "onhand";
     const inc = tr.nextElementSibling && tr.nextElementSibling.matches(".var-inc") ? tr.nextElementSibling.querySelector("textarea").value.trim() : "";
-    return { id: tr.dataset.var, isNew: !!tr.dataset.new, del: !!tr.dataset.del, img: g("img"), f: { status: g("status") || "active", inclusions: inc, size: g("size").trim(), ptype: g("ptype"), kind, eta: kind === "preorder" ? g("eta") : "", price: varNum(g("price")), compareAt: varNum(g("compareAt")), cost: varNum(g("cost")), stock: Math.round(Number(g("stock")) || 0), supplier: kind === "preorder" ? g("supplier").toUpperCase().replace(/\s+/g, "") : "", badges: [...tr.querySelectorAll(".vb:checked")].map(x => x.value), isNew: !!tr.querySelector('.vb[value="New arrival"]:checked') }, so: tr.querySelector('[data-vf="stock"]') }; })
+    return { id: tr.dataset.var, isNew: !!tr.dataset.new, del: !!tr.dataset.del, img: g("img"), f: { status: g("status") || "active", barcode: g("barcode").trim(), inclusions: inc, size: g("size").trim(), ptype: g("ptype"), kind, eta: kind === "preorder" ? g("eta") : "", price: varNum(g("price")), compareAt: varNum(g("compareAt")), cost: varNum(g("cost")), stock: Math.round(Number(g("stock")) || 0), supplier: kind === "preorder" ? g("supplier").toUpperCase().replace(/\s+/g, "") : "", badges: [...tr.querySelectorAll(".vb:checked")].map(x => x.value), isNew: !!tr.querySelector('.vb[value="New arrival"]:checked') }, so: tr.querySelector('[data-vf="stock"]') }; })
     .map(r => { const so = r.so; delete r.so; if (so && so.dataset.orig !== undefined && !r.isNew && Number(so.dataset.orig) === r.f.stock) delete r.f.stock; else if ("stock" in r.f) { r.f.stock = Math.max(0, r.f.stock); r.f.stockSetAt = Date.now(); r.f.stockSetVal = r.f.stock; } return r; });   // stock untouched: leave it alone, so a sale made meanwhile isn't undone
 }
 // Saves the other options of the scent: the listing's shared details (name, notes, badges…) plus each row; adds new variations.
@@ -8738,7 +8739,7 @@ function openProductForm(id, preset = {}) {
     </div>
     <div class="row">
       <div class="field"><label for="p-sku">SKU</label><input id="p-sku" value="${esc(p.sku || "")}"></div>
-      <div class="field"><label for="p-barcode">Barcode</label><div style="display:flex;gap:6px"><input id="p-barcode" value="${esc(p.barcode || "")}" style="flex:1;min-width:0"><button class="btn sm" type="button" data-act="p-bc-scan" title="Scan with camera" aria-label="Scan barcode with camera">📷 Scan</button><input id="p-bc-cam" type="file" accept="image/*" capture="environment" hidden></div></div>
+      ${id ? "" : `<div class="field"><label for="p-barcode">Barcode</label><div style="display:flex;gap:6px"><input id="p-barcode" value="${esc(p.barcode || "")}" style="flex:1;min-width:0"><button class="btn sm" type="button" data-act="p-bc-scan" title="Scan with camera" aria-label="Scan barcode with camera">📷 Scan</button><input id="p-bc-cam" type="file" accept="image/*" capture="environment" hidden></div></div>`}
     </div>
     ${id ? "" : `<div class="row">
       <div class="field"><label for="p-kind">Availability</label><select id="p-kind"><option value="onhand" ${p.kind !== "preorder" ? "selected" : ""}>On hand (ships in 24h)</option><option value="preorder" ${p.kind === "preorder" ? "selected" : ""}>Pre-order</option></select></div>
@@ -8771,7 +8772,7 @@ function openProductForm(id, preset = {}) {
     const cp = val("p-cat") ? collParse(val("p-cat")) : { category: "" };
     if (val("p-gender") === "other" && !["beauty", "secondreign"].includes(cp.category)) return sheetError("For Others, pick the Collection: Beauty or Second Reign.");
     if (!cp.category) return sheetError("Pick a Collection.");
-    const bc = val("p-barcode");
+    const bc = id ? p.barcode || "" : val("p-barcode");
     // Same barcode on more than one listing is OK (K, Dec 18, 2026): options/variants of one perfume share the box barcode.
     const data = { ...(id ? clean(p) : {}), name: shortConc(val("p-name")), brand: val("p-brand"), size: val("p-size"), ptype: id ? p.ptype || "" : val("p-type"), sku: val("p-sku"), barcode: bc, category: cp.category, gender: val("p-gender"), inclusions: id ? p.inclusions || "" : val("p-type") === "Set" ? val("p-inc") : "", price: numv("p-price"), compareAt: numv("p-compare"), cost: numv("p-cost"), stock: Math.max(0, Math.round(numv("p-stock"))), reorder: Math.round(numv("p-reorder")), status: id ? p.status || "active" : "active", kind: id ? (p.kind === "preorder" ? "preorder" : "onhand") : val("p-kind"), eta: val("p-kind") !== "preorder" ? "" : id ? p.eta || "" : val("p-eta"), badges: [...document.querySelectorAll(".p-badge:checked")].map(x => x.value), isNew: !!document.querySelector('.p-badge[value="New arrival"]:checked'), notes: Object.fromEntries([["top", "p-ntop"], ["heart", "p-nheart"], ["base", "p-nbase"]].map(([k, f]) => [k, val(f).split(",").map(x => x.trim()).filter(Boolean)]).filter(x => x[1].length)), accords: val("p-acc").split(",").map(x => x.trim()).filter(Boolean), fragrantica: val("p-frag"), description: val("p-desc"), url: (() => { const v = webUrl0({ url: val("p-url") }); return id && (v === webProdUrl(p) || !v) ? "" : v; })(), batch: val("p-batch"), supplier: id ? p.supplier || "" : val("p-supplier").toUpperCase().replace(/\s+/g, ""), photo: pgalGet()[0] || "", imgs: pgalGet().filter(u => !String(u).startsWith("data:")), webSync: "pending", editedAt: Date.now(), editedBy: (member(myMemberId()) || {}).nickname || (S.me && S.me.name) || "" };
     // Fields that are edited in the Listings table aren't in Edit listing: keep them as they are.
@@ -11586,6 +11587,7 @@ document.addEventListener("click", guard(async ev => {
     case "scan-undo": return scanUndo();
     case "p-frag-get": return fragGet(b);
     case "p-bc-scan": return scanBarcodeLive();
+    case "var-bc-scan": { const el = b.closest("tr").querySelector('[data-vf="barcode"]'); S.vbcEl = el; return scanBarcodeLive(code => { el.value = code; toast("Barcode scanned: " + code); }, "v-bc-cam"); }
     case "liq-scan": return scanBarcodeLive(listingScanFound, "liq-cam");
     case "l-bc-scan": { const id = b.dataset.id; S.lbcId = id; return scanBarcodeLive(code => { const el = $(`[data-lset="barcode"][data-id="${id}"]`); if (el) { el.value = code; listSet(el); } }, "l-bc-cam"); }
     case "p-photo-clear": return;
@@ -11947,6 +11949,7 @@ document.addEventListener("change", guard(async ev => {
   if (t.id === "pack-cam" && t.files[0]) { const f = t.files[0]; t.value = ""; return scanPhoto(f, "pack"); }
   if (t.id === "l-bc-cam" && t.files[0]) { const f = t.files[0]; t.value = ""; toast("Reading barcode…"); const c = await decodeBarcode(f), el = $(`[data-lset="barcode"][data-id="${S.lbcId}"]`); if (c && el) { el.value = c; listSet(el); } else if (!c) toast("No barcode found in that photo. Try again closer and in good light."); return; }
   if (t.id === "liq-cam" && t.files[0]) { const f = t.files[0]; t.value = ""; toast("Reading barcode…"); const c = await decodeBarcode(f); if (c) listingScanFound(c); else toast("No barcode found in that photo. Try again closer and in good light."); return; }
+  if (t.id === "v-bc-cam" && t.files[0]) { const f = t.files[0]; t.value = ""; const c = await decodeBarcode(f); if (c && S.vbcEl) S.vbcEl.value = c; else if (!c) sheetError("No barcode found in that photo. Try again closer and in good light."); return; }
   if (t.id === "p-bc-cam" && t.files[0]) { const f = t.files[0]; t.value = ""; const c = await decodeBarcode(f); if (c) $("#p-barcode").value = c; else sheetError("No barcode found in that photo. Try again closer and in good light."); return; }
   if (t.id === "li-file" && t.files[0]) return readListingFile(t.files[0]);
   if (t.id === "lq") return;
