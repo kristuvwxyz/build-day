@@ -3871,7 +3871,7 @@ async function webLoad(quiet) {
     S.web.orders = r.orders || []; S.web.cancelRequests = Number(r.cancelRequests) || (r.orders || []).filter(o => o.cancel && o.cancel.status === "Pending").length; S.web.at = r.at || new Date().toISOString(); S.web.ms = Date.now() - S.web.t0; S.web.backendMs = Number(r.backendMs) || 0; S.web.err = ""; S.web.loaded = true; S.web.dirty = true;
   } catch (e) { S.web.err = (e && e.message) || "Couldn't load website orders."; }
   finally { webBusy = false; S.web.loading = false; bgRender(); if (S.web.again) { S.web.again = false; setTimeout(() => webLoad(true), 300); } }
-  webStockSync(); scheduleOwnerSync(); webStatusSync(); scheduleStatusSync(3000); autoCancelUnpaid().catch(e => console.warn("auto-cancel", e)); autoForfeit().catch(e => console.warn("auto-forfeit", e)); autoRemind().catch(e => console.warn("auto-remind", e)); reviewInvites().catch(e => console.warn("review mail", e));
+  webStockSync(); scheduleOwnerSync(); webStatusSync(); scheduleStatusSync(3000); autoCancelUnpaid().catch(e => console.warn("auto-cancel", e)); autoForfeit().catch(e => console.warn("auto-forfeit", e)); autoRemind().catch(e => console.warn("auto-remind", e)); autoPickupRemind().catch(e => console.warn("pickup-remind", e)); reviewInvites().catch(e => console.warn("review mail", e));
   if (S.products.some(p => p.webSync === "pending") && !autoPushT) scheduleWebPush();
   // The full catalog also goes out every 6 hours (and right after the website backend is first set up), so the site never drifts.
   const last = S.webmeta.find(d => d.id === "_push");
@@ -7067,6 +7067,30 @@ function remindMail(o, step, amt) {
   if (manual) { html = billPageHTML(html); text = billPageText(text); }
   return { to: o.email, subject: `${step === 3 ? "Your order is waiting" : "Final reminder: due tomorrow"} · ${ref}`, html, text, kind: "update", payRef: manual ? o.num : "" };
 }
+// Pickup reminder: one email, 3 days after the ready-for-pickup email, while the order is still Ready for pickup.
+// Only pickup emails sent from Dec 29, 2026 (older waiting orders are not emailed).
+const PICKUP_REMIND_FROM = Date.parse("2026-12-29T00:00:00+08:00");
+let pwBusy = false; const pwFail = {};
+async function autoPickupRemind() {
+  if (pwBusy || !S.site || !S.site.email || !S.web.loaded || S.web.err || !canOrders() || S.readOnly || S.viewAs || !S.loaded.webmeta || !S.loaded.orders || mailPaused()) return;
+  const hr = Number(new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", hourCycle: "h23" }).slice(0, 2)); if (hr < 8 || hr >= 20) return;
+  const ripe = (o, m) => { const sent = (m.mailed || {}).pickup; return sent >= PICKUP_REMIND_FROM && Date.now() - sent >= 3 * 864e5 && !(m.mailed || {}).pickup_wait && !(m.lalaImgs || []).length; };
+  const meta = o => o.web ? (S.webmeta.find(d => d.ref === o.ref) || {}) : o;
+  const due = allOrderRows().filter(o => o.fulfillment === "ready_pickup" && o.email && !o.archived && !isVoid(o) && !(o.cancel && o.cancel.status === "Pending") && ripe(o, meta(o)) && !(Date.now() - (pwFail[o.id] || 0) < 60 * 60e3)).slice(0, 5);
+  if (!due.length) return;
+  const lock = S.webmeta.find(d => d.id === "_pickupremind"); if (lock && Date.now() - (lock.at || 0) < 120e3 && lock.uid !== S.uid) return;
+  pwBusy = true; const done = [];
+  try {
+    await save("webmeta", "_pickupremind", { at: Date.now(), uid: S.uid || "", by: actor() });
+    for (const x of due) {
+      // The database copy decides: never remind a buyer whose parcel another device just released.
+      const f = await wdb().collection(x.web ? "webmeta" : "orders").doc(x.web ? webMetaId(x.ref) : x.id).get().catch(() => null), d = f && f.data ? f.data() : null;
+      if (!d || !ripe(x, d) || (d.fulfillment && d.fulfillment !== "ready_pickup")) continue;
+      if (await custMail(rrFind(x.id) || x, "pickup_wait").catch(() => false)) done.push(onum(x)); else pwFail[x.id] = Date.now();
+    }
+    if (done.length) { toast(`Pickup reminder emailed: ${done.join(", ")}.`); bgRender(); }
+  } finally { pwBusy = false; }
+}
 let rmBusy = false; const rmFail = {};
 async function autoRemind() {
   if (rmBusy || !S.site || !S.site.email || !S.web.loaded || S.web.err || !canPay() || !canOrders() || S.readOnly || S.viewAs || !S.loaded.webmeta || !S.loaded.orders || mailPaused() || !S.pinList) return;
@@ -7301,6 +7325,10 @@ function custMailMsg(o, step, x) {
     confirmed: { subject: `Order ${onum(o)} confirmed`, title: "Your order is confirmed", lines: [`Hi ${n}, thank you! Order <b>${num}</b> is confirmed${pre ? " and your pre-order is now being processed with our supplier" : " and we're preparing it"}.`, pre ? "We'll email you again when it arrives in the Philippines." : "We'll email you when it ships."] },
     arrived: { subject: `Your pre-order has arrived · order ${onum(o)}`, title: "Your pre-order has arrived", lines: [`Hi ${n}, good news: your pre-order for order <b>${num}</b> has arrived in the Philippines.`, part ? "We'll send the remaining balance details, then ship it right away. Please settle the balance within 1 week, or the down payment is forfeited and the order is cancelled." : o.payment === "paid" ? "It's fully paid, so there's nothing else to do. We'll ship it next and send you your J&T waybill (tracking number)." : "We're getting it ready to ship."] },
     pickup: { subject: `Order ${onum(o)} is ready for pickup`, title: "Ready for pickup", lines: [`Hi ${n}, order <b>${num}</b> is packed and ready for pickup.`],
+      block: pickupBlock(o, num), text: pickupText(o, num),
+      button: { label: "Message us your booking link", url: RR_MSGR }, copy: pickupPage(o) },
+    // Unclaimed pickup reminder (K approved, Dec 29, 2026).
+    pickup_wait: { subject: `Your order is waiting for pickup · ${onum(o)}`, title: "Your order is waiting", lines: [`Hi ${n}, your order <b>${num}</b> is still ready for pickup. Please book your Lalamove or Grab rider, Monday to Saturday, 10 AM to 6 PM.`],
       block: pickupBlock(o, num), text: pickupText(o, num),
       button: { label: "Message us your booking link", url: RR_MSGR }, copy: pickupPage(o) },
     packing: { subject: `We're packing order ${onum(o)}`, title: "We're packing your order", lines: [`Hi ${n}, order <b>${num}</b> is being packed and will ship soon.`] },
