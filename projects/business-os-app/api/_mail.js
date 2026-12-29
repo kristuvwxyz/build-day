@@ -32,5 +32,9 @@ async function brevoSend({ to, subject, html, text, kind }) {
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.messageId) return { ok: false, error: "Brevo said: " + String(j.message || j.code || r.status).slice(0, 160) };
     return { ok: true, via: "brevo", id: j.messageId };
-  } catch (e) { return { ok: false, error: "Couldn't reach Brevo." }; }
+  } catch (e) {
+    // Say why (never show the key itself).
+    const why = String((e && e.message) || e).split((process.env.BREVO_API_KEY || "").trim() || "\u0000").join("[key]").replace(/xkeysib-[A-Za-z0-9-]+|xsmtpsib-[A-Za-z0-9-]+/g, "[key]").slice(0, 120);
+    return { ok: false, error: "Couldn't reach Brevo. " + why };
+  }
 }
