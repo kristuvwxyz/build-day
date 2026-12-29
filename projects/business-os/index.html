@@ -3732,7 +3732,7 @@ function viewHome() {
   const mine = S.tasks.filter(t => (t.assigneeId && t.assigneeId === mid || isAllTask(t)) && t.status !== "done" && t.status !== "cancelled").sort((a, b) => (a.due || "9").localeCompare(b.due || "9"));
   const dueToday = visTasks().filter(t => t.due === today() && t.status !== "done" && t.status !== "cancelled").length;
   const showOrders = canOrders() && (canSee("SALES") || canSee("PACKING") || visDepts().length > 0);
-  const toShip = allOrderRows().filter(o => !isVoid(o) && o.fulfillment === "unfulfilled").length; // To ship only (RS OS + website); pre-order stages like On hold / Arrived-Hold / DP are not parcels yet
+  const toShip = allOrderRows().filter(o => !isVoid(o) && inToShip(o)).length; // To ship only (RS OS + website); pre-order stages like On hold / Arrived-Hold / DP are not parcels yet
   const st = mid && member(mid) ? attStatus(mToday(), mid) : "";
   const r = mid ? attRec(mToday(), mid) : null;
   const goals = (h.goals || "").split("\n").map(x => x.trim()).filter(Boolean);
@@ -3980,6 +3980,8 @@ async function webOrderUpdate(o, ch) {
   if (mailStep) setTimeout(() => { const cur = webAsOrders().find(x => x.ref === o.ref); custMail(cur || o, mailStep).catch(() => {}); }, 2000);
 }
 const allOrderRows = () => [...S.orders, ...webAsOrders()];
+// To ship also keeps Ready for pickup orders until the Lalamove pic marks them Shipped (K, Dec 29, 2026).
+const inToShip = o => o.fulfillment === "unfulfilled" || o.fulfillment === "ready_pickup";
 
 /* Website orders take on-hand stock off once, and give it back if the order is cancelled (or take it again if un-cancelled).
    Only orders placed after the first run count; older ones were already handled by hand. What was taken is kept per
@@ -5011,7 +5013,7 @@ function filteredOrders() {
     if (S.cx.show === "transit" && (o.fulfillment !== "in_transit" || o.archived || isVoid(o))) return false;
     if (S.cx.show === "arrived" && (!ARRIVED_FUL.includes(o.fulfillment) || o.archived || isVoid(o))) return false;
     if (S.cx.show === "today" && !needsToday(o)) return false;
-    if (S.cx.show === "toship" && (o.fulfillment !== "unfulfilled" || o.archived || isVoid(o))) return false;   // To ship tab (K, Dec 22, 2026)   // Pending tab (K, Nov 25, 2026)
+    if (S.cx.show === "toship" && (!inToShip(o) || o.archived || isVoid(o))) return false;   // To ship tab (K, Dec 22, 2026)   // Pending tab (K, Nov 25, 2026)
     if (S.of.ful !== "all" && o.fulfillment !== S.of.ful) return false;
     if (S.of.sup && S.of.sup !== "all" && !(o.tags || []).some(t => t.toUpperCase() === S.of.sup)) return false;
     if (S.of.pay !== "all" && o.payment !== S.of.pay) return false;
@@ -5351,7 +5353,7 @@ function notesPop(btn) {
    normal "has shipped" email shows the photo instead of a tracking number. */
 const lalaCol = table => table === "orders" && S.cx.show === "toship" && canFul();
 // J&T orders get no Lalamove pic button (K, Dec 26, 2026).
-const lalaCell = o => courierOf(o) === "J&T" ? `<td data-k="lala" data-l="Lalamove" class="nolala"></td>` : `<td data-k="lala" data-l="Lalamove"><label class="btn sm" style="cursor:pointer;white-space:nowrap" title="Take or choose the Lalamove photo. The order is marked Shipped after.">📷 Lalamove pic<input type="file" accept="image/*" multiple hidden data-lala="${esc(o.id)}"></label></td>`;
+const lalaCell = o => courierOf(o) === "J&T" && o.fulfillment !== "ready_pickup" ? `<td data-k="lala" data-l="Lalamove" class="nolala"></td>` : `<td data-k="lala" data-l="Lalamove"><label class="btn sm" style="cursor:pointer;white-space:nowrap" title="Take or choose the Lalamove photo. The order is marked Shipped after.">📷 Lalamove pic<input type="file" accept="image/*" multiple hidden data-lala="${esc(o.id)}"></label></td>`;
 async function lalaSend(inp) {
   const o = allOrderRows().find(x => x.id === inp.dataset.lala), files = [...(inp.files || [])]; inp.value = "";
   if (!o || !files.length) return;
@@ -5380,7 +5382,7 @@ function ordersTable(rows, table, st, attr, selAllId) {
   // To ship tab (K, Dec 24, 2026): same order as the other tabs (Order · Note · Date · Customer · Qty · Items · Total · Fulfillment · Payment · MOP · Courier · Tracking #), plus the Lalamove pic button; no History column (it is in the order sheet).
   const cols = lalaCol(table) ? [...["num", "note", "date", "customer", "items", "ikind", "lala", "total", "fulfillment", "payment", "mop", "courier", "tracking"].filter(k => k === "lala" || ORDER_COLS[k]), ...(visCols(table).includes("actions") ? ["actions"] : [])] : [...visCols(table)], selectable = canPay() || canShip();
   const toShipTab = table === "orders" && S.cx.show === "toship";
-  if (cols.includes("lala") && !rows.some(o => courierOf(o) !== "J&T")) cols.splice(cols.indexOf("lala"), 1);
+  if (cols.includes("lala") && !rows.some(o => courierOf(o) !== "J&T" || o.fulfillment === "ready_pickup")) cols.splice(cols.indexOf("lala"), 1);
   if (toShipTab && cols.includes("courier") && cols.includes("num")) { cols.splice(cols.indexOf("courier"), 1); cols.splice(cols.indexOf("num") + 1, 0, "courier"); }   // To ship: Courier sits next to Order ID (K, Dec 26, 2026)
   const allSel = rows.length && rows.every(o => S.sel.has(o.id));
   const mbar = selAllId === "sel-all" ? `<div class="o-mbar mobile-only">${selectable ? `<label class="o-mall"><input type="checkbox" id="sel-all-m" ${allSel ? "checked" : ""}> Select all</label>` : "<span></span>"}</div>` : "";
@@ -5550,7 +5552,7 @@ function viewOrders() {
     // In Transit and Arrived (Arrived = Arrived, Sorted, Arrived-Hold) tabs (K, Dec 26, 2026).
     transit: [true, `<button type="button" data-cx="transit" aria-pressed="${S.cx.show === "transit"}">In Transit <span style="color:var(--muted)">${allOrderRows().filter(o => o.fulfillment === "in_transit" && !o.archived && !isVoid(o)).length}</span></button>`],
     arrived: [true, `<button type="button" data-cx="arrived" aria-pressed="${S.cx.show === "arrived"}">Arrived <span style="color:var(--muted)">${allOrderRows().filter(o => ARRIVED_FUL.includes(o.fulfillment) && !o.archived && !isVoid(o)).length}</span></button>`],
-    toship: [true, `<button type="button" data-cx="toship" aria-pressed="${tsOn}">To ship <span style="color:var(--muted)">${allOrderRows().filter(o => o.fulfillment === "unfulfilled" && !o.archived && !isVoid(o)).length}</span></button>`],
+    toship: [true, `<button type="button" data-cx="toship" aria-pressed="${tsOn}">To ship <span style="color:var(--muted)">${allOrderRows().filter(o => inToShip(o) && !o.archived && !isVoid(o)).length}</span></button>`],
     payconf: [S.site && canPay(), `<button type="button" data-cx="payconf" aria-pressed="${!!pcOn}">Payment conf${pcBadge()}</button>`],
     bill: [canPay(), `<button type="button" data-cx="bill" aria-pressed="${blOn}">To bill${toBillBadge()}</button>`],
     refund: [canPay(), `<button type="button" data-cx="refund" aria-pressed="${rfOn}">For refund${rfBadge()}</button>`],
@@ -12677,6 +12679,7 @@ render();
   document.addEventListener("touchmove", e => { if (!row) return; dx = e.touches[0].clientX - sx; if (Math.abs(e.touches[0].clientY - sy) > 30) { row.style.transform = ""; row = null; return; } if (dx > 0) { row.style.transform = `translateX(${Math.min(dx, 120)}px)`; row.style.background = dx > 90 ? "color-mix(in srgb, #2e9d5b 25%, transparent)" : ""; } }, { passive: true });
   document.addEventListener("touchend", async () => { if (!row) return; const tr = row, go = dx > 90; row = null; tr.style.transform = ""; tr.style.background = "";
     if (!go) return; const o = allOrderRows().find(x => String(x.id) === tr.dataset.row); if (!o || o.fulfillment === "fulfilled") return;
+    if (o.fulfillment === "ready_pickup") return toast("Ready for pickup: add the Lalamove pic to mark it Shipped.");
     if (!confirm(`Mark #${o.num} as Shipped?\nThe buyer gets the shipped email (can't be unsent).`)) return;
     await updateOrder(o, { fulfillment: "fulfilled" }); toast(`#${o.num} shipped.`); }, { passive: true });
 })();
