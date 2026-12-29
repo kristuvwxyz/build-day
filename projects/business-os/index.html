@@ -7276,7 +7276,7 @@ function custMailHTML(o, m) {
 </td></tr></table></td></tr></table></body></html>`;
 }
 // One-tap copy page for the buyer's booking app (an email itself can't copy). The order number stays after #, never sent to the server.
-const pickupPage = o => "https://os.regalspritz.com/pickup/#" + String(onum(o)).replace(/[^A-Za-z0-9]/g, "");
+const pickupPage = o => "https://os.regalspritz.com/pickup#" + String(onum(o)).replace(/[^A-Za-z0-9]/g, "");
 function custMailMsg(o, step, x) {
   const n = esc((o.customer || "").split(" ")[0] || "there"), num = esc(onum(o)), pre = hasPreorder(o), part = o.payment === "partial";
   const jnt = courierOf(o) === "J&T" || /^JT\d/i.test(String(o.tracking || "").trim()), trkBox = o.tracking ? `<div style="margin:14px 0;padding:16px;border:1px dashed ${RR.gold};border-radius:10px;text-align:center;background:#FFFBF2"><div style="font-size:11px;letter-spacing:2px;color:${RR.muted};font-weight:700">${jnt ? "J&T " : ""}TRACKING NUMBER</div><div style="font-family:'Courier New',monospace;font-size:24px;font-weight:700;letter-spacing:2px;color:${RR.ink};margin:6px 0;-webkit-user-select:all;user-select:all">${esc(o.tracking)}</div><div style="font-size:12.5px;color:${RR.muted}">Tap and hold (or double-click) the number to copy it${jnt ? ", then paste it on J&T's tracking page" : ""}.</div>${jnt ? `<div style="margin-top:12px"><a href="${JNT_TRACK}" target="_blank" style="display:inline-block;background:#E60012;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:11px 24px;border-radius:8px">Track on J&T Express</a></div>` : ""}</div>` : "";
