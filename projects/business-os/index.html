@@ -6771,7 +6771,9 @@ const payMethods = () => ((S.webmeta.find(d => d.id === "_paymethods") || {}).me
 // Receipt pieces shared by the Royal Receipt and the balance bill (K, Dec 24, 2026: quiet and elegant, like Chanel / Dior / Rustan's).
 const rrCaps = (t, col, size) => `<div style="font-size:${size || 10}px;letter-spacing:3px;text-transform:uppercase;color:${col || RR.muted};font-weight:500">${t}</div>`;
 const RR_RULE = `<tr><td style="padding:0 32px"><div style="border-top:1px solid #E8DFD2;font-size:0;line-height:0">&nbsp;</div></td></tr>`;
-const rrPage = (title, sub, inner) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
+const RR_PHONE = "+63 946 202 2915", RR_MSGR = "https://m.me/regalspritzph2";
+const RR_CONTACT = `Message us on Messenger: ${RR_MSGR}\nCall us: ${RR_PHONE}`;
+const rrPage = (title, sub, inner, thanks) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet"></head>
 <body style="margin:0;padding:0;background:${RR.bg};font-family:${RR_SANS};color:${RR.ink}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${RR.bg}"><tr><td align="center" style="padding:28px 10px">
@@ -6782,8 +6784,8 @@ const rrPage = (title, sub, inner) => `<!doctype html><html><head><meta charset=
 </td></tr>
 ${inner}
 <tr><td align="center" style="padding:24px 32px 34px;text-align:center">
-  <div style="font-family:${RR_SERIF};font-style:italic;font-size:18px;color:${RR.ink}">Thank you for your order.</div>
-  <div style="font-size:12px;color:${RR.muted};line-height:1.8;margin-top:8px">Questions? Simply reply to this email.<br><a href="https://regalspritz.com" target="_blank" rel="noopener" style="color:${RR.brand};text-decoration:none;letter-spacing:2px">REGALSPRITZ.COM</a></div>
+  <div style="font-family:${RR_SERIF};font-style:italic;font-size:18px;color:${RR.ink}">${thanks || "Thank you for your order."}</div>
+  <div style="font-size:12px;color:${RR.muted};line-height:2;margin-top:8px">Questions? Simply reply to this email.<br><a href="${RR_MSGR}" target="_blank" rel="noopener" style="color:${RR.brand};font-weight:500">Message us on Messenger</a><br>Call us: <a href="tel:${RR_PHONE.replace(/ /g, "")}" style="color:${RR.brand};text-decoration:none;font-weight:500;white-space:nowrap">${RR_PHONE}</a><br><a href="https://regalspritz.com" target="_blank" rel="noopener" style="color:${RR.brand};text-decoration:none;letter-spacing:2px">REGALSPRITZ.COM</a></div>
 </td></tr>
 </table></td></tr></table></body></html>`;
 // Receipt item lines (K, Dec 24, 2026): clean title, small "Pre-order · 100ml · Tester · ETA" line underneath, bottle photo beside it.
@@ -6945,7 +6947,7 @@ function receiptText(o) {
     ...(rrWeek(o) ? [rrWeek(o)] : []),
     ...(link ? ["", `💳 Pay here: ${link}`] : manual ? ["", "💳 Pay by e-wallet or bank transfer:", ...payMethods().map(m => `• ${m.title} · ${m.name} · ${m.num}`), "After paying, reply with a screenshot of your payment receipt. Our team will check it and confirm your payment."] : rrPayable(o) ? ["", "We'll send your payment link shortly."] : []),
     "", `Ship to: ${addr ? `${sh.name || o.customer || ""}, ${addr}` : "to follow"}`,
-    "", "Thank you! · regalspritz.com"].join("\n");
+    "", RR_CONTACT, "", "Thank you! · regalspritz.com"].join("\n");
 }
 const receiptSubject = o => `Your Royal Receipt · Regal Spritz PH order ${onum(o)}`;
 // Sends through the website's Apps Script backend (store Gmail). quiet = automatic send after save.
@@ -7059,7 +7061,7 @@ function remindMail(o, step, amt) {
     : [`Your balance of ${peso2(amt)} is due tomorrow, ${day}. Unpaid orders are cancelled after this date and the down payment is forfeited.`];
   const p = t => `<tr><td align="center" style="padding:20px 32px 0;text-align:center;font-size:13px;line-height:1.8;color:${k.ink}">${t}</td></tr>`;
   let html = rrPage(`Payment reminder ${e(ref)}`, step === 3 ? "Your order is waiting" : "Final reminder", `${RR_RULE}${p(`Hi ${e(name)},<br>${e(lines[0])}`)}${link ? rrButton(link, "Pay now", "Secure payment link") : manual ? rrManualHTML({ ...o, _bill: amt, payment: "pending" }, true) : ""}<!--pay-page-->${p("Already paid? Kindly reply with your receipt.")}`);
-  let text = [`Hi ${name},`, "", lines[0], "", ...(link ? [`Pay here: ${link}`] : manual ? ["Pay by e-wallet or bank transfer:", ...payMethods().map(m => `• ${m.title} · ${m.name} · ${m.num}`)] : []), "", "Already paid? Kindly reply with your receipt.", "", "Regal Spritz PH"].join("\n");
+  let text = [`Hi ${name},`, "", lines[0], "", ...(link ? [`Pay here: ${link}`] : manual ? ["Pay by e-wallet or bank transfer:", ...payMethods().map(m => `• ${m.title} · ${m.name} · ${m.num}`)] : []), "", "Already paid? Kindly reply with your receipt.", "", RR_CONTACT, "", "Regal Spritz PH"].join("\n");
   if (manual) { html = billPageHTML(html); text = billPageText(text); }
   return { to: o.email, subject: `${step === 3 ? "Your order is waiting" : "Final reminder: due tomorrow"} · ${ref}`, html, text, kind: "update", payRef: manual ? o.num : "" };
 }
@@ -7117,7 +7119,7 @@ function billText(o, c, link, via) {
   const arr = billArrivedNow(o), dp = billDpFirst(o);
   return [`👑 REGAL SPRITZ PH · ${arr ? "YOUR ORDER HAS ARRIVED" : "YOUR ORDER IS CONFIRMED"}`, `Order ${onum(o)}`, "", arr ? `Hi ${(o.customer || "").split(" ")[0] || "there"}, your pre-order is here! To ship it, please settle the balance${c.sf ? " and shipping fee" : ""}:` : `Hi ${(o.customer || "").split(" ")[0] || "there"}, your pre-order is confirmed with our supplier. To lock it in, please pay the ${dp ? "50% down payment" : "amount"}${c.sf ? " and shipping fee" : ""}:`, "",
     ...(o.items || []).map(i => `• ${i.qty}× ${i.name}`), "", ...(dp ? [`Down payment (50%): ${peso2(c.goods)}`, `Balance when it arrives: ${peso2(o.dpBal)}`] : [`Order total: ${peso2(c.goods)}`, ...(c.paid ? [`Already paid: −${peso2(c.paid)}`] : []), `Balance: ${peso2(c.bal)}`]), `Shipping fee: ${c.sf ? peso2(c.sf) : billSfPaid(o) ? "Paid at checkout" : "Free"}`, `AMOUNT TO PAY: ${peso2(c.amt)}`, ...(c.due ? [`PAY BY: ${billDay(c.due)}`] : []), "",
-    ...(link ? [`💳 Pay here: ${link}`] : via === "manual" ? ["💳 Pay by e-wallet or bank transfer:", ...payMethods().map(m => `• ${m.title} · ${m.name} · ${m.num}`), "After paying, reply with a screenshot of your payment receipt."] : []), "", `${arr ? "We ship right after your payment is confirmed. If the balance isn't settled within 1 week, the down payment is forfeited and the order is cancelled." : "We'll let you know as soon as it arrives."} Thank you! · regalspritz.com`].join("\n");
+    ...(link ? [`💳 Pay here: ${link}`] : via === "manual" ? ["💳 Pay by e-wallet or bank transfer:", ...payMethods().map(m => `• ${m.title} · ${m.name} · ${m.num}`), "After paying, reply with a screenshot of your payment receipt."] : []), "", `${arr ? "We ship right after your payment is confirmed. If the balance isn't settled within 1 week, the down payment is forfeited and the order is cancelled." : "We'll let you know as soon as it arrives."} Thank you! · regalspritz.com`, "", RR_CONTACT].join("\n");
 }
 function openBill(id) {
   const o = rrFind(id); if (!o) return;
@@ -7256,25 +7258,28 @@ function billPanel() {
 const MAIL_STEP = { fwd: "confirmed", billed: "confirmed", dp: "confirmed", to_bill: "confirmed", on_hold: "confirmed", arrived: "arrived", sorted: "arrived", arrived_hold: "arrived", unfulfilled: "packing", ready_pickup: "pickup", fulfilled: "shipped", delivered: "shipped", cancelled: "cancelled" };
 const SITE_ORDERS = "https://www.regalspritz.com/account";
 const JNT_TRACK = "https://www.jtexpress.ph/";
+// Every status email uses the Royal Receipt layout (K, Dec 29, 2026: one uniform look).
 function custMailHTML(o, m) {
   const e = esc, c = RR;
-  const items = (o.items || []).map(i => `<tr><td style="padding:3px 0;font-size:14px;color:${c.ink}">${Number(i.qty) > 1 ? i.qty + " × " : ""}${e(i.name || "")}</td></tr>`).join("");
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${e(m.subject)}</title></head>
-<body style="margin:0;padding:0;background:${c.bg};font-family:Helvetica,Arial,sans-serif;color:${c.ink}">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${c.bg}"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid ${c.line};border-radius:14px;overflow:hidden">
-<tr><td style="background:${c.brand};padding:22px 28px;text-align:center"><div style="font-family:Georgia,'Times New Roman',serif;font-size:24px;color:#ffffff">Regal Spritz PH</div>
-  <div style="font-size:11px;letter-spacing:3px;color:${c.gold};margin-top:6px;font-weight:700">ORDER ${e(onum(o))}</div></td></tr>
-<tr><td style="padding:26px 28px">
-  <div style="font-size:20px;font-weight:700;color:${c.brand};margin-bottom:10px">${e(m.title)}</div>
-  ${m.lines.map(l => `<p style="margin:0 0 10px;font-size:15px;line-height:1.5;color:${c.ink}">${l}</p>`).join("")}
-  ${m.block || ""}
-  ${m.button ? `<div style="text-align:center;margin:20px 0 8px"><a href="${e(m.button.url)}" target="_blank" style="display:inline-block;background:${c.brand};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 34px;border-radius:10px">${e(m.button.label)}</a></div>` : ""}
-  ${items && !m.noItems ? `<div style="margin-top:18px;padding-top:12px;border-top:1px solid ${c.line}"><div style="font-size:12px;letter-spacing:2px;color:${c.muted};font-weight:700;margin-bottom:6px">YOUR ITEMS</div><table role="presentation" width="100%">${items}</table></div>` : ""}
-  ${m.help ? `<p style="margin:18px 0 0;font-size:14px;color:${c.ink}">Having a problem? <a href="${e(m.help)}" target="_blank" style="color:${c.brand};font-weight:700">Message us on Messenger</a></p>` : ""}
-  <p style="margin:18px 0 0;font-size:13px;color:${c.muted}">Questions? Just reply to this email or message us on Facebook / Instagram @regalspritzph.</p>
-</td></tr></table></td></tr></table></body></html>`;
+  const row = (t, pad) => `<tr><td align="center" style="padding:${pad || "20px 32px"};text-align:center;font-size:13px;line-height:1.8">${t}</td></tr>`;
+  const items = (o.items || []).map(i => `<tr><td width="34" valign="top" style="padding:6px 0;font-size:13px">${e(i.qty || 1)}</td><td style="padding:6px 0;font-size:13px;line-height:1.5">${e(i.name || "")}</td></tr>`).join("");
+  return rrPage(e(m.subject), e(m.title), `${RR_RULE}
+${rrBlock(rrMeta("Order", e(onum(o))) + (o.customer ? rrMeta("Client", e(o.customer)) : ""))}
+${RR_RULE}
+${row(m.lines.join("<br><br>"))}
+${m.block ? `<tr><td style="padding:0 32px 4px">${m.block}</td></tr>` : ""}
+${m.button ? `<tr><td align="center" style="padding:8px 32px 20px"><a href="${e(m.button.url)}" target="_blank" rel="noopener" style="display:block;background:${c.brand};color:#ffffff;text-decoration:none;font-weight:400;font-size:11px;letter-spacing:3px;text-transform:uppercase;padding:15px 10px">${e(m.button.label)}</a></td></tr>` : ""}
+${items && !m.noItems ? `${RR_RULE}<tr><td style="padding:14px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td width="34" style="padding-bottom:4px">${rrCaps("Qty", c.brand)}</td><td style="padding-bottom:4px">${rrCaps("Item", c.brand)}</td></tr>${items}</table></td></tr>` : ""}
+${RR_RULE}`, m.thanks);
 }
+// Ready for pickup: booking details, how to book and safety tips (kept short, K Dec 29, 2026).
+const pickupBlock = (o, num) => {
+  const sec = (t, body) => `<div style="border-top:1px solid ${RR.line};padding:16px 0 14px;text-align:left">${rrCaps(t, RR.gold)}<div style="margin-top:8px;font-size:13px;line-height:1.9;color:${RR.ink}">${body}</div></div>`;
+  return sec("Booking details", `Search: <b style="font-weight:500">10 L. Cruz, Mandaluyong</b><br>Floor / unit: <b style="font-weight:500">NIDO BLDG, malapit sa tulay</b><br>Contact: <b style="font-weight:500">Regal Spritz PH</b> · ${RR_PHONE}<br>Red Apt, 5 floors · Show order ${num}<div style="margin-top:12px"><a href="${esc(pickupPage(o))}" target="_blank" rel="noopener" style="display:block;text-align:center;border:1px solid ${RR.brand};color:${RR.brand};text-decoration:none;font-size:11px;letter-spacing:3px;text-transform:uppercase;padding:13px 8px">Copy for Lalamove / Grab</a></div>`)
+    + sec("How to book", `1. Message us and <b style="font-weight:500">wait for our go signal</b>.<br>2. Book your Lalamove or Grab rider (you pay the delivery fee).<br>3. Send us your booking link.<br>Pickup: <b style="font-weight:500">Monday to Saturday, 10 AM to 4 PM</b>`)
+    + sec("Safety tips", `• Pick a rider with a photo, 4.5+ rating and 100+ trips.<br>• Screenshot the rider's name and photo.<br><span style="color:${RR.muted};font-size:12px">We take a proof photo before handover. Once the rider has your parcel, Regal Spritz is not liable for loss or damage.</span>`);
+};
+const pickupText = (o, num) => [`PICKUP DETAILS\nSearch: 10 L. Cruz, Mandaluyong\nFloor / unit: NIDO BLDG, malapit sa tulay\nContact: Regal Spritz PH · ${RR_PHONE}\nRed Apt, 5 floors · Show order ${num}`, "HOW TO BOOK\n1. Message us and wait for our go signal.\n2. Book your Lalamove or Grab rider (you pay the delivery fee).\n3. Send us your booking link.\nMonday to Saturday, 10 AM to 4 PM", "SAFETY TIPS\n• Pick a rider with a photo, 4.5+ rating and 100+ trips.\n• Screenshot the rider's name and photo.\nOnce the rider has your parcel, Regal Spritz is not liable for loss or damage."].join("\n\n");
 // One-tap copy page for the buyer's booking app (an email itself can't copy). The order number stays after #, never sent to the server.
 const pickupPage = o => "https://os.regalspritz.com/pickup#" + String(onum(o)).replace(/[^A-Za-z0-9]/g, "");
 function custMailMsg(o, step, x) {
@@ -7286,9 +7291,9 @@ function custMailMsg(o, step, x) {
     paylink: { subject: `Your payment link is ready · order ${onum(o)}`, title: "Your payment link is ready", lines: [`Hi ${n}, your ${esc(x && x.method || "")} payment link for order <b>${num}</b> is ready.`, x && x.until ? `Please pay by <b>${esc(x.until)}</b> so we can keep your order.` : "Tap the button below to pay. Thank you!"], button: x && x.url ? { label: "Pay now", url: x.url } : null },
     confirmed: { subject: `Order ${onum(o)} confirmed`, title: "Your order is confirmed", lines: [`Hi ${n}, thank you! Order <b>${num}</b> is confirmed${pre ? " and your pre-order is now being processed with our supplier" : " and we're preparing it"}.`, pre ? "We'll email you again when it arrives in the Philippines." : "We'll email you when it ships."] },
     arrived: { subject: `Your pre-order has arrived · order ${onum(o)}`, title: "Your pre-order has arrived", lines: [`Hi ${n}, good news: your pre-order for order <b>${num}</b> has arrived in the Philippines.`, part ? "We'll send the remaining balance details, then ship it right away. Please settle the balance within 1 week, or the down payment is forfeited and the order is cancelled." : o.payment === "paid" ? "It's fully paid, so there's nothing else to do. We'll ship it next and send you your J&T waybill (tracking number)." : "We're getting it ready to ship."] },
-    pickup: { subject: `Order ${onum(o)} is ready for pickup`, title: "Your order is ready for pickup", lines: [`Hi ${n}, order <b>${num}</b> is packed and ready. Message us first, wait for our go signal, then book your Lalamove rider.`],
-      block: `<div style="margin:14px 0;padding:16px;border:1px dashed ${RR.gold};border-radius:10px;background:#FFFBF2"><div style="font-size:11px;letter-spacing:2px;color:${RR.muted};font-weight:700;margin-bottom:8px">BOOKING DETAILS</div><div style="font-size:14px;line-height:1.6;color:${RR.ink}"><b>Name:</b> REGAL SPRITZ<br><b>Phone:</b> +63 946 202 2915<br><b>Search for:</b> Nido Building, L. Cruz St, Brgy Hagdang Bato Itaas, Mandaluyong City, 1505<br><b>Landmark:</b> Red Apt, 5 floors<br><b>Order number to show:</b> ${num}</div><div style="margin-top:14px"><a href="${esc(pickupPage(o))}" target="_blank" style="display:inline-block;border:1px solid ${RR.brand};color:${RR.brand};text-decoration:none;font-weight:700;font-size:13px;padding:11px 18px;border-radius:8px">Copy for Lalamove / Grab</a></div></div><div style="margin:0 0 12px;padding:16px;border-radius:10px;background:#F7F3FB"><div style="font-size:11px;letter-spacing:2px;color:${RR.muted};font-weight:700;margin-bottom:8px">SAME DAY DELIVERY RULES</div><div style="font-size:14px;line-height:1.6;color:${RR.ink}">1. <b>Wait for our go signal</b> before booking, so we can prepare your item first.<br>2. You book the rider and shoulder the delivery fee.<br>3. Send us your booking link.<br>4. Schedule: <b>Monday to Saturday, 10am to 4pm</b>.<br>5. Your order is securely packed and sealed, with a proof photo before it goes to the rider. Regal Spritz is not liable for loss or damage once the rider has it.</div></div><div style="margin:0 0 10px;padding:16px;border-radius:10px;background:#F4FAF5"><div style="font-size:11px;letter-spacing:2px;color:${RR.muted};font-weight:700;margin-bottom:8px">SAFETY TIPS</div><div style="font-size:14px;line-height:1.6;color:${RR.ink}">&#10003; Check the rider's profile: profile photo, 100+ orders taken and a 4.5+ rating are our go signal for safe riders. If in doubt, cancel and rebook.<br>&#10003; Screenshot the rider's name and photo.</div></div>`,
-      button: { label: "Message us your booking link", url: "https://m.me/regalspritzph2" }, help: "https://m.me/regalspritzph2", copy: pickupPage(o) },
+    pickup: { subject: `Order ${onum(o)} is ready for pickup`, title: "Ready for pickup", lines: [`Hi ${n}, order <b>${num}</b> is packed and ready for pickup.`],
+      block: pickupBlock(o, num), text: pickupText(o, num),
+      button: { label: "Message us your booking link", url: RR_MSGR }, copy: pickupPage(o) },
     packing: { subject: `We're packing order ${onum(o)}`, title: "We're packing your order", lines: [`Hi ${n}, order <b>${num}</b> is being packed and will ship soon.`] },
     shipped: { subject: `Order ${onum(o)} has shipped`, title: "Your order is on its way", lines: [`Hi ${n}, order <b>${num}</b> has shipped.`, o.tracking ? "Here's your tracking number:" : "We'll email your tracking number as soon as it's ready."], block: trkBox },
     ...(lala.length ? { shipped: { subject: `Order ${onum(o)} has shipped`, title: "Your order is on its way", lines: [`Hi ${n}, order <b>${num}</b> is now with our Lalamove rider and on its way to you.`, "Here's the photo for your reference:"],
@@ -7296,7 +7301,7 @@ function custMailMsg(o, step, x) {
     tracking: { subject: `Your tracking number · order ${onum(o)}`, title: "Track your order", lines: [`Hi ${n}, order <b>${num}</b> is on its way! Here's your tracking number:`], block: trkBox },
     paid: { subject: `Payment received · order ${onum(o)}`, title: "We received your payment", lines: [`Hi ${n}, thank you! We received your payment for order <b>${num}</b>.`, "We'll keep you updated as your order is prepared."] },
     reinstated: { subject: `Your order ${onum(o)} is back on`, title: "Your order is confirmed again", lines: [`Hi ${n}, sorry for the mix-up. Order <b>${num}</b> was cancelled automatically because your payment had not reached us yet. We have now received your payment, so your order is confirmed again.`, "Thank you for your patience. We'll email you when it ships."] },
-    cancelled: { subject: `Order ${onum(o)} cancelled`, title: "Your order was cancelled", lines: o.dpForfeit ? [`Hi ${n}, order <b>${num}</b> has been cancelled because the balance was not settled within one week of our bill.${Number(o.dpForfeit.amt) > 0 ? ` As stated in the bill, the down payment of <b>${esc(peso2(o.dpForfeit.amt))}</b> is forfeited.` : ""}`, "If you have already paid, please reply to this email with your payment receipt and we will check it right away."] : [`Hi ${n}, order <b>${num}</b> has been cancelled${x && x.reason ? ": " + esc(x.reason) : "."}`, "If this is a mistake or you'd still like the items, just reply to this email and we'll help you place it again."] },
+    cancelled: { subject: `Order ${onum(o)} cancelled`, title: "Your order was cancelled", thanks: "Thank you for choosing us.", lines: o.dpForfeit ? [`Hi ${n}, order <b>${num}</b> has been cancelled because the balance was not settled within one week of our bill.${Number(o.dpForfeit.amt) > 0 ? ` As stated in the bill, the down payment of <b>${esc(peso2(o.dpForfeit.amt))}</b> is forfeited.` : ""}`, "If you have already paid, please reply to this email with your payment receipt and we will check it right away."] : [`Hi ${n}, order <b>${num}</b> has been cancelled${x && x.reason ? ": " + esc(x.reason) : "."}`, "If this is a mistake or you'd still like the items, just reply to this email and we'll help you place it again."] },
   };
   if (step === "review") { const its = reviewItems(o);
     M.review = { subject: `How do you like your order ${onum(o)}?`, title: "How do you like your perfume?", noItems: true,
@@ -7323,7 +7328,7 @@ async function custMail(o, step, x) {
   if ((meta.mailed || {})[sentKey]) return false;
   if (step === "tracking" && (!o.tracking || ((meta.mailed || {}).tracking === o.tracking))) return false;
   const m = custMailMsg(o, step, x); if (!m) return false;
-  const text = [m.title, ...m.lines.map(l => l.replace(/<[^>]+>/g, "")), ...(step === "review" ? reviewItems(o).map(i => `★ ${i.name}: ${i.url}`) : []), (step === "tracking" || step === "shipped") && o.tracking ? "Tracking number: " + o.tracking : "", m.block && m.block.includes(JNT_TRACK) ? "Track on J&T Express: " + JNT_TRACK : "", m.button ? m.button.label + ": " + m.button.url : "", m.copy ? "Copy the pickup details for Lalamove / Grab: " + m.copy : "", m.help ? "Having a problem? Message us on Messenger: " + m.help : ""].filter(Boolean).join("\n\n");
+  const text = [m.title, ...m.lines.map(l => l.replace(/<[^>]+>/g, "")), ...(step === "review" ? reviewItems(o).map(i => `★ ${i.name}: ${i.url}`) : []), m.text || "", (step === "tracking" || step === "shipped") && o.tracking ? "Tracking number: " + o.tracking : "", m.block && m.block.includes(JNT_TRACK) ? "Track on J&T Express: " + JNT_TRACK : "", m.button ? m.button.label + ": " + m.button.url : "", m.copy ? "Copy the pickup details for Lalamove / Grab: " + m.copy : "", RR_CONTACT].filter(Boolean).join("\n\n");
   const r = await S.site.email({ to: o.email, subject: m.subject, html: custMailHTML(o, m), text, kind: step === "review" ? "review" : "update" }).catch(e => ({ ok: false, error: e && e.message }));
   if (!r || !r.ok) { if (r && MAIL_LIMIT_RE.test(r.error || "")) { mailLimitHit(); if (!S.mailErrShown) { S.mailErrShown = true; toast("Gmail's daily email limit is reached. Customer emails continue tomorrow."); } return false; }
     if (!S.mailErrShown) { S.mailErrShown = true; toast(`Customer email not sent: ${(r && r.error) || "the website didn't answer"}.`); } return false; }

@@ -46,18 +46,22 @@ function reviewMail(o, its) {
   const subject = `How do you like your order ${onum(o)}?`, title = "How do you like your perfume?";
   const lines = [`Hi ${n}, we hope order <b>${num}</b> arrived safely and that you're loving it!`, "Would you take a minute to review what you got? Tap an item below to leave a review on its page. It helps other buyers choose, and it means a lot to our small team. 💜"];
   const block = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 4px">${its.map(i => `<tr><td style="padding:10px 0;border-top:1px solid ${c.line};font-size:14px;color:${c.ink}">${esc(i.name)}</td><td align="right" style="padding:10px 0;border-top:1px solid ${c.line}"><a href="${esc(i.url)}" target="_blank" style="display:inline-block;background:${c.brand};color:#fff;text-decoration:none;font-weight:700;font-size:13px;padding:9px 16px;border-radius:8px;white-space:nowrap">★ Review</a></td></tr>`).join("")}</table>`;
-  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(subject)}</title></head>
-<body style="margin:0;padding:0;background:${c.bg};font-family:Helvetica,Arial,sans-serif;color:${c.ink}">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${c.bg}"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid ${c.line};border-radius:14px;overflow:hidden">
-<tr><td style="background:${c.brand};padding:22px 28px;text-align:center"><div style="font-family:Georgia,'Times New Roman',serif;font-size:24px;color:#ffffff">Regal Spritz PH</div>
-  <div style="font-size:11px;letter-spacing:3px;color:${c.gold};margin-top:6px;font-weight:700">ORDER ${esc(onum(o))}</div></td></tr>
-<tr><td style="padding:26px 28px">
-  <div style="font-size:20px;font-weight:700;color:${c.brand};margin-bottom:10px">${esc(title)}</div>
-  ${lines.map(l => `<p style="margin:0 0 10px;font-size:15px;line-height:1.5;color:${c.ink}">${l}</p>`).join("")}
-  ${block}
-  <p style="margin:18px 0 0;font-size:13px;color:${c.muted}">Questions? Just reply to this email or message us on Facebook / Instagram @regalspritzph.</p>
-</td></tr></table></td></tr></table></body></html>`;
+  const sans = "Jost,'Helvetica Neue',Arial,sans-serif", serif = "'Cormorant Garamond',Georgia,serif";
+  const rule = `<tr><td style="padding:0 32px"><div style="border-top:1px solid ${c.line};font-size:0;line-height:0">&nbsp;</div></td></tr>`;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet"></head>
+<body style="margin:0;padding:0;background:${c.bg};font-family:${sans};color:${c.ink}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${c.bg}"><tr><td align="center" style="padding:28px 10px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:430px;background:#ffffff;border:1px solid ${c.line};border-top:4px solid ${c.brand};font-family:${sans};font-weight:300">
+<tr><td align="center" style="padding:38px 24px 24px;text-align:center"><div style="font-family:${serif};font-size:24px;font-weight:500;letter-spacing:7px;color:${c.brand}">REGAL SPRITZ PH</div>
+  <div style="margin-top:12px;font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:500;color:${c.gold}">${esc(title)}</div></td></tr>
+${rule}
+<tr><td align="center" style="padding:20px 32px;text-align:center;font-size:13px;line-height:1.8">${lines.join("<br><br>")}</td></tr>
+<tr><td style="padding:0 32px 14px">${block}</td></tr>
+${rule}
+<tr><td align="center" style="padding:24px 32px 34px;text-align:center"><div style="font-family:${serif};font-style:italic;font-size:18px">Thank you for your order.</div>
+  <div style="font-size:12px;color:${c.muted};line-height:2;margin-top:8px">Questions? Simply reply to this email.<br><a href="https://m.me/regalspritzph2" style="color:${c.brand};font-weight:500">Message us on Messenger</a><br>Call us: <a href="tel:+639462022915" style="color:${c.brand};text-decoration:none;font-weight:500;white-space:nowrap">+63 946 202 2915</a><br><a href="https://regalspritz.com" style="color:${c.brand};text-decoration:none;letter-spacing:2px">REGALSPRITZ.COM</a></div></td></tr>
+</table></td></tr></table></body></html>`;
   const text = [title, ...lines.map(l => l.replace(/<[^>]+>/g, "")), ...its.map(i => `★ ${i.name}: ${i.url}`)].join("\n\n");
   return { subject, html, text, title };
 }
