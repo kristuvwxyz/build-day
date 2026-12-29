@@ -60,7 +60,7 @@ ${rule}
 <tr><td style="padding:0 32px 14px">${block}</td></tr>
 ${rule}
 <tr><td align="center" style="padding:24px 32px 34px;text-align:center"><div style="font-family:${serif};font-style:italic;font-size:18px">Thank you for your order.</div>
-  <div style="font-size:12px;color:${c.muted};line-height:2;margin-top:8px">Questions? Simply reply to this email.<br><a href="https://m.me/regalspritzph2" style="color:${c.brand};font-weight:500">Message us on Messenger</a><br>Call us: <a href="tel:+639462022915" style="color:${c.brand};text-decoration:none;font-weight:500;white-space:nowrap">+63 946 202 2915</a><br><a href="https://regalspritz.com" style="color:${c.brand};text-decoration:none;letter-spacing:2px">REGALSPRITZ.COM</a></div></td></tr>
+  <div style="font-size:12px;color:${c.muted};line-height:2;margin-top:8px">Questions? Simply reply to this email.<br><a href="https://m.me/regalspritzph2" style="color:${c.brand};font-weight:500">Message us on Messenger</a><br>Call us<br>Sales: <a href="tel:09468156130" style="color:${c.brand};text-decoration:none;font-weight:500;white-space:nowrap">0946 815 6130</a><br>Admin: <a href="tel:+639462022915" style="color:${c.brand};text-decoration:none;font-weight:500;white-space:nowrap">+63 946 202 2915</a><br><a href="https://regalspritz.com" style="color:${c.brand};text-decoration:none;letter-spacing:2px">REGALSPRITZ.COM</a></div></td></tr>
 </table></td></tr></table></body></html>`;
   const text = [title, ...lines.map(l => l.replace(/<[^>]+>/g, "")), ...its.map(i => `★ ${i.name}: ${i.url}`)].join("\n\n");
   return { subject, html, text, title };

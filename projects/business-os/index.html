@@ -6773,8 +6773,8 @@ const payMethods = () => ((S.webmeta.find(d => d.id === "_paymethods") || {}).me
 // Receipt pieces shared by the Royal Receipt and the balance bill (K, Dec 24, 2026: quiet and elegant, like Chanel / Dior / Rustan's).
 const rrCaps = (t, col, size) => `<div style="font-size:${size || 10}px;letter-spacing:3px;text-transform:uppercase;color:${col || RR.muted};font-weight:500">${t}</div>`;
 const RR_RULE = `<tr><td style="padding:0 32px"><div style="border-top:1px solid #E8DFD2;font-size:0;line-height:0">&nbsp;</div></td></tr>`;
-const RR_PHONE = "+63 946 202 2915", RR_MSGR = "https://m.me/regalspritzph2";
-const RR_CONTACT = `Message us on Messenger: ${RR_MSGR}\nCall us: ${RR_PHONE}`;
+const RR_PHONE = "+63 946 202 2915", RR_SALES = "0946 815 6130", RR_MSGR = "https://m.me/regalspritzph2";
+const RR_CONTACT = `Message us on Messenger: ${RR_MSGR}\nCall us\nSales: ${RR_SALES}\nAdmin: ${RR_PHONE}`;
 const rrPage = (title, sub, inner, thanks) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet"></head>
 <body style="margin:0;padding:0;background:${RR.bg};font-family:${RR_SANS};color:${RR.ink}">
@@ -6787,7 +6787,7 @@ const rrPage = (title, sub, inner, thanks) => `<!doctype html><html><head><meta 
 ${inner}
 <tr><td align="center" style="padding:24px 32px 34px;text-align:center">
   <div style="font-family:${RR_SERIF};font-style:italic;font-size:18px;color:${RR.ink}">${thanks || "Thank you for your order."}</div>
-  <div style="font-size:12px;color:${RR.muted};line-height:2;margin-top:8px">Questions? Simply reply to this email.<br><a href="${RR_MSGR}" target="_blank" rel="noopener" style="color:${RR.brand};font-weight:500">Message us on Messenger</a><br>Call us: <a href="tel:${RR_PHONE.replace(/ /g, "")}" style="color:${RR.brand};text-decoration:none;font-weight:500;white-space:nowrap">${RR_PHONE}</a><br><a href="https://regalspritz.com" target="_blank" rel="noopener" style="color:${RR.brand};text-decoration:none;letter-spacing:2px">REGALSPRITZ.COM</a></div>
+  <div style="font-size:12px;color:${RR.muted};line-height:2;margin-top:8px">Questions? Simply reply to this email.<br><a href="${RR_MSGR}" target="_blank" rel="noopener" style="color:${RR.brand};font-weight:500">Message us on Messenger</a><br>Call us<br>Sales: <a href="tel:${RR_SALES.replace(/ /g, "")}" style="color:${RR.brand};text-decoration:none;font-weight:500;white-space:nowrap">${RR_SALES}</a><br>Admin: <a href="tel:${RR_PHONE.replace(/ /g, "")}" style="color:${RR.brand};text-decoration:none;font-weight:500;white-space:nowrap">${RR_PHONE}</a><br><a href="https://regalspritz.com" target="_blank" rel="noopener" style="color:${RR.brand};text-decoration:none;letter-spacing:2px">REGALSPRITZ.COM</a></div>
 </td></tr>
 </table></td></tr></table></body></html>`;
 // Receipt item lines (K, Dec 24, 2026): clean title, small "Pre-order · 100ml · Tester · ETA" line underneath, bottle photo beside it.
@@ -7264,24 +7264,23 @@ const JNT_TRACK = "https://www.jtexpress.ph/";
 function custMailHTML(o, m) {
   const e = esc, c = RR;
   const row = (t, pad) => `<tr><td align="center" style="padding:${pad || "20px 32px"};text-align:center;font-size:13px;line-height:1.8">${t}</td></tr>`;
-  const items = (o.items || []).map(i => `<tr><td width="34" valign="top" style="padding:6px 0;font-size:13px">${e(i.qty || 1)}</td><td style="padding:6px 0;font-size:13px;line-height:1.5">${e(i.name || "")}</td></tr>`).join("");
+  const items = (o.items || []).map(i => { const p = rrProduct(i), u = (p && (p.imgs || [])[0]) || ""; return `<tr><td width="30" style="padding:8px 0;font-size:13px;vertical-align:middle">${e(i.qty || 1)}</td><td width="68" style="padding:8px 12px 8px 0;vertical-align:middle">${/^https:\/\//.test(u) ? `<img src="${e(u)}" alt="" width="56" style="display:block;width:56px;height:auto;border:1px solid #E8DFD2">` : ""}</td><td style="padding:8px 0;font-size:13px;line-height:1.5;vertical-align:middle">${e(i.name || "")}</td></tr>`; }).join("");
   return rrPage(e(m.subject), e(m.title), `${RR_RULE}
 ${rrBlock(rrMeta("Order", e(onum(o))) + (o.customer ? rrMeta("Client", e(o.customer)) : ""))}
 ${RR_RULE}
 ${row(m.lines.join("<br><br>"))}
 ${m.block ? `<tr><td style="padding:0 32px 4px">${m.block}</td></tr>` : ""}
 ${m.button ? `<tr><td align="center" style="padding:8px 32px 20px"><a href="${e(m.button.url)}" target="_blank" rel="noopener" style="display:block;background:${c.brand};color:#ffffff;text-decoration:none;font-weight:400;font-size:11px;letter-spacing:3px;text-transform:uppercase;padding:15px 10px">${e(m.button.label)}</a></td></tr>` : ""}
-${items && !m.noItems ? `${RR_RULE}<tr><td style="padding:14px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td width="34" style="padding-bottom:4px">${rrCaps("Qty", c.brand)}</td><td style="padding-bottom:4px">${rrCaps("Item", c.brand)}</td></tr>${items}</table></td></tr>` : ""}
+${items && !m.noItems ? `${RR_RULE}<tr><td style="padding:14px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td width="30" style="padding-bottom:4px">${rrCaps("Qty", c.brand)}</td><td colspan="2" style="padding-bottom:4px">${rrCaps("Item", c.brand)}</td></tr>${items}</table></td></tr>` : ""}
 ${RR_RULE}`, m.thanks);
 }
 // Ready for pickup: booking details, how to book and safety tips (kept short, K Dec 29, 2026).
 const pickupBlock = (o, num) => {
   const sec = (t, body) => `<div style="border-top:1px solid ${RR.line};padding:16px 0 14px;text-align:left">${rrCaps(t, RR.gold)}<div style="margin-top:8px;font-size:13px;line-height:1.9;color:${RR.ink}">${body}</div></div>`;
-  return sec("Booking details", `Search: <b style="font-weight:500">10 L. Cruz, Mandaluyong</b><br>Floor / unit: <b style="font-weight:500">NIDO BLDG, malapit sa tulay</b><br>Contact: <b style="font-weight:500">Regal Spritz PH</b> · ${RR_PHONE}<br>Red Apt, 5 floors · Show order ${num}<div style="margin-top:12px"><a href="${esc(pickupPage(o))}" target="_blank" rel="noopener" style="display:block;text-align:center;border:1px solid ${RR.brand};color:${RR.brand};text-decoration:none;font-size:11px;letter-spacing:3px;text-transform:uppercase;padding:13px 8px">Copy for Lalamove / Grab</a></div>`)
-    + sec("How to book", `1. Message us and <b style="font-weight:500">wait for our go signal</b>.<br>2. Book your Lalamove or Grab rider (you pay the delivery fee).<br>3. Send us your booking link.<br>Pickup: <b style="font-weight:500">Monday to Saturday, 10 AM to 4 PM</b>`)
+  return sec("Booking details", `Search: <b style="font-weight:500">10 L. Cruz, Mandaluyong</b><br>Floor / unit: <b style="font-weight:500">NIDO BLDG, malapit sa tulay</b><br>Contact: <b style="font-weight:500">Regal Spritz PH</b> · ${RR_PHONE}<br>Pickup time: <b style="font-weight:500">Monday to Saturday, 10 AM to 6 PM</b><br>Order ID for pickup: <b style="font-weight:500;font-size:16px;color:${RR.brand}">${num}</b><div style="margin-top:12px"><a href="${esc(pickupPage(o))}" target="_blank" rel="noopener" style="display:block;text-align:center;border:1px solid ${RR.brand};color:${RR.brand};text-decoration:none;font-size:11px;letter-spacing:3px;text-transform:uppercase;padding:13px 8px">Copy for Lalamove / Grab</a></div>`)
     + sec("Safety tips", `• Pick a rider with a photo, 4.5+ rating and 100+ trips.<br>• Screenshot the rider's name and photo.<br><span style="color:${RR.muted};font-size:12px">We take a proof photo before handover. Once the rider has your parcel, Regal Spritz is not liable for loss or damage.</span>`);
 };
-const pickupText = (o, num) => [`PICKUP DETAILS\nSearch: 10 L. Cruz, Mandaluyong\nFloor / unit: NIDO BLDG, malapit sa tulay\nContact: Regal Spritz PH · ${RR_PHONE}\nRed Apt, 5 floors · Show order ${num}`, "HOW TO BOOK\n1. Message us and wait for our go signal.\n2. Book your Lalamove or Grab rider (you pay the delivery fee).\n3. Send us your booking link.\nMonday to Saturday, 10 AM to 4 PM", "SAFETY TIPS\n• Pick a rider with a photo, 4.5+ rating and 100+ trips.\n• Screenshot the rider's name and photo.\nOnce the rider has your parcel, Regal Spritz is not liable for loss or damage."].join("\n\n");
+const pickupText = (o, num) => [`PICKUP DETAILS\nSearch: 10 L. Cruz, Mandaluyong\nFloor / unit: NIDO BLDG, malapit sa tulay\nContact: Regal Spritz PH · ${RR_PHONE}\nPickup time: Monday to Saturday, 10 AM to 6 PM\nOrder ID for pickup: ${num}`, "SAFETY TIPS\n• Pick a rider with a photo, 4.5+ rating and 100+ trips.\n• Screenshot the rider's name and photo.\nOnce the rider has your parcel, Regal Spritz is not liable for loss or damage."].join("\n\n");
 // One-tap copy page for the buyer's booking app (an email itself can't copy). The order number stays after #, never sent to the server.
 const pickupPage = o => "https://os.regalspritz.com/pickup#" + String(onum(o)).replace(/[^A-Za-z0-9]/g, "");
 function custMailMsg(o, step, x) {
