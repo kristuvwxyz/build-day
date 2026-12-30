@@ -9057,7 +9057,7 @@ const slug = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[^\w\
 // even when the card opens another option that is the one in stock. Sent as "mimg" (site-addons/main-photo.html).
 function webMainPhotos() {
   const groups = new Map();
-  for (const p of S.products) { if (p.varDeleted || /beauty|secondreign/i.test(p.category || "") || !((p.imgs || [])[0])) continue; const k = scentKeyOf(p); (groups.get(k) || groups.set(k, []).get(k)).push(p); }
+  for (const p of S.products) { if (p.varDeleted || (p.status || "active") !== "active" || /beauty|secondreign/i.test(p.category || "") || !((p.imgs || [])[0])) continue; const k = scentKeyOf(p); (groups.get(k) || groups.set(k, []).get(k)).push(p); }
   const out = new Map();
   for (const [k, list] of groups) if (list.length > 1) out.set(k, scentMainOf(list).imgs[0]);
   return out;

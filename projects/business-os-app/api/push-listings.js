@@ -37,7 +37,9 @@ export default async function handler(req, res) {
     if (a >= 0 && b > a) { const hk = new Set(JSON.parse(prev.slice(a + 19, b)).filter(p => p && p.hk).map(p => p.id));
       for (let i = 0; i < list.length; i++) if (!list[i].hk && list[i].kind === "preorder" && hk.has(list[i].id)) list[i] = { ...list[i], hk: true };
       // MAIN photo (K, Dec 24, 2026): the server can't see which option is ticked MAIN either, so keep what RS OS sent.
-      const main = new Map(JSON.parse(prev.slice(a + 19, b)).filter(p => p && p.mimg).map(p => [p.id, p.mimg]));
+      // Only while it is still photo 1 of a listing that is showing, never an old or hidden one (Dec 30).
+      const file = u => String(u || "").split("?")[0].split("/").pop(), live = new Set(products.filter(p => (p.status || "active") === "active" && !p.varDeleted).map(p => file((p.imgs || [])[0])));
+      const main = new Map(JSON.parse(prev.slice(a + 19, b)).filter(p => p && p.mimg && live.has(file(p.mimg))).map(p => [p.id, p.mimg]));
       for (let i = 0; i < list.length; i++) if (main.has(list[i].id)) list[i] = { ...list[i], mimg: main.get(list[i].id) }; }
   } catch (e) { /* no previous list: send as is */ }
   const extra = webPhotoExtra(products, list);
