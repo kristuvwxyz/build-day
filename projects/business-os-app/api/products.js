@@ -57,7 +57,7 @@ export default async function handler(req, res) {
   return res.status(200).send(out);
 }
 
-const DROP_SOLD_DUPES = "(function(){var P=window.RS_PRODUCTS;if(!P)return;var l=new Set(P.map(function(p){return p.id})),f=function(S){return S&&S.filter?S.filter(function(r){return !l.has(r[0])}):S},v=f(window.SOLDOUT);try{Object.defineProperty(window,\"SOLDOUT\",{configurable:true,get:function(){return v},set:function(S){v=f(S)}})}catch(e){window.SOLDOUT=v}})();";
+const DROP_SOLD_DUPES = "(function(){var P=window.RS_PRODUCTS;if(!P)return;var l=new Set(P.map(function(p){return p.id})),k=function(a){return a.map(function(x){return String(x||\"\").toLowerCase().replace(/[^a-z0-9]/g,\"\")}).join(\"|\")},m=new Set(P.map(function(p){return k([p.brand,p.name,p.size,p.cond])})),f=function(S){return S&&S.filter?S.filter(function(r){return !l.has(r[0])&&!m.has(k([r[1],r[2],r[3],r[4]]))}):S},v=f(window.SOLDOUT);try{Object.defineProperty(window,\"SOLDOUT\",{configurable:true,get:function(){return v},set:function(S){v=f(S)}})}catch(e){window.SOLDOUT=v}})();";
 
 // Listing photos go through /img (api/img.js, cached a year on Vercel) instead of straight from Supabase, which sends them
 // with "no-cache" (every page view downloaded them again and used up the Supabase free quota).
