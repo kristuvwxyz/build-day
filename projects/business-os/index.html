@@ -886,6 +886,8 @@ th[aria-sort="ascending"] .sarr, th[aria-sort="descending"] .sarr { opacity: 1; 
 .ipop-i { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); }
 .ipop-i .ifs { grid-column: 2 / 4; justify-self: start; font-size: 11.5px; padding: 2px 6px; max-width: 100%; }
 .if-sum { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 3px; } .if-sum .badge { font-size: 10.5px; padding: 0 5px; }
+.if-head { padding: 8px 0 2px; border-top: 1px solid var(--line); } .if-head small { color: var(--muted); }
+.ipop { max-height: calc(100vh - 16px); overflow-y: auto; } .ipop > * { flex-shrink: 0; }
 .ipop-t { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 6px; }
 .from { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 5px; background: var(--info-bg); color: var(--info); }
 .olog { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 11px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
@@ -4235,7 +4237,7 @@ function openWebOrder(ref) {
     <div class="panel" style="padding:12px 14px;display:flex;flex-direction:column;gap:4px;font-size:14px">
       <b>${esc(o.name || "")}</b><span>${esc(o.mobile || "")}${o.email ? " · " + esc(o.email) : ""}</span><span>${esc(addr)}</span>${o.delivery ? `<span style="color:var(--muted)">${esc(o.delivery)}</span>` : ""}
     </div>
-    <div class="table-wrap" style="flex-shrink:0"><table class="otable"><tbody>${(o.items || []).map((i, n) => `<tr><td>${(wr => itemFulOf(wr, n) ? badge(ful(itemFulOf(wr, n))) + " " : "")(webAsOrders().find(w => w.ref === o.ref) || {})}${(pr => pr ? `<button type="button" class="linkish item-link" data-act="item-inv" data-pid="${pr.id}" data-name="${esc(pr.name)}" title="Open the listing">${esc(i.title || "")}</button>` : esc(i.title || ""))(webItemProduct(i))}${i.variant ? `<br><small style="color:var(--muted)">${esc(i.variant)}</small>` : ""}</td><td class="r num">${Number(i.qty) || 1} × ${peso(i.price)}</td></tr>`).join("")}
+    <div class="table-wrap" style="flex-shrink:0"><table class="otable"><tbody>${(wo => itemRows(wo, o.items, (i, n) => `<tr><td>${(wr => itemFulOf(wr, n) ? badge(ful(itemFulOf(wr, n))) + " " : "")(webAsOrders().find(w => w.ref === o.ref) || {})}${(pr => pr ? `<button type="button" class="linkish item-link" data-act="item-inv" data-pid="${pr.id}" data-name="${esc(pr.name)}" title="Open the listing">${esc(i.title || "")}</button>` : esc(i.title || ""))(webItemProduct(i))}${i.variant ? `<br><small style="color:var(--muted)">${esc(i.variant)}</small>` : ""}</td><td class="r num">${Number(i.qty) || 1} × ${peso(i.price)}</td></tr>`, wo).replace(/<div class="if-head">(.*?)<\/div>/g, '<tr><td colspan="2" class="if-head">$1</td></tr>'))(webAsOrders().find(w => w.ref === o.ref) || {})}
       ${webFeeOpen(o) ? `<tr><td><label for="web-sf">Shipping fee</label>${o.siteShipping !== undefined ? `<br><small style="color:var(--muted)">was ${peso(o.siteShipping)} at checkout</small>` : ""}</td><td class="r"><span style="display:inline-flex;gap:6px;align-items:center;justify-content:flex-end">₱<input id="web-sf" inputmode="decimal" class="money" style="width:90px;text-align:right" value="${moneyFmt(Number(o.shipping) || 0)}"><button class="btn sm" type="button" data-act="web-sf-save" data-ref="${esc(o.ref)}">Save</button></span></td></tr>` : Number(o.shipping) || o.siteShipping ? `<tr><td>Shipping</td><td class="r num">${Number(o.shipping) ? peso(o.shipping) : "Free"}</td></tr>` : ""}
       ${(() => { const w = (Number(o.discount) || 0) - (Number(o.voucherOff) || 0), c = o.discountCode && o.discountCode !== o.voucher ? o.discountCode : ""; return c && w > 0 ? `<tr><td>Welcome code ${esc(c)}</td><td class="r num">−${peso(w)}</td></tr>` : ""; })()}
       ${Number(o.voucherOff) ? `<tr><td>Voucher ${esc(o.voucher || "")}</td><td class="r num">−${peso(o.voucherOff)}</td></tr>` : ""}
@@ -5979,6 +5981,17 @@ function itemFulSum(o) {
   const cnt = new Map(); (o.items || []).forEach((i, n) => { const s = itemFulOf(o, n) || o.fulfillment || ""; cnt.set(s, (cnt.get(s) || 0) + (Number(i.qty) || 1)); });
   return `<div class="if-sum">${[...cnt].map(([s, q]) => `<span class="badge ${ful(s).cls || ""}">${q} ${esc(ful(s).name)}</span>`).join("")}</div>`;
 }
+/* Item lists (K, Dec 2026): A to Z, and once items have their own status, grouped under each status. */
+function itemRows(o, items, row, wr = o) {
+  const name = i => String(i.name || i.title || "").replace(/^\(pre-?order\)\s*/i, ""), of = n => itemFulOf(wr, n) || o.fulfillment || "";
+  const list = (items || []).map((i, n) => ({ i, n })).sort((a, b) => name(a.i).localeCompare(name(b.i)));
+  if (!itemFulOn({ items, itemFul: wr.itemFul })) return list.map(x => row(x.i, x.n)).join("");
+  const rank = s => { const k = FULFILLMENTS.findIndex(f => f.id === s); return k < 0 ? 99 : k; };
+  return [...new Set(list.map(x => of(x.n)))].sort((a, b) => rank(a) - rank(b)).map(st => {
+    const g = list.filter(x => of(x.n) === st), q = g.reduce((t, x) => t + (Number(x.i.qty) || 1), 0);
+    return `<div class="if-head"><span class="badge ${ful(st).cls || ""}">${esc(ful(st).name)}</span> <small>${q}</small></div>` + g.map(x => row(x.i, x.n)).join("");
+  }).join("");
+}
 const itemFulSel = (o, n) => `<select class="status ifs st-${clsKey(ful(itemFulOf(o, n) || o.fulfillment))}" data-ifs="${esc(o.id)}" data-n="${n}" aria-label="Status of this item"><option value="">Same as order · ${esc(ful(o.fulfillment).name)}</option>${fulPick(itemFulOf(o, n)).filter(f => f.id !== "cancelled").map(f => `<option value="${f.id}" ${f.id === itemFulOf(o, n) ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select>`;
 async function setItemFul(o, n, v) {
   const it = (o.items || [])[n]; if (!it) return;
@@ -5990,6 +6003,7 @@ async function setItemFul(o, n, v) {
     S.web.dirty = true;
   } else await patch("orders", o.id, { itemFul: map, log: logAdd(o, [msg]) });
   o.itemFul = map; bgRender();
+  const pop = $("#ipop"); if (pop && pop.redraw && pop.dataset.oid === String(o.id)) pop.redraw();
   const all = (o.items || []).map((_, k) => map[k] || "");
   toast(all.every(s => s && s === all[0]) && all[0] !== o.fulfillment ? `All items are ${ful(all[0]).name} now. Change the order's status too if it's done.` : "Item status saved.");
 }
@@ -6000,7 +6014,9 @@ function itemsPop(btn) {
   const ifEd = (o.items || []).length > 1 && canFul() && !o.archived && !S.readOnly && !VOIDPAY.has(o.payment);
   const r = btn.getBoundingClientRect();
   const el = document.createElement("div"); el.className = "ipop"; el.id = "ipop"; el.setAttribute("role", "dialog");
-  el.innerHTML = `<div class="ipop-h"><b>${esc(onum(o))}</b><span>${custLink(o)}</span></div>${(o.items || []).map((i, n) => `<div class="ipop-i"><span class="num">${esc(i.qty)}×</span><span>${(pr => pr ? `<button type="button" class="linkish ipop-pl" data-iprod="${pr.id}" title="Open the listing">${esc(i.name)}</button><small class="ipop-stk">Qty <b>${Number(pr.stock) || 0}</b> · Committed <b>${committedOf(pr)}</b></small>` : esc(i.name))(S.products.find(x => x.id === i.productId) || webItemProduct({ name: i.name }))}${i.from && (o.merged || []).length ? ` <span class="from">#${esc(i.from)}</span>` : ""}</span><span class="num">${peso2(i.qty * i.price)}</span>${ifEd ? itemFulSel(o, n) : itemFulOf(o, n) ? `<span class="ifs">${badge(ful(itemFulOf(o, n)))}</span>` : ""}</div>`).join("") || `<div class="ipop-i">No items</div>`}<div class="ipop-t"><span>Total</span><b class="num">${peso2(total(o))}</b></div><button type="button" class="linkish" data-open="${o.id}">Open order →</button>`;
+  el.dataset.oid = o.id;
+  const draw = () => el.innerHTML = `<div class="ipop-h"><b>${esc(onum(o))}</b><span>${custLink(o)}</span></div>${itemRows(o, o.items, (i, n) => `<div class="ipop-i"><span class="num">${esc(i.qty)}×</span><span>${(pr => pr ? `<button type="button" class="linkish ipop-pl" data-iprod="${pr.id}" title="Open the listing">${esc(i.name)}</button><small class="ipop-stk">Qty <b>${Number(pr.stock) || 0}</b> · Committed <b>${committedOf(pr)}</b></small>` : esc(i.name))(S.products.find(x => x.id === i.productId) || webItemProduct({ name: i.name }))}${i.from && (o.merged || []).length ? ` <span class="from">#${esc(i.from)}</span>` : ""}</span><span class="num">${peso2(i.qty * i.price)}</span>${ifEd ? itemFulSel(o, n) : itemFulOf(o, n) ? `<span class="ifs">${badge(ful(itemFulOf(o, n)))}</span>` : ""}</div>`) || `<div class="ipop-i">No items</div>`}<div class="ipop-t"><span>Total</span><b class="num">${peso2(total(o))}</b></div><button type="button" class="linkish" data-open="${o.id}">Open order →</button>`;
+  draw(); el.redraw = draw;
   document.body.appendChild(el);
   const w = el.offsetWidth, h = el.offsetHeight;
   el.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + "px";
@@ -8166,7 +8182,7 @@ function openOrderDetails(id) {
     <div style="color:var(--muted);font-size:13px">${relTime(o.createdAt)}${o.ref ? " · ref " + esc(o.ref) : ""}${o.imported ? " · imported from Shopify" : ""}${o.assignee ? " · assigned to " + esc(memberName(o.assignee)) : ""}</div>
     ${arch ? `<div class="notice">Cancelled ${relTime(o.archivedAt)}${o.archivedReason ? " · " + esc(o.archivedReason) : ""}${o.archivedBy ? " · by " + esc(o.archivedBy) : ""}.${canAll() ? ` <button class="btn sm" type="button" data-act="restore-order" data-id="${o.id}">Restore</button>` : ""}</div>` : `<div style="display:flex;gap:6px;flex-wrap:wrap">${badge(pay(o.payment))}<span class="badge grey">${esc(COURIER_LABEL[courierOf(o)])}</span></div>`}
     <div><div style="font-weight:700">${o.customer ? `<button type="button" class="cust-link" data-custof="${o.id}">${esc(o.customer)}</button>` : "No customer"}</div><div style="color:var(--muted);font-size:13px;user-select:all">${[o.email, o.phone].filter(Boolean).map(esc).join(" · ")}</div>${o.address ? `<div style="color:var(--muted);font-size:13px">${esc(o.address)}</div>` : o.pickup ? `<div style="color:var(--muted);font-size:13px">Pickup${o.shipTitle ? " · " + esc(o.shipTitle) : ""}</div>` : ""}</div>
-    <div class="list o-items">${(o.items || []).map((i, n) => `<div class="li"><div class="main"><div class="t"><button type="button" class="linkish item-link" data-act="item-inv" data-pid="${esc(i.productId || "")}" data-name="${esc(i.name)}" title="Open in inventory">${esc(i.qty)}× ${esc(i.name)}</button>${itemFulOf(o, n) ? " " + badge(ful(itemFulOf(o, n))) : ""}</div><div class="s num">${showFrom ? `<span class="from">${i.from ? "from #" + esc(i.from) : "order # unknown"}</span> ` : ""}${peso2(i.price)} each${i.cost ? ` · <b class="k-cost">COST ${peso2(i.cost)}</b>` : ""}${(() => { const sp = eiProd(i.productId, i.name); return sp ? ` · <b class="k-srp">SRP ${peso2(sp.price)}</b>` : ""; })()}${i.sku ? " · " + esc(i.sku) : ""}</div></div><span class="num">${peso2(i.qty * i.price)}</span></div>`).join("")}</div>
+    <div class="list o-items">${itemRows(o, o.items, (i, n) => `<div class="li"><div class="main"><div class="t"><button type="button" class="linkish item-link" data-act="item-inv" data-pid="${esc(i.productId || "")}" data-name="${esc(i.name)}" title="Open in inventory">${esc(i.qty)}× ${esc(i.name)}</button>${itemFulOf(o, n) ? " " + badge(ful(itemFulOf(o, n))) : ""}</div><div class="s num">${showFrom ? `<span class="from">${i.from ? "from #" + esc(i.from) : "order # unknown"}</span> ` : ""}${peso2(i.price)} each${i.cost ? ` · <b class="k-cost">COST ${peso2(i.cost)}</b>` : ""}${(() => { const sp = eiProd(i.productId, i.name); return sp ? ` · <b class="k-srp">SRP ${peso2(sp.price)}</b>` : ""; })()}${i.sku ? " · " + esc(i.sku) : ""}</div></div><span class="num">${peso2(i.qty * i.price)}</span></div>`)}</div>
     ${multi && (o.items || []).some(i => !i.from) && all ? `<button class="btn sm" type="button" data-act="trace-items" data-id="${o.id}" style="align-self:flex-start">Find which order # each item came from (Shopify)</button>` : ""}
     ${o.note || (o.comments || []).length ? `<div class="notebox">${o.note ? `<div><div class="olog-h">Order note</div><div style="white-space:pre-wrap">${esc(o.note)}</div></div>` : ""}${(o.comments || []).map(c => `<div><div class="olog-h">Shopify comment · ${relTime(c.at)}</div><div style="white-space:pre-wrap">${esc(c.text)}</div></div>`).join("")}</div>` : ""}
     <div class="list costs">
